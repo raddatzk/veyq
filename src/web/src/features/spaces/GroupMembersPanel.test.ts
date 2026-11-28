@@ -13,6 +13,7 @@ vi.mock('./members', () => ({
   setMemberRole: vi.fn(),
   removeGroupMember: vi.fn(),
   rekeySpace: vi.fn(),
+  leaveSpace: vi.fn(),
   memberError: vi.fn(),
   SetMemberRoleRequestRoleEnum: { Owner: 'OWNER', Member: 'MEMBER' },
 }))
@@ -48,7 +49,8 @@ const { confirmAsk } = vi.hoisted(() => ({ confirmAsk: vi.fn() }))
 vi.mock('../../shared/state/useConfirm', () => ({ useConfirm: () => ({ ask: confirmAsk }) }))
 
 import GroupMembersPanel from './GroupMembersPanel.vue'
-import { listScopeMembers, removeGroupMember, resolveGroupMember, addGroupMember, memberError, rekeySpace } from './members'
+import { listScopeMembers, removeGroupMember, resolveGroupMember, addGroupMember, memberError, rekeySpace, leaveSpace } from './members'
+import { createRouter, createMemoryHistory } from 'vue-router'
 import { rekeyScope, rekeyingCause } from '../../core/node/rekey/rekeyScope'
 import { httpError } from '../../test/httpError'
 import { setSpaceIcon, clearSpaceIcon, openGroupIcon, rotateGroupForRemoval, wrapGroupNameKeyForInvitee, scopeLifecycle, requeueScopeRotation, revokeScopeShares } from './scopes'
@@ -507,5 +509,86 @@ describe('GroupMembersPanel — read-only for a member who does not own the grou
   it('the note is in EN and DE', () => {
     expect(i18n.global.t('groups.readonlyNote', {}, { locale: 'en' })).toBe('Only an owner of this group can change its members and settings.')
     expect(i18n.global.t('groups.readonlyNote', {}, { locale: 'de' })).toBe('Nur wer die Gruppe besitzt, kann ihre Mitglieder und Einstellungen ändern.')
+  })
+})
+
+// uc.spaces.leave-space (ADR 0014 § 8): every accepted member leaves a group themself — the read-only page's one action
+// of their own — behind a confirmation that says the account stays; the last owner (the only member included) is told
+// to hand on or delete instead; the leaver lands on the tenant's Home and the sidebar re-reads its lists.
+describe('GroupMembersPanel - leaving the group yourself (uc.spaces.leave-space)', () => {
+  const BOB: ScopeMember = { userId: 'u-bob', username: 'bob', avatarRevision: 0, role: 'MEMBER', identityPublicKey: 'BB==', keyChainHead: 'BB==', pending: false, pendingConsent: false }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(leaveSpace).mockResolvedValue(undefined)
+    vi.mocked(memberError).mockResolvedValue({ status: 0, code: null })
+    vi.mocked(scopeLifecycle).mockResolvedValue(null)
+    vi.mocked(openGroupIcon).mockResolvedValue(null)
+    vi.mocked(tenantBadges).mockResolvedValue({})
+  })
+
+  async function mountAs(me: string, rows: ScopeMember[]) {
+    vi.mocked(listScopeMembers).mockResolvedValue(rows)
+    vi.mocked(getMyProfile).mockResolvedValue(memberProfile({ username: me }))
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/settings', name: 'settings', component: { template: '<div/>' } },
+        { path: '/', name: 'home', component: { template: '<div/>' } },
+      ],
+    })
+    await router.push('/settings')
+    const w = mount(GroupMembersPanel, { props: { scopeId: 'g-1', name: 'Familie' }, global: { plugins: [router, realI18n()], stubs } })
+    await flushPromises()
+    return { w, router }
+  }
+
+  it('a plain member leaves on confirm, told the account stays, and lands on the tenant Home', async () => {
+    confirmAsk.mockResolvedValue(true)
+    const { w, router } = await mountAs('bob', [...OWNER_ROW, BOB])
+    await button(w, t('leave.actionGroup'))!.trigger('click')
+    await flushPromises()
+    expect(confirmAsk).toHaveBeenCalledWith(expect.objectContaining({ message: t('leave.confirmGroup') }))
+    expect(t('leave.confirmGroup')).toMatch(/account is not erased|Konto wird nicht gelöscht/)
+    expect(leaveSpace).toHaveBeenCalledWith('g-1')
+    expect(bumpSpaceIcon).toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(router.currentRoute.value.hash).toBe('')
+  })
+
+  it('control: declined, nobody leaves and the page stays', async () => {
+    confirmAsk.mockResolvedValue(false)
+    const { w, router } = await mountAs('bob', [...OWNER_ROW, BOB])
+    await button(w, t('leave.actionGroup'))!.trigger('click')
+    await flushPromises()
+    expect(leaveSpace).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.name).toBe('settings')
+  })
+
+  it('the last owner — alone or not — is told to hand on or delete; an owner with a co-owner is offered it', async () => {
+    const alone = await mountAs('owner', OWNER_ROW)
+    expect(button(alone.w, t('leave.actionGroup'))).toBeUndefined()
+    expect(alone.w.text()).toContain(t('leave.lastOwnerGroup'))
+    const withMember = await mountAs('owner', [...OWNER_ROW, BOB])
+    expect(button(withMember.w, t('leave.actionGroup'))).toBeUndefined()
+
+    const coOwned = await mountAs('owner', [...OWNER_ROW, { ...BOB, role: 'OWNER' }])
+    expect(button(coOwned.w, t('leave.actionGroup'))).toBeDefined()
+  })
+
+  it('a refusal from the server says why and goes nowhere', async () => {
+    confirmAsk.mockResolvedValue(true)
+    vi.mocked(leaveSpace).mockRejectedValue(httpError(409, 'last_owner'))
+    vi.mocked(memberError).mockResolvedValue({ status: 409, code: 'last_owner' })
+    const { w, router } = await mountAs('bob', [...OWNER_ROW, BOB])
+    await button(w, t('leave.actionGroup'))!.trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain(t('leave.lastOwnerGroup'))
+    expect(router.currentRoute.value.name).toBe('settings')
+  })
+
+  it('a group being deleted offers no leave (the server refuses every write there)', async () => {
+    vi.mocked(scopeLifecycle).mockResolvedValue({ deletedAt: new Date(), purgeAfter: new Date(), compromiseRotation: null, rekeying: false })
+    const { w } = await mountAs('bob', [...OWNER_ROW, BOB])
+    expect(button(w, t('leave.actionGroup'))).toBeUndefined()
   })
 })

@@ -3,6 +3,7 @@ title: "Your spaces"
 sources:
   - docs/features/spaces/use-cases/uc.spaces.switch-spaces.md
   - docs/features/spaces/use-cases/uc.spaces.scope-access.md
+  - docs/features/spaces/use-cases/uc.spaces.leave-space.md
 ---
 
 import Screenshot from '../../../components/Screenshot.astro';
@@ -38,6 +39,22 @@ own groups.
 - [Create a group](/spaces/create-a-group/), [add people to it](/spaces/group-members/), and
   [accept a group invitation](/spaces/group-invitations/)
 - [Rename, decorate and delete a group](/spaces/manage-a-group/)
+
+## Leave a shared space
+
+Open **Settings** while you are in the shared space, then **Members**, and choose **Leave this space** at the bottom.
+veyq tells you what happens before you confirm:
+
+- You lose access to the shared space and its groups at once.
+- What you added stays there for the others. Links you made there stop working.
+- Your Personal space in it stays readable to you for 30 days, so you can save what you want; then it is erased.
+- **Your account is not erased**, and your other shared spaces stay as they are. To come back, someone has to invite
+  you again.
+
+The last owner of a space cannot leave it: make someone else an owner first
+([Share the ownership](/space-owners/who-gets-into-your-space/#share-the-ownership)). The owners who stay are told that
+someone left, and can give the space a new lock. To leave only a group, see
+[People in a group](/spaces/group-members/#leave-a-group).
 
 Each space has its own key, and only its members' devices hold it. That is why a group is closed even to the other
 members of the shared space, and your Personal space even to the person who runs the server:

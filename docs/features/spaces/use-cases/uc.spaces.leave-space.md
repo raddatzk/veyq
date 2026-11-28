@@ -68,5 +68,6 @@ You can leave a shared space or a group yourself, whenever you want, and keep yo
 - Sibling use-cases: [uc.spaces.remove-tenant-member](uc.spaces.remove-tenant-member.md) (the cut a tenant leave
   runs), [uc.spaces.manage-group-members](uc.spaces.manage-group-members.md) (group roles),
   [uc.spaces.complete-queued-rotation](uc.spaces.complete-queued-rotation.md) (a group's new lock after a leave)
-- End-user view (docs site): [Invite and manage members](../../../../site/src/content/docs/space-owners/who-gets-into-your-space.mdx),
+- End-user view (docs site): [Your spaces](../../../../site/src/content/docs/spaces/index.mdx),
+  [Invite and manage members](../../../../site/src/content/docs/space-owners/who-gets-into-your-space.mdx),
   [Group members](../../../../site/src/content/docs/spaces/group-members.mdx)
