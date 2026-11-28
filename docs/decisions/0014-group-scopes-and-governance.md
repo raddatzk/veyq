@@ -168,6 +168,15 @@ and which is confidential even from the tenant owner.**
      commits. The server learns that a member left, which the membership deletion already told it.
    - **The account stays.** A leave erases no account and no other membership; the confirmation says so. Erasing the
      account is [ADR 0101](0101-an-account-is-erased-on-request-and-only-what-the-law-keeps-stays.md)'s.
+   - **As built.** One operation for both kinds, `leaveScope` (`POST /api/scopes/{scopeId}/leave`): the tenant scope's
+     id is the tenant's, so a client says "leave this space" without knowing which cut runs, and the server dispatches
+     by kind. Only an accepted member leaves: an invitee whose proposal is open declines it (`404` to a leave, as to a
+     stranger). The departed hint is a stored flag, `veyq_scope.member_left`, set only by a tenant leave — an owner's
+     removal offered its remover the new lock in its own confirmation, so it sets none — and cleared by the commit of any
+     rotation of that scope; it is the lowest of the owner row's values (`failed` and `stalled` win), so it lands where
+     the switcher's *Needs a new lock* mark and the members panel's notice already read, and it has no dismiss: it
+     stands until a lock is in. A client lands a left group on the tenant's Home, and a left tenant on the leaver's own
+     personal Home there, read-only in its grace — where a removed member finds themself.
 
 ## Consequences
 
