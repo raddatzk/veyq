@@ -784,6 +784,37 @@ paths:
         "404": { description: "No such scope (or already hard-purged) — or the caller is not a member of it (indistinguishable, ADR 0042).", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" }, example: { code: scope_not_found } } } }
         "409": { description: "The group is not being deleted (`not_deleted` — nothing to restore), or the scope is not a GROUP (`not_group`).", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" }, example: { code: not_deleted } } } }
 
+  /api/scopes/{scopeId}/leave:
+    post:
+      tags: [scopes]
+      operationId: leaveScope
+      summary: Leave a space yourself — the tenant or a group — with the effect of an owner's removal of you.
+      description: >
+        The caller leaves a shared space they are an **accepted** member of (uc.spaces.leave-space, ADR 0014 § 8), owner
+        or not. The effect is exactly an owner's removal of the caller: on the **TENANT** scope (`scopeId == tenantId`)
+        the removal cascade of `removeTenantMember` runs with the caller as its target (shared memberships cut, the orphan
+        rule on groups they solely owned, their own scopes grace-tombstoned with read access kept, the removal counted on
+        every scope cut, their own links switched off — each a close, ADR 0114 decision 1); on a **GROUP** the same cut on
+        that one group, and the group's rotation is **queued** for a remaining owner, as a decline's is — the leaver mints
+        no epoch, so they never hold the one that shuts them out. What the caller wrote stays. A tenant leave also marks
+        the tenant so its owners' rows read `compromiseRotation: departed` until a rotation of it commits (the tenant is
+        not rotated, ADR 0025 § 2). The account and every other membership are untouched. Access-gated first (a
+        non-member — an invitee whose proposal is still open included — gets `404 scope_not_found`, ADR 0042); the
+        **last-owner guard** refuses the last accepted OWNER of the space (`409 last_owner`, ADR 0007), the only member
+        of a group included; a PERSONAL scope cannot be left (`409 personal_scope`). A refused leave writes nothing.
+        Operator-blind: membership deletions, a removal count, a lifecycle timestamp, link marks and one owner-only flag —
+        never a key. Enforced by code, not this spec (ADR 0008).
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: scopeId, in: path, required: true, description: Opaque id of the TENANT or GROUP scope to leave., schema: { type: string, format: uuid } }
+      responses:
+        "204": { description: "The caller left the space (their access to what is shared there is cut)." }
+        "401": { description: Generic authentication failure., content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" }, example: { code: authentication_failed } } } }
+        "403": { description: "The tenant is suspended (`tenant_suspended`, uc.spaces.scope-access).", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" }, example: { code: tenant_suspended } } } }
+        "404": { description: "No such scope — or the caller is not an accepted member of it (`scope_not_found`, indistinguishable per ADR 0042).", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" }, example: { code: scope_not_found } } } }
+        "409": { description: "The caller is the last remaining accepted OWNER of the space (`last_owner`, nothing written — make someone else an owner first, or delete a group they alone are in), the scope is the caller's personal one (`personal_scope`), or the group is being deleted and read-only (`scope_deleting`).", content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" }, example: { code: last_owner } } } }
+
   /api/scopes/{scopeId}/shares/revoke:
     post:
       tags: [scopes]
@@ -1141,13 +1172,17 @@ components:
       type: string
       description: >
         **Owner-only**: absent unless the caller is an `OWNER` of the scope and a rotation queued on it — a tenant
-        member's removal queues one for each group they shared (ADR 0025) — needs an owner
+        member's removal or leave queues one for each group they shared (ADR 0025), a group leave one for that group —
+        or a new lock of the tenant after a leave (`departed`) needs an owner
         (uc.spaces.complete-queued-rotation). `stalled` — no owner both holds the scope's grant and has not declined
         the job (promote a co-owner); `failed` — the job dead-lettered, so the scope's current epoch is still the one
         from before the removal (`requeueScopeRotation`). `failed` wins over `stalled` where several rotations apply.
         Derived from job, decline and membership rows; it never names who was removed. An account rotation queues no
-        job (ADR 0111 decision 8), so it never shows here.
-      enum: [stalled, failed]
+        job (ADR 0111 decision 8), so it never shows here. `departed` — on the TENANT scope only: a member left it
+        themself (`leaveScope`, ADR 0014 § 8) since its last rotation; the tenant is not rotated for it (ADR 0025 § 2),
+        so an owner gives it a new lock, and the next commit of a rotation of it clears this. `failed` and `stalled`
+        win over `departed`.
+      enum: [stalled, failed, departed]
       example: failed
 
     ScopeRotationRequeued:

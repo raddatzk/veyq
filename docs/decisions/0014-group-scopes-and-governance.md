@@ -70,12 +70,12 @@ and which is confidential even from the tenant owner.**
    | Role | May |
    |---|---|
    | **GroupOwner** (`OWNER` on a GROUP scope) | create the group · **add members via username search** · **remove a member, with a rotation** · **promote a member to co-owner / demote a co-owner** · rename it · switch off every link in it · **delete the group with a grace period**, and restore it |
-   | **Member** (any role with a grant) | read + write the group's content (holds `K_SC`) |
+   | **Member** (any role with a grant) | read + write the group's content (holds `K_SC`) · **leave it** (§ 8) |
    | **TenantOwner** | **nothing** with respect to groups — groups are **not surfaced** to them, and they cannot delete a group or add themselves |
 
    Only two roles — **OWNER / MEMBER** (no `ADMIN`; an admin-over-groups would be surveillance for zero power,
    above). A group follows the cross-cutting ownership rule ([ADR 0007](0007-membership-role-grant-relation.md)):
-   **multiple owners allowed, at least one required** — the last owner cannot be removed or demoted (the
+   **multiple owners allowed, at least one required** — the last owner cannot be removed, demoted or leave (the
    last-owner guard); a sole owner leaving the tenant triggers the orphan rule (§6).
 
 5. **Adding a member = username search + consent.** The GroupOwner searches by **username** — a **per-tenant,
@@ -139,6 +139,35 @@ and which is confidential even from the tenant owner.**
 
 7. **A member's Memory favorites** are [ADR 0068](0068-favorites-two-confidentiality-levels.md)'s: `K_SC` is shared in a
    group, so a member's private favorites seal under their own master key, never under it.
+
+8. **A member leaves a space themself** ([uc.spaces.leave-space](../features/spaces/use-cases/uc.spaces.leave-space.md),
+   owner 2026-11-27). Any accepted member of a shared space — the tenant or a group — may leave it, owners included;
+   leaving is **the server effect of an owner's removal of that member**, nothing more and nothing less, so what a
+   removal promises (the cut, the links, the orphan rule, the read-only grace on what is their own) holds for a leave
+   unchanged:
+   - **Leaving the tenant** runs the removal cascade of
+     [uc.spaces.remove-tenant-member](../features/spaces/use-cases/uc.spaces.remove-tenant-member.md) with the leaver as
+     its target: their shared memberships go, their own links are switched off, a group they solely owned passes to its
+     oldest accepted member, and their own spaces (personal and any group only they are in) enter the read-only grace.
+   - **Leaving a group** is the same cut on that one group: the membership goes, the removal is counted
+     ([ADR 0075](0075-a-link-a-departed-member-could-copy-is-reissued.md) point 4), their links there are switched off,
+     and the group's rotation is **queued** for a remaining owner, as a decline's is. Not a removal-rotation of their
+     own ([ADR 0024](0024-scope-key-rotation.md) decision 4): the leaver would mint, and so hold, the very epoch that
+     is meant to shut them out.
+   - **What they wrote stays.** A leave deletes memberships and marks links; no node, medium or entry of a shared space
+     goes with its writer.
+   - **The last owner cannot leave** (`409 last_owner`, the last-owner guard of
+     [ADR 0007](0007-membership-role-grant-relation.md)): they make someone else an owner first. For a group that
+     includes its only member — they delete the group instead. The orphan rule above is the removal's, applied to the
+     groups a tenant leave cuts, not a way out of this guard for the space being left.
+   - **The personal space cannot be left** (`409 personal_scope`): it has one member, and leaving it would be erasing it.
+   - **The new lock.** The leaver held the space's key. A group's queued rotation takes it away as a removal's does. The
+     tenant is not rotated (ADR 0025 § 2, as after a removal), so its owners are told instead: the tenant's owner rows
+     read `compromiseRotation: departed` — *someone left; give the space a new lock* — the same choice the removal
+     confirmation offers its remover, now offered to whoever owns the space, until any rotation of the tenant
+     commits. The server learns that a member left, which the membership deletion already told it.
+   - **The account stays.** A leave erases no account and no other membership; the confirmation says so. Erasing the
+     account is [ADR 0101](0101-an-account-is-erased-on-request-and-only-what-the-law-keeps-stays.md)'s.
 
 ## Consequences
 

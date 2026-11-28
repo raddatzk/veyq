@@ -65,6 +65,9 @@ the **ciphertext grant** (the scope key sealed to a member's identity); it never
   cuts a member's access to shared + group content immediately, applies the **group orphan rule** (hand over or
   wind down the groups they leave), and gives them a grace window to read their own memories before erase;
   co-shared groups rotate `K_SC` via a remaining owner; [ADR 0014](../../decisions/0014-group-scopes-and-governance.md) §4)
+- [A member leaves a space themself](use-cases/uc.spaces.leave-space.md) — **built** (any accepted member leaves the
+  tenant or a group; the effect is an owner's removal of them, the last owner and the personal space cannot be left,
+  a group's rotation is queued and the tenant's owners are told to fit a new lock; [ADR 0014](../../decisions/0014-group-scopes-and-governance.md) § 8)
 - [Complete a queued rotation of a space](use-cases/uc.spaces.complete-queued-rotation.md) — **web done**
   (an owner's worker completes a rotation a tenant removal or an account rotation had to queue; owners only, an
   event joins only an unclaimed job, `done` only on the holder's own commit; owners see `stalled` / `failed` on the
