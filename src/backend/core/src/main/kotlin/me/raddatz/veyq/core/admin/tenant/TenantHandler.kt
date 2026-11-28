@@ -841,6 +841,29 @@ class TenantHandler(
         }
     }
 
+    /**
+     * A member leaves the tenant themself (uc.spaces.leave-space, ADR 0014 § 8): the cascade of [removeMember] with the
+     * caller as its target, behind the gate every member passes (an accepted member of a tenant that is not suspended)
+     * instead of the owner gate — so a leave writes what an owner's removal of the caller would, and the last-owner guard
+     * refuses the last tenant OWNER the same way. The same lock sequence as [removeMember]; the gate runs again under the
+     * locks. A leave that lands also marks the tenant scope, so its owners are told to give it a new lock
+     * ([ScopesStore.markMemberLeft]) — the tenant is not rotated for it (ADR 0025 § 2).
+     */
+    fun leave(callerId: String, tenantId: String): RemoveTenantMemberOutcome {
+        gateLeave(callerId, tenantId)?.let { return it }
+        val scopeIds = scopes.scopeIdsInTenant(callerId, tenantId).sorted()
+        return QuarkusTransaction.requiringNew().call {
+            scopeIds.forEach { scopes.lockScope(it) }
+            gateLeave(callerId, tenantId)
+                ?: cascade(tenantId, callerId, revokeLinks = false, allowLastOwner = false).also {
+                    if (it == RemoveTenantMemberOutcome.Ok) scopes.markMemberLeft(tenantId)
+                }
+        }
+    }
+
+    private fun gateLeave(callerId: String, tenantId: String): RemoveTenantMemberOutcome? =
+        access.check(callerId, tenantId, WRITE).refusal(RemoveTenantMemberOutcome.NotFound, RemoveTenantMemberOutcome.Suspended)
+
     private fun gateRemoval(callerId: String, tenantId: String): RemoveTenantMemberOutcome? {
         access.check(callerId, tenantId, WRITE)
             .refusal(RemoveTenantMemberOutcome.NotFound, RemoveTenantMemberOutcome.Suspended)?.let { return it }

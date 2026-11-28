@@ -215,6 +215,13 @@ class ScopesResource(
             is HttpFailure -> httpError(outcome)
         }
 
+    // uc.spaces.leave-space: the caller leaves the tenant or a group themself, with an owner's removal's effect.
+    override fun leaveScope(scopeId: UUID): Response =
+        when (val o = handler.leaveScope(identity.principal.name, scopeId.toString())) {
+            LeaveScopeOutcome.Ok -> Response.noContent().build()
+            is HttpFailure -> httpError(o)
+        }
+
     override fun deleteGroup(scopeId: UUID): Response =
         when (val o = handler.deleteGroup(identity.principal.name, scopeId.toString())) {
             DeleteGroupOutcome.Ok -> Response.noContent().build()
@@ -297,10 +304,11 @@ class ScopesResource(
             is HttpFailure -> httpError(o)
         }
 
-    /** The owner-only row value on the wire: only the two states that need an owner ever reach it. */
+    /** The owner-only row value on the wire: only the states that need an owner ever reach it. */
     private fun CompromiseRotationState.toWire(): CompromiseRotation = when (this) {
         CompromiseRotationState.STALLED -> CompromiseRotation.stalled
         CompromiseRotationState.FAILED -> CompromiseRotation.failed
+        CompromiseRotationState.DEPARTED -> CompromiseRotation.departed
     }
 
     override fun revokeScopeShares(scopeId: UUID): Response =
