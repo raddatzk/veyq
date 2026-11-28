@@ -108,6 +108,15 @@ class TenantGroups internal constructor(private val tenant: TenantSession) {
 
         /** The *Links* and *New lock* sections: an owner's, not while the group is being deleted (it is read-only then). */
         val wholeActs: Boolean = owner && said != Msg.MEMBERS_LOAD_FAILED && !deleted
+
+        /** Whether the caller is the group's last accepted owner — its only member included — who cannot leave it. */
+        val lastOwner: Boolean = owner && members.count { it.owner && !it.pendingConsent } <= 1
+
+        /** *Leave this group* (uc.spaces.leave-space): every member's but the last owner's; not while it is being deleted. */
+        val leave: Boolean = said != Msg.MEMBERS_LOAD_FAILED && !deleted && !lastOwner
+
+        /** The *Leave this group* section's line; null where the section does not show. */
+        val leaveNote: Msg? = if (said == Msg.MEMBERS_LOAD_FAILED || deleted) null else if (lastOwner) Msg.LEAVE_LAST_OWNER_GROUP else Msg.LEAVE_SUB_GROUP
     }
 
     /** A pending consent proposal to the caller, its name opened with the caller's own identity. */
@@ -338,6 +347,22 @@ class TenantGroups internal constructor(private val tenant: TenantSession) {
     @Throws(Exception::class)
     suspend fun revokeAllLinks(scopeId: String): Outcome = attempt(Msg.SPACE_LINKS_REVOKE_ALL_FAILED) {
         Locks.revokeLinks(tenant, scopeId).let { Outcome(it.done, it.notice) }
+    }
+
+    /**
+     * *Leave this group*, after its question (uc.spaces.leave-space, ADR 0014 § 8; the web's `leaveSpace`): the server cuts
+     * the caller's membership and queues the group's rotation for a remaining owner — this device mints nothing, so it never
+     * holds the key that shuts it out. A refused leave says why (`409 last_owner`); one that went through leaves the shell to
+     * read its lists anew, which then lands on the tenant's space (the group is no longer listed, `ShellModel.next`).
+     */
+    @Throws(Exception::class)
+    suspend fun leave(scopeId: String): Outcome = attempt(Msg.LEAVE_FAILED) {
+        val r = account.respond { api().leaveScope(scopeId) }
+        when {
+            r.success -> Outcome(true, Notice(Msg.LEAVE_LEFT_GROUP))
+            r.status == 409 && account.errorCode(r) == "last_owner" -> Outcome(false, Notice(Msg.LEAVE_LAST_OWNER_GROUP))
+            else -> Outcome(false, Notice(Msg.LEAVE_FAILED))
+        }
     }
 
     /** *Withdraw* a pending consent proposal (a delete: the proposal held the key, so nothing else needs it). */

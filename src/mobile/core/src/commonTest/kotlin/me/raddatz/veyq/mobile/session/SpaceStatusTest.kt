@@ -36,6 +36,16 @@ class SpaceStatusTest {
     }
 
     @Test
+    fun anOwnerIsToldSomeoneLeftTheTenantAndAMemberIsNot() {
+        // uc.spaces.leave-space A4: its remedy is the page's New lock section, so the line offers no act of its own
+        assertEquals(
+            listOf(SpaceStatusLine(Msg.MEMBERS_COMPROMISE_ROTATION_DEPARTED, warn = true, requeue = false)),
+            SpaceStatus.lines(owner = true, stuck = CompromiseRotation.departed, resealing = false, rekeying = false, cause = null),
+        )
+        assertEquals(emptyList(), SpaceStatus.lines(owner = false, stuck = CompromiseRotation.departed, resealing = false, rekeying = false, cause = null))
+    }
+
+    @Test
     fun resealingWinsOverReKeyingAndAMemberSeesResealingToo() {
         assertEquals(
             listOf(SpaceStatusLine(Msg.SPACE_LOCK_RESEALING, warn = false)),

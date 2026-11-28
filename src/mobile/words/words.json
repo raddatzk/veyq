@@ -7164,6 +7164,80 @@
     "en": "Needs a new lock",
     "de": "Braucht ein neues Schloss"
   },
+  "leave_title": {
+    "note": "the web's leave.title and leave.action (uc.spaces.leave-space): the section and its button on the tenant's Members",
+    "en": "Leave this space",
+    "de": "Diesen Bereich verlassen",
+    "apple_en": "Leave This Space"
+  },
+  "leave_title_group": {
+    "note": "the web's leave.titleGroup and leave.actionGroup: the section and its button on a group's page",
+    "en": "Leave this group",
+    "de": "Diese Gruppe verlassen",
+    "apple_en": "Leave This Group"
+  },
+  "leave_sub": {
+    "note": "the web's leave.sub",
+    "en": "You stop being a member here. Your account stays, and so do your other spaces.",
+    "de": "Du bist hier dann kein Mitglied mehr. Dein Konto bleibt, und deine anderen Bereiche auch."
+  },
+  "leave_sub_group": {
+    "note": "the web's leave.subGroup",
+    "en": "You stop being a member of this group. Your account stays, and so does the rest of this space.",
+    "de": "Du bist dann kein Mitglied dieser Gruppe mehr. Dein Konto bleibt, und der Rest dieses Bereichs auch."
+  },
+  "leave_confirm_title": {
+    "note": "the web's leave.confirmTitle: the question's title",
+    "en": "Leave this space?",
+    "de": "Diesen Bereich verlassen?",
+    "apple_en": "Leave This Space?"
+  },
+  "leave_confirm_title_group": {
+    "note": "the web's leave.confirmTitleGroup",
+    "en": "Leave this group?",
+    "de": "Diese Gruppe verlassen?",
+    "apple_en": "Leave This Group?"
+  },
+  "leave_confirm_tenant": {
+    "note": "the web's leave.confirmTenant: says the account is not erased",
+    "en": "You lose access to this space and its shared groups right away. What you added stays here for the others, and links you made here stop working. Your own memories in this space stay readable to you for 30 days, then are erased. Your account is not erased. To come back, someone has to invite you again.",
+    "de": "Du verlierst sofort den Zugriff auf diesen Bereich und seine geteilten Gruppen. Was du hinzugefügt hast, bleibt hier für die anderen, und Links, die du hier erstellt hast, funktionieren nicht mehr. Deine eigenen Erinnerungen in diesem Bereich bleiben 30 Tage lang für dich lesbar und werden dann gelöscht. Dein Konto wird nicht gelöscht. Um zurückzukommen, muss dich jemand erneut einladen."
+  },
+  "leave_confirm_group": {
+    "note": "the web's leave.confirmGroup: says the account is not erased",
+    "en": "You lose access to this group right away. What you added stays here for the others, and links you made here stop working. Your account is not erased. To come back, an owner has to add you again.",
+    "de": "Du verlierst sofort den Zugriff auf diese Gruppe. Was du hinzugefügt hast, bleibt hier für die anderen, und Links, die du hier erstellt hast, funktionieren nicht mehr. Dein Konto wird nicht gelöscht. Um zurückzukommen, muss dich eine besitzende Person erneut hinzufügen."
+  },
+  "leave_left": {
+    "note": "the web's leave.left: said once the tenant leave landed",
+    "en": "You left the space.",
+    "de": "Du hast den Bereich verlassen."
+  },
+  "leave_left_group": {
+    "note": "the web's leave.leftGroup",
+    "en": "You left the group.",
+    "de": "Du hast die Gruppe verlassen."
+  },
+  "leave_last_owner": {
+    "note": "the web's leave.lastOwner: in place of the button for the tenant's last owner, and the 409 last_owner's notice",
+    "en": "You are the last owner here. Make someone else an owner first, then you can leave.",
+    "de": "Du bist die letzte besitzende Person hier. Gib zuerst jemand anderem Mitbesitz, dann kannst du gehen."
+  },
+  "leave_last_owner_group": {
+    "note": "the web's leave.lastOwnerGroup",
+    "en": "You are the last owner here. Make someone else an owner first, then you can leave — or, if nobody else is in it, delete the group.",
+    "de": "Du bist die letzte besitzende Person hier. Gib zuerst jemand anderem Mitbesitz, dann kannst du gehen – oder lösche die Gruppe, wenn sonst niemand darin ist."
+  },
+  "leave_failed": {
+    "note": "the web's leave.failed",
+    "en": "Could not leave. Please try again.",
+    "de": "Das Verlassen hat nicht geklappt. Bitte erneut versuchen."
+  },
+  "members_compromise_rotation_departed": {
+    "note": "the web's members.compromiseRotation.departed (uc.spaces.leave-space A4): a member left the tenant themself; the New lock section below is the remedy",
+    "en": "Someone left this space. They held its key, so give it a new lock — after that, a copy they kept opens nothing here.",
+    "de": "Jemand hat diesen Bereich verlassen. Die Person hatte seinen Schlüssel – gib ihm ein neues Schloss, danach öffnet eine Kopie, die sie behalten hat, hier nichts mehr."
+  },
   "space_lock_remove_option": {
     "note": "the web's spaceLock.removeOption",
     "en": "Also give this space a new lock",

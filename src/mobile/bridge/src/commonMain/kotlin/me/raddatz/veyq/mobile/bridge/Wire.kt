@@ -204,6 +204,12 @@ internal sealed class Call {
      */
     @Serializable @SerialName("Settings.MemberRemove") data class SettingsMemberRemove(val userId: String, val revokeLinks: Boolean, val newLock: Boolean = false) : Call()
 
+    /**
+     * *Leave this space* after its question (`TenantMembers.leave`, uc.spaces.leave-space): [Answer.MembersChanged]; one that
+     * went through has the shell read its lists anew, which lands on the caller's own space.
+     */
+    @Serializable @SerialName("Settings.MembersLeave") data object SettingsMembersLeave : Call()
+
     /** *Give it a new lock* on the open tenant, after its question (`TenantMembers.newLock`): [Answer.MembersChanged]. */
     @Serializable @SerialName("Settings.MembersNewLock") data object SettingsMembersNewLock : Call()
 
@@ -269,6 +275,9 @@ internal sealed class Call {
 
     /** *Remove* by the group's removal-rotation (`TenantGroups.remove`), or *Withdraw* a proposal where [rescind]: [Answer.GroupChanged]. */
     @Serializable @SerialName("Settings.GroupRemove") data class SettingsGroupRemove(val scopeId: String, val userId: String, val revokeLinks: Boolean = false, val rescind: Boolean = false) : Call()
+
+    /** *Leave this group* after its question (`TenantGroups.leave`, uc.spaces.leave-space): [Answer.GroupChanged]. */
+    @Serializable @SerialName("Settings.GroupLeave") data class SettingsGroupLeave(val scopeId: String) : Call()
 
     /** Settings' *Group invitations* (`TenantGroups.invitations`): [Answer.GroupInvitations]. */
     @Serializable @SerialName("Settings.GroupInvitations") data object SettingsGroupInvitations : Call()

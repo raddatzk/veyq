@@ -912,10 +912,10 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
             is Call.SessionRequestRecovery, Call.SessionBackToSignIn, Call.LockedPlan, is Call.RecoverPlan,
             Call.SessionAcceptTerms, Call.SettingsTerms -> signInEntries(call, session)
             Call.SettingsTermsEditing, is Call.SettingsTermsEdit, is Call.SettingsTermsSave, Call.SettingsMembers, is Call.SettingsMemberRole, is Call.SettingsMemberRemove,
-            Call.SettingsMembersNewLock, Call.SettingsMembersRevokeLinks, Call.SettingsMembersRequeue, is Call.ShellSpacePicture, is Call.SettingsIcon, is Call.SettingsIconSet, is Call.SettingsIconClear,
+            Call.SettingsMembersNewLock, Call.SettingsMembersLeave, Call.SettingsMembersRevokeLinks, Call.SettingsMembersRequeue, is Call.ShellSpacePicture, is Call.SettingsIcon, is Call.SettingsIconSet, is Call.SettingsIconClear,
             is Call.SettingsInviteLink, is Call.SettingsInviteMail, is Call.SettingsInviteReissue, is Call.SettingsInviteRevoke, is Call.SettingsInviteLabel -> members(call, payload)
             Call.SettingsGroups, is Call.SettingsGroupCreate, is Call.SettingsGroup, is Call.SettingsGroupRename, is Call.SettingsGroupDelete, is Call.SettingsGroupAdd,
-            is Call.SettingsGroupRole, is Call.SettingsGroupRemove, Call.SettingsGroupInvitations, is Call.SettingsGroupInvitationAnswer,
+            is Call.SettingsGroupRole, is Call.SettingsGroupRemove, is Call.SettingsGroupLeave, Call.SettingsGroupInvitations, is Call.SettingsGroupInvitationAnswer,
             is Call.SettingsGroupNewLock, is Call.SettingsGroupRevokeLinks, is Call.SettingsGroupRequeue -> grouping(call)
             is Call.JoinCode, is Call.JoinChoose, is Call.JoinCheckPassword, is Call.JoinUseAnyway, is Call.JoinRegister, is Call.JoinFinish, is Call.JoinSignIn, is Call.JoinOpen, is Call.JoinClose,
             is Call.JoinPicture, is Call.JoinRemovePicture, is Call.JoinPictureBytes -> joining(call, payload)
@@ -2883,6 +2883,15 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
         is Call.SettingsMemberRole -> tenant.value?.models?.session?.let { it.members.setRole(call.userId, call.owner).let { o -> Answer.MembersChanged(o.done, o.notice) } } ?: noTenant
         is Call.SettingsMemberRemove -> tenant.value?.models?.session?.let { it.members.remove(call.userId, call.revokeLinks, call.newLock).let { o -> Answer.MembersChanged(o.done, o.notice) } } ?: noTenant
         Call.SettingsMembersNewLock -> tenant.value?.models?.session?.let { it.members.newLock().let { o -> Answer.MembersChanged(o.done, o.notice) } } ?: noTenant
+        // uc.spaces.leave-space: a leave that went through has the shell read its lists anew — the tenant's space is gone
+        Call.SettingsMembersLeave -> tenant.value?.models?.session?.let { s ->
+            s.members.leave().also { o ->
+                if (o.done) scope.launch {
+                    runCatching { tenant.value?.models?.shell?.refresh() }
+                    runCatching { s.faces.load() }
+                }
+            }.let { o -> Answer.MembersChanged(o.done, o.notice) }
+        } ?: noTenant
         Call.SettingsMembersRevokeLinks -> tenant.value?.models?.session?.let { it.members.revokeAllLinks().let { o -> Answer.MembersChanged(o.done, o.notice) } } ?: noTenant
         Call.SettingsMembersRequeue -> tenant.value?.models?.session?.let { Answer.Requeued(it.members.requeue()) } ?: noTenant
         is Call.ShellSpacePicture -> tenant.value?.models?.session?.let { t ->
@@ -3001,6 +3010,7 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
             is Call.SettingsGroupAdd -> Answer.GroupChanged(g.add(call.scopeId, call.username))
             is Call.SettingsGroupRole -> Answer.GroupChanged(g.setRole(call.scopeId, call.userId, call.owner))
             is Call.SettingsGroupRemove -> Answer.GroupChanged((if (call.rescind) g.rescind(call.scopeId, call.userId) else g.remove(call.scopeId, call.userId, call.revokeLinks)).shown())
+            is Call.SettingsGroupLeave -> Answer.GroupChanged(g.leave(call.scopeId).shown())
             Call.SettingsGroupInvitations -> Answer.GroupInvitations(g.invitations())
             is Call.SettingsGroupInvitationAnswer -> Answer.GroupChanged((if (call.accept) g.accept(call.scopeId) else g.decline(call.scopeId)).shown())
             is Call.SettingsGroupNewLock -> Answer.GroupChanged(g.newLock(call.scopeId))
