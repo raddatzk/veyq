@@ -219,6 +219,7 @@ private struct FreshLinkView: View {
             }
             Section { Button(say(.shareDone), action: onDone) }
         }
+        .formStyle(.grouped) // a Mac draws a bare Form in columns: the long name label pushed the field out of the sheet (#1431)
     }
 }
 
@@ -290,6 +291,7 @@ private struct NewLinkForm: View {
                 Button(say(.signinCancel), action: onCancel).disabled(saving)
             }
         }
+        .formStyle(.grouped) // a Mac draws a bare Form in columns: the long name label pushed the field out of the sheet (#1431)
     }
 
     /// The picker's date as core's day: the local calendar day it shows, counted since 1970-01-01.

@@ -46,6 +46,11 @@ struct VeyqApp: App {
             }
             .keptAppearance(theme)
         }
+        #if os(macOS)
+        // a first window had no size of its own and opened at 900 × 450, lower than most sheets over it (the macOS pass,
+        // 2026-11-28, #1431); a window the person sized keeps its frame
+        .defaultSize(width: 1100, height: 720)
+        #endif
         // a pin's fetch or an upload under way when the app is left asks the system for the time to go on (ADR 0140
         // decision 9, ADR 0145 decision 1)
         .onChange(of: scenePhase) { _, phase in

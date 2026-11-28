@@ -46,7 +46,9 @@ struct DeviceLinkView: View {
         .tint(Role.accent)
         .interactiveDismissDisabled(shown.step == .sealing || shown.step == .finishing)
         #if os(macOS)
-        .frame(minWidth: 520, minHeight: 560)
+        // the code (260), its line and the waiting row fit 460; at 560 the sheet and its Cancel bar outgrew the Settings
+        // window (552) and Cancel sat below it (the macOS pass, 2026-11-28, #1431) — the ScrollView takes a longer step
+        .frame(minWidth: 520, minHeight: 460)
         #endif
     }
 

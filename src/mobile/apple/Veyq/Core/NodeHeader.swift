@@ -506,6 +506,7 @@ struct CoverSheet: View {
                 if saving { ProgressView() }
                 if let problem { Text(problem).foregroundStyle(Role.danger) }
             }
+            .formStyle(.grouped)
             .navigationTitle(say(.coverTitle))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
