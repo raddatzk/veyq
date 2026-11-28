@@ -1139,7 +1139,9 @@ impl Page {
         ] {
             let row = adw::ActionRow::builder().title(title).activatable(true).build();
             row.add_prefix(&gtk::Image::from_icon_name(icon));
-            row.add_suffix(&gtk::Image::from_icon_name("external-link-symbolic"));
+            // libadwaita's own: the GNOME runtime's theme has no `external-link-symbolic`, which the Flatpak drew as a broken
+            // image (the Linux pass, 2026-11-28, #1431).
+            row.add_suffix(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
             row.set_widget_name(name);
             row.connect_activated(move |r| crate::core_ui::received::launch(r, &url));
             group.add(&row);

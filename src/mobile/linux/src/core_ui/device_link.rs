@@ -90,11 +90,13 @@ impl Ceremony {
             .margin_end(12)
             .build();
         let clamp = adw::Clamp::builder().maximum_size(480).child(&column).build();
-        let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&clamp).build();
+        // Sized to what each step shows, up to the window, not 720 px (the Linux pass, 2026-11-28, #1431).
+        let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).vexpand(true).child(&clamp).build();
+        crate::core_ui::dialog_fit::follow(&scroll);
         let content = adw::ToolbarView::new();
         content.add_top_bar(&adw::HeaderBar::new());
         content.set_content(Some(&scroll));
-        let dialog = adw::Dialog::builder().title(title(&opening)).content_width(560).content_height(720).child(&content).build();
+        let dialog = adw::Dialog::builder().title(title(&opening)).content_width(560).child(&content).build();
         let releases = content.clone();
         let code = adw::EntryRow::builder().title(words::link_sign_in_code()).input_purpose(gtk::InputPurpose::Digits).build();
         let label = adw::EntryRow::builder().title(words::link_label()).build();

@@ -8,7 +8,7 @@
 //! Settings ([account_settings], from the sidebar) with this install's [appearance] and language, the space's [whos_who], [members] with its [invites], [scope_acts] (the icon header, badges, links and lock it shares with a group's page) and [terms] (and the terms gate in place of the shell) with its device linking ([device_link], from the sign-in too), its map
 //! services ([map_services]) over the core's raster map ([raster_map]), the account's flows ([account_flows],
 //! [profile_edit], [safety]), the uploads ([uploads]) with drag and drop ([drop]) and a download's import
-//! ([import_dialog]), a running save's banner ([saving]), a picture held at the core's edge ([picture]), a medium played
+//! ([import_dialog]), a running save's banner ([saving]), a dialog as tall as what it shows ([dialog_fit]), a picture held at the core's edge ([picture]), a medium played
 //! from the core's reader ([player] over [reader_stream]), a PDF's page drawn from memory ([pdf_render]) with its text
 //! selected and copied ([pdf_text]) and read by a screen reader ([pdf_reading]) — a Depot file's and an Expenses receipt's —, a picked
 //! medium's tiers ([media_tiers]), the account's music — its bar ([music_bar]), its decks and the desktop's media controls
@@ -28,6 +28,7 @@ pub mod dev_login;
 pub mod dev_scan;
 pub mod dev_settings;
 pub mod device_link;
+pub mod dialog_fit;
 pub mod drop;
 pub mod groups;
 pub mod header;

@@ -733,7 +733,9 @@ impl Inner {
             let view = adw::ToolbarView::new();
             view.add_top_bar(&adw::HeaderBar::new());
             view.set_content(Some(&page));
-            let dialog = adw::Dialog::builder().title(words::memory_details()).child(&view).content_width(420).content_height(560).build();
+            // As tall as its rows (and the map, where the photo has one), up to the window: a fixed 560 px left a photo
+            // without a place 190 px of empty sheet (the Linux pass, 2026-11-28, #1431)
+            let dialog = adw::Dialog::builder().title(words::memory_details()).child(&view).content_width(420).build();
             // the photo's map held while the dialog shows, closed in the core with it
             let held = RefCell::new(map);
             dialog.connect_closed(move |_| {

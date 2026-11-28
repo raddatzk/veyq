@@ -186,7 +186,9 @@ fn open_call(parent: &impl IsA<gtk::Widget>, call: Call, closed: Option<Box<dyn 
     }
     let fresh_page = page(&fresh_body);
 
-    let stack = gtk::Stack::builder().transition_type(gtk::StackTransitionType::Crossfade).build();
+    // Each page its own height and the dialog following it ([page]), not 640 px: a folder's sheet with no link yet sat over
+    // 460 px of empty sheet, the new link's form over 300 (the Linux pass, 2026-11-28, #1431).
+    let stack = gtk::Stack::builder().transition_type(gtk::StackTransitionType::Crossfade).vhomogeneous(false).build();
     stack.add_named(&list_page, Some("list"));
     stack.add_named(&form_page, Some("form"));
     stack.add_named(&fresh_page, Some("fresh"));
@@ -194,7 +196,7 @@ fn open_call(parent: &impl IsA<gtk::Widget>, call: Call, closed: Option<Box<dyn 
     view.add_top_bar(&header);
     view.set_content(Some(&stack));
     toasts.set_child(Some(&view));
-    let dialog = adw::Dialog::builder().content_width(520).content_height(640).child(&toasts).build();
+    let dialog = adw::Dialog::builder().content_width(520).child(&toasts).build();
 
     let inner = Rc::new(Inner {
         id: Cell::new(None),
@@ -250,7 +252,9 @@ fn open_call(parent: &impl IsA<gtk::Widget>, call: Call, closed: Option<Box<dyn 
 /// A page of the dialog: its content clamped and scrolled, with GNOME's margins.
 fn page(content: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
     let clamp = adw::Clamp::builder().maximum_size(560).margin_top(12).margin_bottom(18).margin_start(12).margin_end(12).child(content).build();
-    gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&clamp).build()
+    let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).vexpand(true).child(&clamp).build();
+    crate::core_ui::dialog_fit::follow(&scroll);
+    scroll
 }
 
 async fn follow(weak: Weak<Inner>, updates: async_channel::Receiver<Result<Update, bridge::Unreadable>>) {

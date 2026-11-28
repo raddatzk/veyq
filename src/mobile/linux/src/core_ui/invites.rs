@@ -30,7 +30,8 @@ pub fn invite(over: &impl IsA<gtk::Widget>, done: impl Fn() + 'static) {
     let column = column();
     view.set_content(Some(&scrolled(&column)));
     toasts.set_child(Some(&view));
-    let dialog = adw::Dialog::builder().title(words::members_invite()).content_width(540).content_height(620).child(&toasts).build();
+    // Sized to its content, not 620 px: the link's form left 300 px of empty sheet (the Linux pass, 2026-11-28, #1431).
+    let dialog = adw::Dialog::builder().title(words::members_invite()).content_width(540).child(&toasts).build();
     dialog.set_widget_name("invite");
 
     let way = adw::ToggleGroup::builder().halign(gtk::Align::Center).build();
@@ -279,7 +280,7 @@ pub fn result_dialog(over: &impl IsA<gtk::Widget>, outcome: &TenantInvitesOutcom
     view.set_content(Some(&scrolled(&column)));
     toasts.set_child(Some(&view));
     let title = if outcome.address.is_some() { words::members_link_result_title() } else { words::members_invite_code_label() };
-    let dialog = adw::Dialog::builder().title(title).content_width(540).content_height(560).child(&toasts).build();
+    let dialog = adw::Dialog::builder().title(title).content_width(540).child(&toasts).build();
     dialog.set_widget_name("invite-result");
     let finish = gtk::Button::builder().label(words::share_done()).build();
     finish.add_css_class("suggested-action");
@@ -343,7 +344,10 @@ fn column() -> gtk::Box {
 
 fn scrolled(column: &gtk::Box) -> gtk::ScrolledWindow {
     let clamp = adw::Clamp::builder().maximum_size(520).margin_top(12).margin_bottom(24).margin_start(12).margin_end(12).child(column).build();
-    gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&clamp).build()
+    // The dialog follows its height up to the window (the Linux pass, 2026-11-28, #1431).
+    let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).vexpand(true).child(&clamp).build();
+    crate::core_ui::dialog_fit::follow(&scroll);
+    scroll
 }
 
 fn text(words: &str) -> gtk::Label {

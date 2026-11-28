@@ -44,7 +44,9 @@ impl Flow {
     pub(crate) fn new(title: &str) -> Self {
         let nav = adw::NavigationView::new();
         let toasts = { let t = adw::ToastOverlay::new(); t.set_child(Some(&nav)); t };
-        let dialog = adw::Dialog::builder().title(title).content_width(560).content_height(680).child(&toasts).build();
+        // No fixed height: each page's ([page]) up to the window's, so a short form (a new address, a new kit) no longer
+        // sits over 200-300 px of empty sheet (the Linux pass, 2026-11-28, #1431); a long one still scrolls.
+        let dialog = adw::Dialog::builder().title(title).content_width(560).child(&toasts).build();
         Self { dialog, nav, toasts, held: Rc::new(Held::default()) }
     }
 
@@ -87,7 +89,9 @@ impl Flow {
 /// A page of a flow: a header bar over the body, which scrolls.
 pub(crate) fn page(title: &str, tag: &str, body: &impl IsA<gtk::Widget>) -> adw::NavigationPage {
     let clamp = adw::Clamp::builder().maximum_size(520).margin_top(12).margin_bottom(24).margin_start(12).margin_end(12).child(body).build();
-    let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&clamp).build();
+    // The dialog follows its height (the Linux pass, 2026-11-28, #1431).
+    let scroll = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).vexpand(true).child(&clamp).build();
+    crate::core_ui::dialog_fit::follow(&scroll);
     let view = adw::ToolbarView::new();
     view.add_top_bar(&adw::HeaderBar::new());
     view.set_content(Some(&scroll));

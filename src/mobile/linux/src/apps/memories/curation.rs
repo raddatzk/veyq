@@ -551,7 +551,9 @@ struct TimeDialog;
 
 impl TimeDialog {
     fn open(capture_time: i64, state: Rc<RefCell<Option<CaptureTimeShown>>>, window: &gtk::Window, saved: impl Fn() + 'static) {
-        let dialog = adw::Dialog::builder().title(words::media_edit_captured_at()).content_width(380).build();
+        // 460, not 380: between Cancel and Save the title had 130 px and German's "Aufnahmezeit bearbeiten" was cut to
+        // "Aufnahmeze…" (the Linux pass, 2026-11-28, #1431)
+        let dialog = adw::Dialog::builder().title(words::media_edit_captured_at()).content_width(460).build();
         let bar = adw::HeaderBar::builder().show_end_title_buttons(false).show_start_title_buttons(false).build();
         let cancel = gtk::Button::builder().label(words::entry_cancel()).build();
         let d = dialog.downgrade();
@@ -640,7 +642,8 @@ impl TimeDialog {
 /// undated, the progress, what it came to and its Undo. Every state the core's (`Watched.CaptureTimeShift`); [closed]
 /// runs once the dialog is gone.
 pub fn open_shift(shift: i64, window: &gtk::Window, closed: impl Fn() + 'static) {
-    let dialog = adw::Dialog::builder().title(words::memory_shift_action()).content_width(420).build();
+    // Room for its title between Cancel and Continue: German's "Aufnahmezeit verschieben" (the Linux pass, 2026-11-28, #1431)
+    let dialog = adw::Dialog::builder().title(words::memory_shift_action()).content_width(480).build();
     dialog.set_widget_name("shift-dialog");
     let bar = adw::HeaderBar::builder().show_end_title_buttons(false).show_start_title_buttons(false).build();
     let cancel = gtk::Button::builder().label(words::entry_cancel()).build();
