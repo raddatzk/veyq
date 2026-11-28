@@ -1242,6 +1242,16 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
   the other, or each from a worktree of its own. In a fresh worktree `:android:assembleDebug` needs `ANDROID_HOME`
   (there is no `local.properties`), and a Linux pass as a throwaway gives `VEYQ_LIVE` the throwaway's own tenant
   (`http://tw-<stamp>.localhost:8080`): the backend picks the tenant from the Host.
+- `PdfWebTest`'s copy cases can go red on the Windows VM with nothing of ours changed: from 2026-11-24 to at least
+  2026-11-26 21:30 (inbox #1411) a selection in WebView2's viewer never reached the clipboard (its sequence number
+  unchanged, through CDP's keys, `keybd_event` and `Veyq.Drive`'s real input alike), while `Set-Clipboard` worked in the
+  same session. On 2026-11-28 the same tree's tests were green under both runtimes that had failed, the Evergreen ARM64
+  build (by then 158.0.4370.45, updated 2026-11-27 01:06) and the Fixed Version x64 157.0.4341.60, and a probe copied an
+  HTML page's text and a PDF's alike, hardened or bare (Ctrl+C, `execCommand`, `navigator.clipboard.writeText`). The
+  cause is not known: a state of the VM's, gone after the runtime's update and the reboot of 2026-11-27 11:15. A red
+  copy case is first re-run on a rebooted VM, and an HTML page's copy tried in the same browser, before any code is
+  suspected; the Evergreen runtime there is ARM64 (`msedgewebview2.exe` machine `AA64`), a Fixed Version cab x64, so a
+  runtime bisect names both.
 - The Apple primitives are libsodium 1.0.22 through cinterop (`core/sodium/`): `build_libsodium.py` builds the three
   arm64 slices from the release tarball, refused unless it matches the pinned SHA-256. GitHub's release CDN answers a
   504 now and then; the script retries, and a tarball already in `build/libsodium/` is used as it is.
