@@ -27,9 +27,11 @@ using Windows.Graphics.Imaging;
 
 internal sealed class ProfilePage : FlowPage
 {
-    private readonly TextBox _username = new() { Header = Words.ProfileUsername(), MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBox _first = new() { Header = Words.ProfileFirstName(), MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly TextBox _last = new() { Header = Words.ProfileLastName(), MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
+    // fixed widths, not caps: a left-aligned box with only a MaxWidth took its text's width (the username 125 px) and grew
+    // as it was typed into (the Windows pass, 2026-11-28, #1431)
+    private readonly TextBox _username = new() { Header = Words.ProfileUsername(), Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TextBox _first = new() { Header = Words.ProfileFirstName(), Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TextBox _last = new() { Header = Words.ProfileLastName(), Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ToggleSwitch _consent = new() { Header = Words.ProfileConsentGroupAdd() };
     private readonly PersonPicture _picture = new() { Width = 72, Height = 72 };
     private readonly Button _choose = new();

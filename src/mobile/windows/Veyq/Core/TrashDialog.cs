@@ -120,9 +120,13 @@ internal sealed class TrashDialog
             var line = new Grid { ColumnSpacing = 12, Padding = new Thickness(12, 8, 12, 8), IsHitTestVisible = !busy, Opacity = busy ? 0.5 : 1 };
             line.Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBackgroundFillColorDefaultBrush"];
             line.CornerRadius = new CornerRadius(4);
+            // the actions under the name, not beside it: beside, German's two buttons left the name 148 px (cut after "Ein
+            // ziemlich langer Na…") and its dates three lines (the Windows pass, 2026-11-28, #1431)
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            line.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            line.RowSpacing = 8;
             line.Children.Add(HomeView.Glyph(HomeView.KindGlyph(row.kind)));
             var text = new StackPanel();
             text.Children.Add(new TextBlock { Text = row.name, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -133,7 +137,7 @@ internal sealed class TrashDialog
             text.Children.Add(caption);
             Grid.SetColumn(text, 1);
             line.Children.Add(text);
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
             var id = row.id;
             if (row.restorable && s.renaming != row.id)
             {
@@ -150,7 +154,8 @@ internal sealed class TrashDialog
                 Draw();
             };
             actions.Children.Add(purge);
-            Grid.SetColumn(actions, 2);
+            Grid.SetColumn(actions, 1);
+            Grid.SetRow(actions, 1);
             line.Children.Add(actions);
             _rows.Children.Add(line);
 

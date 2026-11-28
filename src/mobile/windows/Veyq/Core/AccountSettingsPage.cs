@@ -499,7 +499,11 @@ internal sealed class AccountSettingsPage : IDisposable
         _limitHolder?.Children.Remove(_unit);
         _limitHolder?.Children.Remove(_setLimit);
         _limitHolder = null;
-        _sections.Children.Clear();
+        // one child at a time from the end, never Children.Clear(): a redraw right after a button of the page was pressed
+        // (Rename, Set limit; the pressed button holding the focus inside the cleared panel) ended the app in Clear with an
+        // access violation in coreclr, 5 of 5 times through UI Automation at 900 × 600; removed one by one, 0 of 13 (the
+        // Windows pass, 2026-11-28, #1431)
+        for (var i = _sections.Children.Count - 1; i >= 0; i--) _sections.Children.RemoveAt(i);
         _anchors.Clear();
         if (_refusal != s.refusal)
         {
@@ -1037,7 +1041,8 @@ internal sealed class AccountSettingsPage : IDisposable
     {
         var panel = new StackPanel { Spacing = 8 };
         panel.Children.Add(Caption(Words.ManagePasswordTrustHint()));
-        var password = ScreenSecrets.Guard(new PasswordBox { Header = Words.SigninPassword(), MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left });
+        // a fixed width: with only a MaxWidth the empty box took its header's (the Windows pass, 2026-11-28, #1431)
+        var password = ScreenSecrets.Guard(new PasswordBox { Header = Words.SigninPassword(), Width = 360, HorizontalAlignment = HorizontalAlignment.Left });
         AutomationProperties.SetAutomationId(password, "settings-password-field");
         if (DevLogin.TakePasswordTrust() is { } dev) password.Password = dev;
         panel.Children.Add(password);

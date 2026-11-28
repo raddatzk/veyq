@@ -232,11 +232,16 @@ internal static class TermsDialog
         {
             var panel = new StackPanel { Spacing = 6 };
             AutomationProperties.SetAutomationId(panel, $"terms-lang-{t.lang}");
+            // AcceptsReturn before Text: a TextBox given its text while it still takes no return keeps only the first line
+            // (a template inserted showed "# Nutzungsbedingungen" alone); and capped, scrolling in itself, so a long text
+            // does not push Save far below it (the Windows pass, 2026-11-28, #1431; the Mac's cap is 320 pt too)
             var box = new TextBox
             {
-                Header = t.name, Text = t.text, PlaceholderText = Words.TermsPlaceholder(), AcceptsReturn = true,
-                TextWrapping = TextWrapping.Wrap, MinHeight = 160, FontFamily = new FontFamily("Cascadia Mono, Consolas"),
+                Header = t.name, PlaceholderText = Words.TermsPlaceholder(), AcceptsReturn = true,
+                TextWrapping = TextWrapping.Wrap, MinHeight = 160, MaxHeight = 320, FontFamily = new FontFamily("Cascadia Mono, Consolas"),
             };
+            ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+            box.Text = t.text;
             AutomationProperties.SetAutomationId(box, $"terms-text-{t.lang}");
             var code = t.lang;
             box.TextChanged += (_, _) => Edit(_draft, TermsChange.Text, code, box.Text);

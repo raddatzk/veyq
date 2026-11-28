@@ -226,7 +226,9 @@ internal abstract class FlowPage : IDisposable
     /// <summary>A secret's box: masked, kept out of capture while it is loaded (its peek shows it in clear).</summary>
     internal static PasswordBox Secret(string header, string id)
     {
-        var box = ScreenSecrets.Guard(new PasswordBox { Header = header, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left });
+        // a fixed width, not a cap: a left-aligned box with only a MaxWidth took its header's or its text's width, an empty
+        // password 64 px wide, and grew as it was typed into (the Windows pass, 2026-11-28, #1431)
+        var box = ScreenSecrets.Guard(new PasswordBox { Header = header, Width = 420, HorizontalAlignment = HorizontalAlignment.Left });
         AutomationProperties.SetAutomationId(box, id);
         return box;
     }
@@ -878,7 +880,8 @@ internal sealed class PasswordChangePage : FlowPage
 /// 2026-11-18): the app takes the new address at its next account read.</summary>
 internal sealed class AddressChangePage : FlowPage
 {
-    private readonly TextBox _email = new() { Header = Words.EmailChangeNewEmail(), MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left, InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } } };
+    // a fixed width, as Secret's boxes beside it (the Windows pass, 2026-11-28, #1431)
+    private readonly TextBox _email = new() { Header = Words.EmailChangeNewEmail(), Width = 420, HorizontalAlignment = HorizontalAlignment.Left, InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } } };
     private readonly PasswordBox _password = Secret(Words.EmailChangePassword(), "email-password");
     /// <summary>One intake for both halves (the request, the new kit's check): each control draws the flow's kit.</summary>
     private readonly FlowKeyControl _key;
