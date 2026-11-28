@@ -11,11 +11,12 @@ import { resealingScopes } from './scopeRekey'
 import { rekeyScope, rekeyingCause } from '../../core/node/rekey/rekeyScope'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import VeyqButton from '../../shared/ui/VeyqButton.vue'
 import VeyqInput from '../../shared/ui/VeyqInput.vue'
 import VeyqMessage from '../../shared/ui/VeyqMessage.vue'
 import VeyqCheckbox from '../../shared/ui/VeyqCheckbox.vue'
-import { listScopeMembers, addGroupMember, resolveGroupMember, setMemberRole, removeGroupMember, rekeySpace, memberError, SetMemberRoleRequestRoleEnum, type ScopeMember } from './members'
+import { listScopeMembers, addGroupMember, resolveGroupMember, setMemberRole, removeGroupMember, rekeySpace, leaveSpace, memberError, SetMemberRoleRequestRoleEnum, type ScopeMember } from './members'
 import { rotateGroupForRemoval, deleteGroup, restoreGroup, scopeLifecycle, wrapGroupNameKeyForInvitee, renameGroup, setSpaceIcon, clearSpaceIcon, openGroupIcon, revokeScopeShares } from './scopes'
 import { IdentityUnanchoredError } from '../account/identityPins'
 import { TrustStateRefused, refusalMessageKey } from '../account/trustMarks'
@@ -40,6 +41,7 @@ import type { CompromiseRotation } from '../../api/generated/scopes'
 const props = defineProps<{ scopeId: string; name?: string }>()
 
 const { t, locale } = useI18n()
+const router = useRouter()
 const toast = useToast()
 const { ask } = useConfirm()
 const emit = defineEmits<{ lifecycleChanged: [] }>()
@@ -306,6 +308,40 @@ async function newLock() {
   } finally {
     lockBusy.value = false
   }
+}
+
+// Leave this group yourself (uc.spaces.leave-space, ADR 0014 § 8) — every accepted member, an owner with a co-owner
+// included. The server cuts the caller as an owner's removal would and queues the group's rotation for a remaining owner;
+// this device mints nothing. The last owner — the group's only member included — is told to hand on or delete instead
+// (the server refuses them too, `409 last_owner`). Landing: the group goes from the sidebar and the member lands on the
+// tenant's Home.
+const leaving = ref(false)
+const leaveError = ref('')
+const lastOwner = computed(() => isOwner.value && members.value.filter((m) => m.role === 'OWNER' && !m.pendingConsent).length <= 1)
+async function leave() {
+  const accepted = await ask({
+    header: t('leave.confirmTitleGroup'),
+    message: t('leave.confirmGroup'),
+    acceptLabel: t('leave.actionGroup'),
+    acceptIcon: 'sign-out',
+  })
+  if (!accepted) return
+  leaveError.value = ''
+  leaving.value = true
+  try {
+    await leaveSpace(props.scopeId)
+  } catch (e) {
+    on401(e)
+    if (isUnauthorized(e)) return
+    const { code } = await memberError(e)
+    leaveError.value = code === 'last_owner' ? t('leave.lastOwnerGroup') : t('leave.failed')
+    return
+  } finally {
+    leaving.value = false
+  }
+  toast.success(t('leave.leftGroup'))
+  bumpSpaceIcon()
+  await router.replace({ name: 'home', hash: '' })
 }
 
 // Soft-delete the group (cr-0090) — enters the 30-day grace period (owner-only, inline confirm). The group stays
@@ -646,6 +682,21 @@ async function onRestore() {
             :loading="lockBusy"
             @click="newLock"
           />
+        </div>
+      </section>
+
+      <!-- Leave this group (uc.spaces.leave-space) — every member, the read-only page's one action of their own. A group
+           being deleted refuses it as every write (`409 scope_deleting`), so it is not offered then. -->
+      <section v-if="!loading && loadError === '' && !isPending" class="settings-form space-leave">
+        <div class="settings-section-header">
+          <div>
+            <h2>{{ t('leave.titleGroup') }}</h2>
+            <p class="settings-muted">{{ lastOwner ? t('leave.lastOwnerGroup') : t('leave.subGroup') }}</p>
+          </div>
+        </div>
+        <VeyqMessage v-if="leaveError" tone="error">{{ leaveError }}</VeyqMessage>
+        <div v-if="!lastOwner" class="danger-row">
+          <VeyqButton :label="t('leave.actionGroup')" icon="sign-out" variant="danger" appearance="outlined" :loading="leaving" @click="leave" />
         </div>
       </section>
 

@@ -8,6 +8,7 @@ sources:
   - docs/features/spaces/use-cases/uc.spaces.set-space-icon.md
   - docs/features/spaces/use-cases/uc.spaces.complete-queued-rotation.md
   - docs/features/spaces/use-cases/uc.spaces.rekey-after-rotation.md
+  - docs/features/spaces/use-cases/uc.spaces.leave-space.md
 ---
 
 import Screenshot from '../../../components/Screenshot.astro';
@@ -93,6 +94,10 @@ as long as you can trust the server. If a member's device was lost, or someone w
 key, give the space a new lock: choose **Give it a new lock** under **New lock** and confirm, or tick it when you remove
 the member.
 
+A member can also leave the space on their own ([Leave a shared space](/spaces/#leave-a-shared-space)). They held its
+key, so every owner then sees **Someone left this space** above the members, with **Give it a new lock** beside it, and
+the space is marked **Needs a new lock** in the sidebar until the new lock is in.
+
 Your device makes the new key and hands it to every member and every open invitation. A member whose key it can't
 confirm gets it a little later, from the next member whose device can; until then the space shows **Waiting for the
 current key** for them and its contents stay locked. Then the lock goes onto every folder and Memory;
@@ -107,7 +112,7 @@ Choose **Make co-owner** on a member's row: they own the shared space with you f
 members too. **Remove co-owner** makes an owner a member again; the last owner cannot step back. Nothing about the
 space's lock changes: every member already holds its key.
 
-A second owner is also what keeps the space going if you leave: when you
+A second owner is also what keeps the space going if you leave: the last owner cannot leave a space, and when you
 [erase your account](/account/erase-your-account/) as its last owner, you choose to make one of its members the
 owner or to delete the space along with your account. A space whose last owner's account was erased by whoever runs
 your server has no owner until they invite one of its members to own it.

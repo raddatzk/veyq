@@ -1,0 +1,37 @@
+useCase: uc.spaces.leave-space
+feature: spaces
+title: A member leaves a space themself
+acceptanceCriteria:
+  - id: tenant-leave-is-the-removal
+    text: A member leaving the tenant (POST /api/scopes/{tenantId}/leave) is cut as an owner's removal of them cuts them — tenant and co-shared group memberships gone, the removal counted, a co-shared group's rotation queued and the tenant not rotated, a group they solely owned handed on, their personal scope grace-tombstoned with their read access kept; what is shared stays.
+    coverage:
+      backend: { integration: [LeaveScopeSliceTest.aMemberLeavingTheTenantIsCutAsARemovalCutsThem] }
+      web: { unit: [src/features/spaces/members.test.ts, src/features/spaces/TenantMembersPanel.test.ts] }
+  - id: group-leave-queues-the-rotation
+    text: A member leaving a group loses that membership alone, the removal is counted, and the group's rotation is queued for a remaining owner, who alone may claim it — the leaver mints no epoch; the group carries on.
+    coverage:
+      backend: { integration: [LeaveScopeSliceTest.aMemberLeavingAGroupIsCutAndItsRotationIsQueuedForAnOwner] }
+      web: { unit: [src/features/spaces/GroupMembersPanel.test.ts] }
+  - id: last-owner-cannot-leave
+    text: The last accepted owner of the space cannot leave (409 last_owner, nothing written) — a group's only member included; with a co-owner the same leave lands. The panels tell the last owner to hand on (or delete a group) instead of offering the action.
+    coverage:
+      backend: { integration: [LeaveScopeSliceTest.theLastTenantOwnerCannotLeaveACoOwnerCan, LeaveScopeSliceTest.aGroupOwnerWithACoOwnerLeavesTheLastOwnerDoesNotEvenAlone] }
+      web: { unit: [src/features/spaces/TenantMembersPanel.test.ts, src/features/spaces/GroupMembersPanel.test.ts] }
+  - id: personal-and-non-members-refused
+    text: A personal scope cannot be left (409 personal_scope); a stranger and an invitee whose proposal is still open get 404 scope_not_found and nothing is written; a deleting group refuses the leave as every write (409 scope_deleting).
+    coverage:
+      backend: { integration: [LeaveScopeSliceTest.thePersonalScopeCannotBeLeft, LeaveScopeSliceTest.aStrangerAndAnOpenProposalAreNoMembersToLeave, LeaveScopeSliceTest.aDeletingGroupRefusesTheLeaveAsEveryWrite] }
+      web: { unit: [src/features/spaces/GroupMembersPanel.test.ts] }
+  - id: tenant-owners-told-to-fit-a-new-lock
+    text: After a tenant leave its owners' rows read compromiseRotation departed — a plain member's never — until the commit of a rotation of the tenant clears it; an owner's removal sets no such mark. The members panel offers the new lock in the notice.
+    coverage:
+      backend: { integration: [LeaveScopeSliceTest.aTenantLeaveTellsTheOwnersOnlyUntilARotationCommits, LeaveScopeSliceTest.anOwnerRemovalDoesNotAskForTheNewLockALeaveDoes] }
+      web: { unit: [src/features/spaces/TenantMembersPanel.test.ts] }
+  - id: confirmation-and-landing
+    text: The leave sits behind a confirmation that says the account is not erased; a tenant leave lands on the member's own personal Home, a group leave on the tenant's Home, with the sidebar's lists re-read; a declined confirmation leaves nothing.
+    coverage:
+      web: { unit: [src/features/spaces/TenantMembersPanel.test.ts, src/features/spaces/GroupMembersPanel.test.ts] }
+gaps:
+  stack: >-
+    No lane L1 spec drives a leave in a browser yet; the owner's browser pass (two accounts: a member leaves the tenant
+    and a group, an owner then sees the new-lock notice and fits it) is owed and coordinated after the build.

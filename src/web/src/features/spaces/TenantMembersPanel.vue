@@ -8,6 +8,7 @@ import { resealingScopes } from './scopeRekey'
 // key-holder's.
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import VeyqButton from '../../shared/ui/VeyqButton.vue'
 import VeyqMessage from '../../shared/ui/VeyqMessage.vue'
 import VeyqIcon from '../../shared/ui/VeyqIcon.vue'
@@ -28,6 +29,7 @@ import {
   reissueMemberInviteLink,
   rekeySpace,
   removeTenantMember,
+  leaveSpace,
   revokeMemberInvite,
   setTenantMemberRole,
   SetTenantMemberRoleRequestRoleEnum,
@@ -59,6 +61,7 @@ import CompromiseRotationNotice from './CompromiseRotationNotice.vue'
 import type { CompromiseRotation } from '../../api/generated/scopes'
 
 const { t, locale } = useI18n()
+const router = useRouter()
 const toast = useToast()
 const { ask, askWithOptions } = useConfirm()
 
@@ -375,6 +378,42 @@ async function newLock() {
   if (await giveNewLock()) await reload()
 }
 
+// Leave this space yourself (uc.spaces.leave-space, ADR 0014 § 8) — every member, an owner who has a co-owner included.
+// The server cuts the caller as an owner's removal would; the confirmation says the account stays. The last owner is
+// told to hand on first instead of being offered the button (the server refuses them too, `409 last_owner`). Landing:
+// the shared Home of this domain is no longer theirs, so the member lands on their own personal Home here — read-only
+// for the grace window, as a removed member finds it; the sidebar re-reads its lists (the groups the leave cut go).
+const leaving = ref(false)
+const leaveError = ref('')
+const lastOwner = computed(() => isOwner.value && members.value.filter((m) => m.role === 'OWNER').length <= 1)
+async function leave() {
+  const scopeId = activeSpace.scopeId
+  if (!scopeId) return
+  const accepted = await ask({
+    header: t('leave.confirmTitle'),
+    message: t('leave.confirmTenant'),
+    acceptLabel: t('leave.action'),
+    acceptIcon: 'sign-out',
+  })
+  if (!accepted) return
+  leaveError.value = ''
+  leaving.value = true
+  try {
+    await leaveSpace(scopeId)
+  } catch (e) {
+    on401(e)
+    if (isUnauthorized(e)) return
+    const { code } = await memberError(e)
+    leaveError.value = code === 'last_owner' ? t('leave.lastOwner') : t('leave.failed')
+    return
+  } finally {
+    leaving.value = false
+  }
+  toast.success(t('leave.left'))
+  bumpSpaceIcon()
+  await router.replace({ name: 'home', hash: '#~me' })
+}
+
 // Make a member an owner, or an owner a member again (ADR 0101 decision 9) — owner-only, mirroring GroupMembersPanel's
 // promote/demote one scope-kind up. A pure role change, no key moves; the last-owner guard is the server's (`409
 // last_owner`), and the directory reloads to show the new role. Stepping back yourself takes this panel's owner
@@ -480,6 +519,7 @@ async function revoke(invite: PendingMemberInvite) {
         :scope-id="activeSpace.scopeId"
         :state="stuckRotation"
         @requeued="stuckRotation = $event"
+        @new-lock="newLock"
       />
       <!-- the scope-level rows are sealed again under the new key before the rotation commits (ADR 0115 decision 2) -->
       <VeyqMessage v-if="resealing" tone="info">{{ t('spaceLock.resealing') }}</VeyqMessage>
@@ -707,6 +747,28 @@ async function revoke(invite: PendingMemberInvite) {
           @click="newLock"
         />
       </div>
+    </section>
+
+    <!-- Leave this space (uc.spaces.leave-space) — every member; laid out as the owner sections above: one action on
+         the caller's own membership. The last owner reads why they cannot, instead of the button. -->
+    <section v-if="inTenant && !loading && loadError === ''" class="settings-form space-leave">
+      <div class="settings-section-header">
+        <div>
+          <h2>{{ t('leave.title') }}</h2>
+          <p>{{ lastOwner ? t('leave.lastOwner') : t('leave.sub') }}</p>
+        </div>
+        <VeyqButton
+          v-if="!lastOwner"
+          :label="t('leave.action')"
+          icon="sign-out"
+          variant="danger"
+          appearance="outlined"
+          size="small"
+          :loading="leaving"
+          @click="leave"
+        />
+      </div>
+      <VeyqMessage v-if="leaveError" tone="error">{{ leaveError }}</VeyqMessage>
     </section>
 
     <InviteMemberDialog

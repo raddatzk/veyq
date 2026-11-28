@@ -9,7 +9,8 @@ const revision = ref(0)
 /** A reactive tick incremented whenever a space icon is set or cleared — watch it to re-read icons. */
 export const spaceIconRevision = revision
 
-/** Signal that a space icon changed (call after a successful set/clear). */
+/** Signal that a space icon changed (call after a successful set/clear) — or that the caller left a space
+ *  (uc.spaces.leave-space): the sidebar re-reads its tenant and group lists on the same tick. */
 export function bumpSpaceIcon(): void {
   revision.value++
 }
