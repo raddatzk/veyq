@@ -194,7 +194,8 @@ fn sheet(parent: &impl IsA<gtk::Widget>, node: &NodeAt) -> Rc<Inner> {
     let view = adw::ToolbarView::new();
     view.add_top_bar(&header);
     view.set_content(Some(&stack));
-    let dialog = adw::Dialog::builder().content_width(520).content_height(680).child(&view).build();
+    // titled as its header is, so a screen reader names the dialog (the Linux pass, 2026-11-28, #1431)
+    let dialog = adw::Dialog::builder().title(words::report_title()).content_width(520).content_height(680).child(&view).build();
 
     let inner = Rc::new(Inner {
         id: Cell::new(None),

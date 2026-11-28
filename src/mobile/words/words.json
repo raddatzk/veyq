@@ -3401,6 +3401,11 @@
     "en": "Mark this photo — everyone in this space sees it",
     "de": "Dieses Foto markieren — alle in diesem Bereich sehen es"
   },
+  "media_marks_mark_short": {
+    "note": "the mark's label where a sentence does not fit: Windows' lightbox command bar, a toggle whose checked state says it is marked; the sentence (media_marks_mark / media_marks_unmark) is its tooltip and help text (inbox #1431)",
+    "en": "Mark",
+    "de": "Markieren"
+  },
   "media_marks_unmark": {
     "note": "the web's media.marks.unmark",
     "en": "Remove your mark",
@@ -4665,6 +4670,11 @@
   "profile_picture_label": {
     "en": "Profile picture",
     "de": "Profilbild"
+  },
+  "image_file_filter": {
+    "note": "the name of a file dialog's filter that shows only images (Linux's square picture pick: a profile picture, a space's or a group's icon; inbox #1431)",
+    "en": "Images",
+    "de": "Bilder"
   },
   "profile_picture_choose": {
     "en": "Choose a picture",

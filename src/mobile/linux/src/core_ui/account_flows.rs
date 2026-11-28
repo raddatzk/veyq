@@ -165,6 +165,17 @@ fn facts(lines: &[String]) -> gtk::ListBox {
     list
 }
 
+/// Replaces [nav]'s pages with [pages]. libadwaita adds the new pages before it drops the old ones, so a new page whose tag
+/// an old one still holds is refused as a duplicate (`Adwaita-CRITICAL: Duplicate page tag`, the Linux pass 2026-11-28,
+/// #1431): such a stack is emptied first. A page kept across the swap (the rotation's gate) is no clash.
+fn swap(nav: &adw::NavigationView, pages: &[adw::NavigationPage]) {
+    let clash = pages.iter().any(|p| p.tag().is_some_and(|t| nav.find_page(&t).is_some_and(|old| &old != p)));
+    if clash {
+        nav.replace(&[]);
+    }
+    nav.replace(pages);
+}
+
 fn spinner_page(title: &str, tag: &str) -> adw::NavigationPage {
     let spinner = adw::Spinner::builder().width_request(48).height_request(48).halign(gtk::Align::Center).valign(gtk::Align::Center).vexpand(true).build();
     page(title, tag, &spinner)
@@ -812,7 +823,8 @@ pub fn rotation(parent: &gtk::Widget, connection: String) {
     flow.nav.add(&spinner_page(&words::rotation_title(), "loading"));
     let id: Id = Rc::new(Cell::new(None));
     let gate = Rc::new(Gate::new(&flow, &id));
-    let shown = Rc::new(Cell::new(None::<Step>));
+    // the loading page is already shown: the first Loading draws nothing anew
+    let shown = Rc::new(Cell::new(Some(Step::Loading)));
     let done = Rc::new(Cell::new(false));
     let (f, id_done) = (flow.clone(), id.clone());
     open_flow(&flow, &id, Call::KeyRotationOpen { connection }, |flow| Watched::KeyRotation { flow }, move |u| {
@@ -832,16 +844,16 @@ pub fn rotation(parent: &gtk::Widget, connection: String) {
             return true;
         }
         match s.step {
-            Step::Loading => f.nav.replace(&[spinner_page(&words::rotation_title(), "loading")]),
+            Step::Loading => swap(&f.nav, &[spinner_page(&words::rotation_title(), "loading")]),
             Step::Gate => f.nav.replace(std::slice::from_ref(&gate.page)),
             // the kit's page is pushed once `Prove` answered its step; a run refused there comes back to it
             Step::Kit => {
                 if let Some(kit) = gate.kit.borrow().clone() {
-                    f.nav.replace(&[gate.page.clone(), kit]);
+                    swap(&f.nav, &[gate.page.clone(), kit]);
                 }
             }
-            Step::Working => f.nav.replace(&[spinner_page(&words::rotation_title(), "working")]),
-            Step::Done => f.nav.replace(&[rotation_done(&f, &id_done, &s)]),
+            Step::Working => swap(&f.nav, &[spinner_page(&words::rotation_title(), "working")]),
+            Step::Done => swap(&f.nav, &[rotation_done(&f, &id_done, &s)]),
         }
         true
     });
@@ -1085,7 +1097,7 @@ pub fn erasure(parent: &gtk::Widget, connection: String) {
                     d.close();
                 });
                 col.append(&close);
-                f.nav.replace(&[page(&words::erasure_title(), "erased", &col)]);
+                swap(&f.nav, &[page(&words::erasure_title(), "erased", &col)]);
             }
             return true;
         }
@@ -1095,14 +1107,14 @@ pub fn erasure(parent: &gtk::Widget, connection: String) {
                 let e = error_label();
                 said_refusal(&e, Some(r));
                 col.append(&e);
-                f.nav.replace(&[page(&words::erasure_title(), "failed", &col)]);
+                swap(&f.nav, &[page(&words::erasure_title(), "failed", &col)]);
             }
             return true;
         }
         if s.server_owner {
             let col = column();
             col.append(&text(&words::erasure_server_owner()));
-            f.nav.replace(&[page(&words::erasure_title(), "owner", &col)]);
+            swap(&f.nav, &[page(&words::erasure_title(), "owner", &col)]);
             return true;
         }
         let mut held = form.borrow_mut();

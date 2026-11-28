@@ -382,7 +382,10 @@ impl Inner {
     fn draw(self: &Rc<Self>) {
         let shown = self.shown.borrow().clone();
         let Some(s) = shown else { return };
-        self.title.set_title(&said::key(&s.title));
+        let title = said::key(&s.title);
+        self.title.set_title(&title);
+        // the dialog titled as its header, so a screen reader names it (the Linux pass, 2026-11-28, #1431)
+        self.dialog.set_title(&title);
         let page = if s.fresh_address.is_some() { "fresh" } else if s.form.is_some() { "form" } else { "list" };
         // the top level's share is its form alone: once the form or the address shown closed, so does the sheet
         if s.at_top_level && page == "list" {

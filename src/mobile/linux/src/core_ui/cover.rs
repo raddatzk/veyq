@@ -108,7 +108,8 @@ pub fn open(parent: &impl IsA<gtk::Widget>, header: i64, node: &NodeAt, stored: 
     let view = adw::ToolbarView::new();
     view.add_top_bar(&bar);
     view.set_content(Some(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).child(&clamp).build()));
-    let dialog = adw::Dialog::builder().content_width(600).content_height(560).child(&view).build();
+    // titled as its header is, so a screen reader names the dialog (the Linux pass, 2026-11-28, #1431)
+    let dialog = adw::Dialog::builder().title(words::cover_title()).content_width(600).content_height(560).child(&view).build();
 
     let inner = Rc::new(Inner {
         header,

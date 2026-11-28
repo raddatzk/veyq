@@ -350,7 +350,7 @@ pub fn pick_square(host: SquareHost, dialog_title: String, page_title: String, i
     glib::spawn_future_local(async move {
         let images = gtk::FileFilter::new();
         images.add_mime_type("image/*");
-        images.set_name(Some(&words::profile_picture_label()));
+        images.set_name(Some(&words::image_file_filter()));
         let filters = gio::ListStore::new::<gtk::FileFilter>();
         filters.append(&images);
         let dialog = gtk::FileDialog::builder().title(dialog_title).filters(&filters).default_filter(&images).modal(true).build();
@@ -397,7 +397,8 @@ impl Cropper {
         let area = gtk::DrawingArea::builder().content_width(EDGE).content_height(EDGE).halign(gtk::Align::Center).build();
         area.set_overflow(gtk::Overflow::Hidden);
         area.add_css_class("card");
-        area.update_property(&[gtk::accessible::Property::Label(&words::profile_picture_label())]);
+        // named as its page is: the profile picture, or the icon being framed
+        area.update_property(&[gtk::accessible::Property::Label(title)]);
         let zoom = gtk::Scale::with_range(gtk::Orientation::Horizontal, 1.0, 3.0, 0.01);
         zoom.set_draw_value(false);
         zoom.set_hexpand(true);
