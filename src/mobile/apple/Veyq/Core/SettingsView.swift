@@ -846,6 +846,10 @@ struct SettingsPage: View {
     @Bindable var model: AppModel
     #if os(macOS)
     @Environment(\.dismissWindow) private var dismissWindow
+    /// Whether this showing of the window has had its page: the close empties the page after the view left, so SwiftUI
+    /// delivers that change on the next open, before `openSettings` filled it — which dismissed the window it had just
+    /// opened (the sidebar's Settings and ⌘, did nothing the first time after a close; the macOS pass, 2026-11-28, #1431)
+    @State private var hadPage = false
     #endif
 
     var body: some View {
@@ -872,12 +876,16 @@ struct SettingsPage: View {
         .modifier(LossAsking(model: model, here: model.settings != nil))
         .tint(Role.accent)
         #if os(macOS)
-        .frame(minWidth: 480, idealWidth: 560, minHeight: 520)
+        // as wide as the widest sheet over it (520: Terms, Invitations, Add a Device) and a margin: the window took its
+        // minimum, and a 520 sheet in a 480 window was cut at both edges (the macOS pass, 2026-11-28, #1431)
+        .frame(minWidth: 560, idealWidth: 560, minHeight: 520)
         .onAppear { model.openSettings() }
-        .onDisappear { model.closeSettings() }
+        .onDisappear { hadPage = false; model.closeSettings() }
         // the page went while the window shows (an erasure, a sign-out from it): the window goes with it, never an empty
         // "Settings" left over the sign-in (the macOS pass, 2026-11-19); opened while signed out it shows the placeholder
-        .onChange(of: model.settings == nil) { was, gone in if gone && !was { dismissWindow() } }
+        .onChange(of: model.settings == nil, initial: true) { _, gone in
+            if !gone { hadPage = true } else if hadPage { hadPage = false; dismissWindow() }
+        }
         #endif
     }
 }
