@@ -20,6 +20,8 @@ import me.raddatz.veyq.core.membership.Access
 import me.raddatz.veyq.core.crypto.InviteAcceptProof
 import me.raddatz.veyq.core.crypto.SealedValue
 import me.raddatz.veyq.core.admin.tenant.OpenInviteRow
+import me.raddatz.veyq.core.admin.tenant.RemoveTenantMemberOutcome
+import me.raddatz.veyq.core.admin.tenant.TenantHandler
 import me.raddatz.veyq.core.membership.SignedGrant
 import me.raddatz.veyq.core.membership.AccessMode.READ
 import me.raddatz.veyq.core.membership.AccessMode.WRITE
@@ -220,6 +222,19 @@ sealed interface ClearScopeIconOutcome {
     object NotOwner : ClearScopeIconOutcome, HttpFailure by httpFailure("not_scope_owner", FORBIDDEN)
 }
 
+/** Outcome of a member leaving a space themself (uc.spaces.leave-space, ADR 0014 § 8). */
+sealed interface LeaveScopeOutcome {
+    object Ok : LeaveScopeOutcome
+    object Suspended : LeaveScopeOutcome, HttpFailure by Failures.tenantSuspended
+    object Deleting : LeaveScopeOutcome, HttpFailure by Failures.scopeDeleting
+    /** No such scope, or the caller holds no accepted membership there (an open proposal declines instead, ADR 0042). */
+    object ScopeNotFound : LeaveScopeOutcome, HttpFailure by Failures.scopeNotFound
+    /** The caller is the space's last accepted OWNER — a group's only member included (ADR 0007). */
+    object LastOwner : LeaveScopeOutcome, HttpFailure by Failures.lastOwner
+    /** A personal scope has one member; leaving it would be erasing it. */
+    object PersonalScope : LeaveScopeOutcome, HttpFailure by httpFailure("personal_scope", CONFLICT)
+}
+
 /** Outcome of soft-deleting a group (cr-0090). */
 sealed interface DeleteGroupOutcome {
     object Ok : DeleteGroupOutcome
@@ -270,6 +285,7 @@ class ScopesHandler(
     private val capabilities: CapabilityRegistry,
     private val access: ScopeAccess,
     private val tasks: TasksStore,
+    private val tenants: TenantHandler,
     config: VeyqConfig,
 ) {
     private val maxAttempts: Int = config.tasks().maxAttempts()
@@ -694,6 +710,35 @@ class ScopesHandler(
         return when (val r = tasks.requeueFailedRotation(scopeId, maxAttempts)) {
             is RequeueResult.Requeued -> RequeueScopeRotationOutcome.Requeued(r.view)
             RequeueResult.NoRotation, RequeueResult.NotFailed -> RequeueScopeRotationOutcome.NotFailed
+        }
+    }
+
+    /**
+     * A member leaves a space themself (uc.spaces.leave-space, ADR 0014 § 8) — the effect of an owner's removal of the
+     * caller, by the scope's kind: the TENANT scope (`scopeId == tenantId`) runs the tenant removal cascade with the
+     * caller as its target ([TenantHandler.leave]); a GROUP the same cut on that group, its rotation queued for a
+     * remaining owner ([ScopesStore.leaveGroup]); a PERSONAL scope is refused. Access first (a non-member's 404 is an
+     * unknown scope's, ADR 0042), then the kind, then — under the locks — membership and the last-owner guard. A refusal
+     * writes nothing.
+     */
+    fun leaveScope(callerId: String, scopeId: String): LeaveScopeOutcome {
+        access.check(callerId, scopeId, WRITE)
+            .refusal(LeaveScopeOutcome.ScopeNotFound, LeaveScopeOutcome.Suspended, LeaveScopeOutcome.Deleting)?.let { return it }
+        return when (store.scopeKind(scopeId)) {
+            ScopeEntity.PERSONAL -> LeaveScopeOutcome.PersonalScope
+            ScopeEntity.TENANT -> when (tenants.leave(callerId, scopeId)) {
+                RemoveTenantMemberOutcome.Ok -> LeaveScopeOutcome.Ok
+                RemoveTenantMemberOutcome.LastOwner -> LeaveScopeOutcome.LastOwner
+                RemoveTenantMemberOutcome.Suspended -> LeaveScopeOutcome.Suspended
+                // NotFound / MemberNotFound: the membership went between the gate and the locks — a non-member's answer.
+                else -> LeaveScopeOutcome.ScopeNotFound
+            }
+            ScopeEntity.GROUP -> when (store.leaveGroup(callerId, scopeId, maxAttempts)) {
+                ScopesStore.GroupLeave.LEFT -> LeaveScopeOutcome.Ok
+                ScopesStore.GroupLeave.LAST_OWNER -> LeaveScopeOutcome.LastOwner
+                ScopesStore.GroupLeave.NOT_MEMBER -> LeaveScopeOutcome.ScopeNotFound
+            }
+            else -> LeaveScopeOutcome.ScopeNotFound
         }
     }
 
