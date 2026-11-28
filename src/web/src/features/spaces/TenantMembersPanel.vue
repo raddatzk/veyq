@@ -357,6 +357,9 @@ async function giveNewLock(excluding?: string): Promise<boolean> {
       if (!isUnauthorized(e)) actionError.value = excluding ? t('spaceLock.removedNotRekeyed') : t('spaceLock.failed')
       return false
     }
+    // The always-mounted sidebar re-reads its tenant rows: the switcher's "Needs a new lock" mark (a `departed` row,
+    // uc.spaces.leave-space A4) is gone once the rotation committed, not only after a reload.
+    bumpSpaceIcon()
     const { done } = await rekeyScope(scopeId).catch(() => ({ done: false }))
     if (activeSpace.scopeId === scopeId) await refreshActiveScope()
     if (done) toast.success(t('spaceLock.done'))

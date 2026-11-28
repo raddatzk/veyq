@@ -58,6 +58,7 @@ import { tenantBadges } from '../account/tenantTrust'
 import { account } from '../../app/account'
 import { activeSpace, clearActiveSpace, refreshActiveScope } from '../../app/activeSpace'
 import { ScopeKind, type ScopeMember } from '../../api/generated/scopes'
+import { spaceIconRevision } from './spaceIconSignal'
 import type { PendingMemberInvite } from '../../api/generated/tenants'
 import type { MyTenant } from '../../api/generated/scopes'
 import { realI18n, t } from '../../test/i18n'
@@ -691,12 +692,30 @@ describe('TenantMembersPanel - a new lock for the space (ADR 0025 § 2)', () => 
     expect(removeTenantMember).not.toHaveBeenCalled()
   })
 
+  // uc.spaces.leave-space A4: the sidebar's "Needs a new lock" mark is read from its own tenant rows, so a committed
+  // rotation tells it to re-read them — found live, the mark stayed until a reload (inbox #1419).
+  it('a new lock that lands tells the sidebar to re-read its tenant rows; one that fails does not', async () => {
+    confirmAsk.mockResolvedValue(true)
+    const before = spaceIconRevision.value
+    const wrapper = await mountPanel('OWNER')
+    await lockAction(wrapper)!.trigger('click')
+    await flushPromises()
+    expect(spaceIconRevision.value).toBe(before + 1)
+
+    vi.mocked(rekeySpace).mockRejectedValue(httpError(409, 'stale_epoch'))
+    await lockAction(wrapper)!.trigger('click')
+    await flushPromises()
+    expect(spaceIconRevision.value).toBe(before + 1)
+  })
+
   it('control: declined, nothing rotates; a member who does not own the space is not offered it', async () => {
     confirmAsk.mockResolvedValue(false)
+    const revisionAtStart = spaceIconRevision.value
     const owner = await mountPanel('OWNER')
     await lockAction(owner)!.trigger('click')
     await flushPromises()
     expect(rekeySpace).not.toHaveBeenCalled()
+    expect(spaceIconRevision.value).toBe(revisionAtStart)
 
     const member = await mountPanel('MEMBER')
     expect(lockAction(member)).toBeUndefined()
