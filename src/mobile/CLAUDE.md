@@ -1518,6 +1518,11 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
 - A GTK dialog's state that only weak handlers reach is dropped at once: Linux's first cover dialog did nothing on
   "Choose a picture", every `Weak` upgrading to nothing. A dialog module holds its state until the dialog's `closed`
   (`cover.rs`, `share_sheet.rs`).
+- An `AdwDialog` without a `content-height` takes its content's natural height once, when presented, and keeps it: a
+  stack page shown later stayed cut at the first page's height, while setting `content-height` on a shown dialog
+  resizes it (measured 2026-11-28 on the Fedora VM, libadwaita 1.10, #1431). A form's dialog whose pages differ follows
+  them through `core_ui::dialog_fit::follow` on each page's `ScrolledWindow` (natural height propagated); a fixed height
+  stays for a list with a search or a navigation picker (participants, move), where a jumping sheet would be worse.
 - Broadway hands the app's clipboard to no browser: a Linux pass reads a link's address back through the bridge
   (`LiveBridgeTest.theLinksOfAFolder*`, `VEYQ_LIVE_SHARE_LIST`) for the web's guest page; the copy is proven by its
   toast and stderr.
