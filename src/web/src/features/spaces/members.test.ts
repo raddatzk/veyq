@@ -19,10 +19,12 @@ import {
   removeGroupMember,
   removeTenantMember,
   rekeySpace,
+  leaveSpace,
   SetMemberRoleRequestRoleEnum,
 } from './members'
 import { scopesApi, tenantsApi } from '../../api/client'
 import { TenantsApi, Configuration as TenantsConfiguration } from '../../api/generated/tenants'
+import { ScopesApi as RealScopesApi, Configuration as ScopesConfiguration } from '../../api/generated/scopes'
 import { commitRotation, openScopeById, rekeyClosedScopes } from './scopes'
 import { identityPrivate } from '../../app/vault'
 import { anchorIdentity, IdentityUnanchoredError } from '../account/identityPins'
@@ -143,6 +145,32 @@ describe('removeGroupMember — the consent rescind (cr-0094)', () => {
     await removeGroupMember('g1', 'u1')
 
     expect(removeFn).toHaveBeenCalledWith({ scopeId: 'g1', userId: 'u1' })
+  })
+})
+
+describe('leaveSpace (uc.spaces.leave-space)', () => {
+  // The real generated method, so what is asserted is the request on the wire: one POST, no body, the scope in the path.
+  it('posts the leave of the scope it is given — the tenant or a group alike — and re-keys nothing on this device', async () => {
+    const calls: { url: string; method: string | undefined }[] = []
+    const fetchApi = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(url), method: init?.method })
+      return new Response(null, { status: 204 })
+    })
+    const real = new RealScopesApi(new ScopesConfiguration({ basePath: 'http://x', fetchApi }))
+    fakeApi(scopesApi, { leaveScope: real.leaveScope.bind(real) })
+    vi.mocked(rekeyClosedScopes).mockClear()
+
+    await leaveSpace('t1')
+    await leaveSpace('g1')
+
+    expect(calls).toEqual([{ url: 'http://x/api/scopes/t1/leave', method: 'POST' }, { url: 'http://x/api/scopes/g1/leave', method: 'POST' }])
+    // The leaver holds nothing the leave cut: the closes of its links are a remaining member's to re-key.
+    expect(rekeyClosedScopes).not.toHaveBeenCalled()
+  })
+
+  it("passes the server's refusal on, so the panel can say why", async () => {
+    fakeApi(scopesApi, { leaveScope: vi.fn(async () => { throw httpError(409, 'last_owner') }) })
+    await expect(leaveSpace('t1')).rejects.toBeTruthy()
   })
 })
 

@@ -36,9 +36,17 @@ class TenantMembers internal constructor(private val tenant: TenantSession) {
         val tenantName: String = "",
         /** The status lines above the list ([SpaceStatus.lines]: a stuck rotation's, the resealing or the re-keying hint). */
         val status: List<SpaceStatusLine> = emptyList(),
+        /** Whether the caller is the tenant's last owner, who cannot leave it (uc.spaces.leave-space A1). */
+        val lastOwner: Boolean = false,
     ) {
         /** *Add icon* / *Change icon* and *Remove icon*, the *Links* and *New lock* sections: an owner's (the web's panel). */
         val ownerActs: Boolean = owner && said == null
+
+        /** *Leave this space* (uc.spaces.leave-space): every member's, but the last owner's, whose section says why instead. */
+        val leave: Boolean = said == null && !lastOwner
+
+        /** The *Leave this space* section's line: why the last owner cannot, else what leaving keeps; null with no roster. */
+        val leaveNote: Msg? = if (said != null) null else if (lastOwner) Msg.LEAVE_LAST_OWNER else Msg.LEAVE_SUB
     }
 
     /** A member's role in the tenant. */
@@ -165,6 +173,22 @@ class TenantMembers internal constructor(private val tenant: TenantSession) {
         Locks.newLock(tenant, tenantId, excluding).let { Outcome(it.done, it.notice) }
     }
 
+    /**
+     * *Leave this space*, after its question (uc.spaces.leave-space, ADR 0014 § 8; the web's `leaveSpace`): the server cuts the
+     * caller as an owner's removal of them would — this device mints and re-keys nothing, it no longer holds what the leave
+     * cut. A refused leave says why (`409 last_owner`); one that went through leaves the shell to read its lists anew, which
+     * then lands on the caller's own space here (the tenant's is no longer listed, `ShellModel.next`).
+     */
+    @Throws(Exception::class)
+    suspend fun leave(): Outcome = attempt(Msg.LEAVE_FAILED) {
+        val r = tenant.account.respond { ScopesApi(tenant.base, tenant.account.http).leaveScope(tenant.tenant.tenantId) }
+        when {
+            r.success -> Outcome(true, Notice(Msg.LEAVE_LEFT))
+            r.status == 409 && tenant.account.errorCode(r) == LAST_OWNER -> Outcome(false, Notice(Msg.LEAVE_LAST_OWNER))
+            else -> Outcome(false, Notice(Msg.LEAVE_FAILED))
+        }
+    }
+
     /** *Start again* on the notice of the tenant's failed compromise rotation (an owner's); the roster is read anew after. */
     @Throws(Exception::class)
     suspend fun requeue(): SpaceStatus.Requeued = SpaceStatus.requeue(tenant, tenant.tenant.tenantId)
@@ -217,7 +241,8 @@ class TenantMembers internal constructor(private val tenant: TenantSession) {
                     badge = badges[m.userId],
                 )
             }
-            return Roster(rows, owner, null, retry = false)
+            // ADR 0007's guard as the server holds it: the last OWNER cannot leave (the web's `lastOwner`)
+            return Roster(rows, owner, null, retry = false, lastOwner = owner && rows.count { it.role == MemberRole.OWNER } <= 1)
         }
     }
 }

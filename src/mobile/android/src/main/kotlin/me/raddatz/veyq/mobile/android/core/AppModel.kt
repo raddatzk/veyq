@@ -343,6 +343,26 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** *Turn off every link* of the space, after its question (core's `TenantMembers.revokeAllLinks`). */
     fun membersRevokeLinks() = memberAct { it.revokeAllLinks() }
 
+    /**
+     * *Leave this space*, after its question (core's `TenantMembers.leave`, uc.spaces.leave-space): a refusal is said on
+     * Members; one that went through closes Members, says so in the shell and reads the lists anew, which lands on the
+     * caller's own space here (core's `ShellModel.next`: the tenant's is no longer listed).
+     */
+    fun leaveSpace() {
+        val t = tenantSession ?: return
+        _members.update { it?.copy(working = true) }
+        viewModelScope.launch {
+            val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { t.members.leave() }
+            if (!o.done) {
+                _members.update { p -> p?.copy(working = false, said = o.notice, round = p.round + 1) }
+                return@launch
+            }
+            _members.value = null
+            said(o.notice)
+            runCatching { refreshLists(t) }
+        }
+    }
+
     /** *Start again* on the tenant's failed compromise rotation (core's `TenantMembers.requeue`): the roster read anew. */
     fun membersRequeue() {
         val m = tenantSession?.members ?: return
@@ -535,6 +555,28 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** *Restore group* in its grace period (core's `TenantGroups.restore`). */
     fun restoreGroup() = groupAct(moves = true) { g, id -> g.restore(id) }
+
+    /**
+     * *Leave this group*, after its question (core's `TenantGroups.leave`, uc.spaces.leave-space): a refusal is said on the
+     * page; one that went through closes the page, says so in the shell, and reads the group list and the shell's lists
+     * anew, which lands on the tenant's space where the group was open (core's `ShellModel.next`).
+     */
+    fun leaveGroup() {
+        val t = tenantSession ?: return
+        val scopeId = _group.value?.scopeId ?: return
+        _group.update { it?.copy(working = true) }
+        viewModelScope.launch {
+            val o = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { t.groups.leave(scopeId) }
+            if (!o.done) {
+                _group.update { p -> if (p?.scopeId != scopeId) p else p.copy(working = false, said = o.notice, round = p.round + 1) }
+                return@launch
+            }
+            if (_group.value?.scopeId == scopeId) _group.value = null
+            o.notice?.let { said(it) }
+            relistGroups(t.groups)
+            runCatching { refreshLists(t) }
+        }
+    }
 
     /** The group's *Give it a new lock*, after its question (core's `TenantGroups.newLock`). */
     fun groupNewLock() = groupAct { g, id -> g.newLock(id) }

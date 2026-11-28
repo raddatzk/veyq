@@ -333,9 +333,36 @@ fn draw_group(g: &Rc<Group>, read: Option<GroupPage>) {
             g.shell.column.append(&section);
         }
     }
+    // *Leave this group* (uc.spaces.leave-space): every member's, the last owner told why not
+    if let Some(note) = &p.leave_note {
+        let go: Rc<dyn Fn()> = { let g = g.clone(); Rc::new(move || leave(&g)) };
+        g.shell.column.append(&scope_acts::leave_section(
+            words::leave_title_group(), said_msg(note), p.leave, words::leave_confirm_title_group(), words::leave_confirm_group(), "group-leave", go,
+        ));
+    }
     if p.owner {
         g.shell.column.append(&danger_zone(g, p.deleted, p.deletion.as_ref()));
     }
+}
+
+/// *Leave this group*: its words said; one that went through leaves the group's page (the core reads the lists anew).
+fn leave(g: &Rc<Group>) {
+    g.shell.column.set_sensitive(false);
+    let g = g.clone();
+    glib::spawn_future_local(async move {
+        let answer = bridge::call(&Call::SettingsGroupLeave { scope_id: g.scope.clone() }).await.map(|(a, _)| a);
+        g.shell.column.set_sensitive(true);
+        match answer {
+            Ok(Answer::GroupChanged { outcome }) => {
+                eprintln!("veyq: leave the group: done {}", outcome.done);
+                g.host.say(outcome.notice.as_ref());
+                if outcome.done {
+                    scope_acts::back(&g.shell.column);
+                }
+            }
+            other => eprintln!("veyq: leave the group answered {}", if other.is_ok() { "another answer" } else { "unreadable" }),
+        }
+    });
 }
 
 /// The owner's rename in place: the name's row, applied by its button or Enter.

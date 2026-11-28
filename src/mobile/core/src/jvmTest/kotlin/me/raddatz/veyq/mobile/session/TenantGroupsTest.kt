@@ -30,6 +30,24 @@ class TenantGroupsTest {
         assertEquals("@u-sam", rows.getValue("sam").title)
     }
 
+    // uc.spaces.leave-space: every member's page offers the leave but the last accepted owner's (a proposal owns nothing),
+    // the group's only member included; a group being deleted offers none
+    @Test
+    fun theLeaveIsEveryMembersButTheLastOwnersAndNotWhileDeleting() {
+        fun page(owner: Boolean, rows: List<ScopeMember>, deleted: Boolean = false) =
+            TenantGroups.GroupPage("g", "G", owner, deleted, TenantGroups.assemble(rows, owner, me = "me") { null }, null)
+        val coOwned = page(owner = true, rows = members)
+        assertTrue(coOwned.leave, "an owner with a co-owner leaves")
+        assertEquals(Msg.LEAVE_SUB_GROUP, coOwned.leaveNote)
+        val sole = page(owner = true, rows = listOf(m("me", owner = true), m("sam"), m("ask", owner = true, consent = true)))
+        assertTrue(!sole.leave && sole.lastOwner, "a proposal's owner row is no co-owner")
+        assertEquals(Msg.LEAVE_LAST_OWNER_GROUP, sole.leaveNote)
+        assertTrue(!page(owner = true, rows = listOf(m("me", owner = true))).leave, "nor alone")
+        assertTrue(page(owner = false, rows = listOf(m("co", owner = true), m("me"))).leave, "a plain member leaves")
+        val deleting = page(owner = false, rows = listOf(m("co", owner = true), m("me")), deleted = true)
+        assertTrue(!deleting.leave && deleting.leaveNote == null)
+    }
+
     @Test
     fun aMembersPageOffersNone() {
         val rows = TenantGroups.assemble(members, owner = false, me = "sam") { if (it.userId == "co") "Co Owner" else null }

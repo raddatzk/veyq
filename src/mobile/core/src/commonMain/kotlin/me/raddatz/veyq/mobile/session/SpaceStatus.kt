@@ -40,6 +40,9 @@ object SpaceStatus {
         if (owner) when (stuck) {
             CompromiseRotation.failed -> lines += SpaceStatusLine(Msg.MEMBERS_COMPROMISE_ROTATION_FAILED, warn = true, requeue = true)
             CompromiseRotation.stalled -> lines += SpaceStatusLine(Msg.MEMBERS_COMPROMISE_ROTATION_STALLED, warn = true)
+            // uc.spaces.leave-space A4: a member left the tenant themself; its remedy is the *New lock* section below,
+            // which the page already offers an owner (as `stalled`'s is the list's co-owner), so the line has no act
+            CompromiseRotation.departed -> lines += SpaceStatusLine(Msg.MEMBERS_COMPROMISE_ROTATION_DEPARTED, warn = true)
             else -> Unit
         }
         if (resealing) lines += SpaceStatusLine(Msg.SPACE_LOCK_RESEALING, warn = false)

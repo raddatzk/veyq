@@ -105,7 +105,7 @@ fun AppRoot(model: AppModel) {
         // Settings' Members (core's `SettingsSection.MEMBERS`), over the page
         if (terms == null) members?.let {
             MembersDialog(
-                it, onRetry = model::openMembers, onRole = model::setMemberRole, onRemove = model::removeMember,
+                it, onRetry = model::openMembers, onRole = model::setMemberRole, onRemove = model::removeMember, onLeave = model::leaveSpace,
                 invites = InviteActions(model::inviteMember, model::setInviteLabel, model::reissueInvite, model::revokeInvite, model::inviteShownSeen),
                 scope = ScopeActions(model::setTenantIcon, model::clearTenantIcon, model::membersRevokeLinks, model::membersNewLock, model::membersRequeue),
                 spaceName = model.tenantName(), model = model, onClose = model::closeMembers,
@@ -119,7 +119,7 @@ fun AppRoot(model: AppModel) {
                 GroupActions(
                     retry = { model.openGroup(it.scopeId) }, rename = model::renameGroup, add = model::addGroupMember,
                     setRole = model::setGroupRole, remove = model::removeGroupMember, rescind = model::rescindGroupMember,
-                    delete = model::deleteGroup, restore = model::restoreGroup,
+                    delete = model::deleteGroup, restore = model::restoreGroup, leave = model::leaveGroup,
                 ),
                 ScopeActions(model::setGroupIcon, model::clearGroupIcon, model::groupRevokeLinks, model::groupNewLock, model::groupRequeue),
                 model = model, onClose = model::closeGroup,

@@ -324,7 +324,11 @@ class ScopesStore(
      */
     private fun stuckCompromiseRotations(memberships: List<MembershipEntity>): Map<String, CompromiseRotationState> {
         val owned = memberships.filter { it.role == MembershipEntity.OWNER && it.wrappedGrant != null }.map { it.scopeId }
-        return tasks.queuedRotations(owned)
+        if (owned.isEmpty()) return emptyMap()
+        // ADR 0014 § 8: a tenant a member left themself wants a new lock — the lowest of the three, a queued job's wins.
+        val departed = ScopeEntity.list("id in ?1 and kind = ?2 and memberLeft = true", owned, ScopeEntity.TENANT)
+            .associate { it.id to CompromiseRotationState.DEPARTED }
+        return departed + tasks.queuedRotations(owned)
     }
 
     /** The granter of a membership's grant — id, signature, and the identity public key the grant row recorded when
@@ -411,9 +415,40 @@ class ScopesStore(
     private fun eraseMembership(userId: String, scopeId: String) =
         membershipErasers.forEach { it.eraseMembership(userId, scopeId) }
 
+    /** Mark the TENANT scope a member left themself (ADR 0014 § 8) — one atomic update, as [recordRemoval]'s, so a loaded
+     *  copy of the row never writes it back; the commit of the scope's next rotation clears it ([rotate]). */
+    @Transactional
+    fun markMemberLeft(scopeId: String) {
+        ScopeEntity.update("memberLeft = true where id = ?1 and kind = ?2", scopeId, ScopeEntity.TENANT)
+    }
+
+    /** What [leaveGroup] did: the member left, or which of its checks refused it (nothing written). */
+    enum class GroupLeave { LEFT, NOT_MEMBER, LAST_OWNER }
+
+    /**
+     * A member leaves a GROUP themself (uc.spaces.leave-space, ADR 0014 § 8): the tenant cascade's cut on this one group —
+     * the membership goes (through every [MembershipEraser]), the removal is counted (ADR 0075 point 4), the links they
+     * made here go off (each a close), and the group's rotation is queued for a remaining owner, as a decline's is: the
+     * leaver mints nothing, so they never hold the epoch that shuts them out. Decided under the scope row's lock, the
+     * first statement — the lock every role change and removal-rotation takes — so a co-owner's overlapping demote is
+     * counted: an accepted row is required (a proposal declines instead), and the last accepted OWNER is refused, the
+     * group's only member included ([MembershipPolicy]).
+     */
+    @Transactional
+    fun leaveGroup(userId: String, scopeId: String, maxAttempts: Int): GroupLeave {
+        ScopeEntity.lockRow(scopeId)
+        val role = membership.memberRole(userId, scopeId) ?: return GroupLeave.NOT_MEMBER
+        if (MembershipPolicy.isLastOwnerRemoval(role, membership.ownerCount(scopeId))) return GroupLeave.LAST_OWNER
+        removeMembership(userId, scopeId)
+        recordRemoval(scopeId)
+        shares.deactivateSharesByOwnerInScope(userId, scopeId)
+        tasks.originateScopeRotation(scopeId, maxAttempts)
+        return GroupLeave.LEFT
+    }
+
     /**
      * Count one removal of an accepted member (ADR 0075 point 4) — called in the transaction of **every** path that
-     * removes one: the group's removal-rotation ([rotate]) and the tenant cascade, for each scope it cuts. A share
+     * removes one: the group's removal-rotation ([rotate]), the tenant cascade for each scope it cuts, and a group leave. A share
      * minted before it is then one the removed member could have rebuilt from its recovery copy, so it comes back only
      * by re-issue. A pending proposal's delete is no removal: it holds the grant (ADR 0111 decision 4), but the server
      * served it nothing of the group, so it has no copy to rebuild a link from (uc.spaces.consent-group-add A3a).
@@ -514,6 +549,8 @@ class ScopesStore(
             all.filter { it.userId != removed }
         } ?: all
         scope.currentEpoch = plan.newEpoch
+        // ADR 0014 § 8: a new lock is in, so a tenant a member left no longer wants one (`compromiseRotation: departed`).
+        scope.memberLeft = false
         scope.persist()
         val granterKey = identityKeyOf(granterId)
         // ADR 0115 decision 5: the new epoch's key is proven by a statement the previous one signed, not by a link that

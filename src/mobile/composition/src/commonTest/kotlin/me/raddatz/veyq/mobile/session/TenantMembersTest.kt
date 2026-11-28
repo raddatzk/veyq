@@ -119,6 +119,44 @@ class TenantMembersTest {
         assertEquals(Notice(Msg.MEMBERS_ACTION_FAILED), failed.notice)
     }
 
+    // uc.spaces.leave-space: every member may leave, the last owner is told why not; the leave is one POST on the tenant's
+    // own scope, and a refusal is said apart
+    @Test
+    fun every_member_is_offered_the_leave_but_the_last_owner_who_is_told_why() = runTest {
+        var rows = roster
+        val ts = tenant { _, path, method, _ -> if (method == "GET" && served(path)) 200 to rows else null }
+        val sole = ts.members.read()
+        assertFalse(sole.leave, "anna is the tenant's only owner")
+        assertEquals(Msg.LEAVE_LAST_OWNER, sole.leaveNote)
+
+        myRole = "MEMBER"
+        val asMember = ts.members.read()
+        assertTrue(asMember.leave, "a plain member may leave")
+        assertEquals(Msg.LEAVE_SUB, asMember.leaveNote)
+
+        myRole = "OWNER"
+        rows = "[" + listOf(member("u-a", "anna", "OWNER"), member("u-b", "ben", "OWNER")).joinToString(",") + "]"
+        assertTrue(ts.members.read().leave, "an owner with a co-owner may leave")
+    }
+
+    @Test
+    fun a_leave_posts_on_the_tenants_scope_and_says_the_last_owner_apart() = runTest {
+        var status = 204
+        val ts = tenant { _, path, method, _ ->
+            if (method == "POST" && path.endsWith("/leave")) status to (if (status == 409) """{"code":"last_owner"}""" else "") else null
+        }
+        val left = ts.members.leave()
+        assertTrue(left.done)
+        assertEquals(Notice(Msg.LEAVE_LEFT), left.notice)
+        assertEquals("/api/scopes/$tenantId/leave", requests.last { it.first == "POST" }.second)
+        status = 409
+        val last = ts.members.leave()
+        assertFalse(last.done)
+        assertEquals(Notice(Msg.LEAVE_LAST_OWNER), last.notice)
+        status = 500
+        assertEquals(Notice(Msg.LEAVE_FAILED), ts.members.leave().notice)
+    }
+
     private val terms = """{"termsRevision":3,"accepted":true,"terms":{"de":"## Regeln","en":""},
         "operatorSection":{"revision":2,"text":{"en":"## On this server"},"record":{}}}"""
 

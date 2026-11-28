@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Delete
@@ -129,6 +130,7 @@ internal fun MembersDialog(
     onRetry: () -> Unit,
     onRole: (String, Boolean) -> Unit,
     onRemove: (String, Boolean, Boolean) -> Unit,
+    onLeave: () -> Unit,
     invites: InviteActions,
     scope: ScopeActions,
     spaceName: String,
@@ -176,6 +178,13 @@ internal fun MembersDialog(
                     enabled = !page.working, lockSub = stringResource(R.string.space_lock_sub), lockConfirm = stringResource(R.string.space_lock_confirm),
                     onRevokeLinks = scope.revokeLinks, onNewLock = scope.newLock,
                 )
+                roster.leaveNote?.let { note ->
+                    LeaveSection(
+                        title = stringResource(R.string.leave_title), note = say(note), offered = roster.leave, enabled = !page.working,
+                        confirmTitle = stringResource(R.string.leave_confirm_title), confirm = stringResource(R.string.leave_confirm_tenant),
+                        tag = "members-leave", onLeave = onLeave,
+                    )
+                }
                 if (page.working) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
@@ -355,6 +364,25 @@ internal fun LinksAndLock(enabled: Boolean, lockSub: String, lockConfirm: String
             onAccept = { asking = null; onNewLock() }, onDismiss = { asking = null },
         )
     }
+}
+
+/**
+ * *Leave this space* / *Leave this group* (uc.spaces.leave-space, the web's panels' last section): every member's act on
+ * their own membership, [offered] as core says; the last owner reads [note] — why not — in the button's place. The leave
+ * asks first, its words saying the account stays.
+ */
+@Composable
+internal fun LeaveSection(
+    title: String, note: String, offered: Boolean, enabled: Boolean, confirmTitle: String, confirm: String, tag: String, onLeave: () -> Unit,
+) {
+    var asking by remember { mutableStateOf(false) }
+    HorizontalDivider()
+    ScopeSection(title, note)
+    if (offered) DangerButton(Icons.AutoMirrored.Outlined.Logout, title, enabled, tag) { asking = true }
+    if (asking) Ask(
+        icon = Icons.AutoMirrored.Outlined.Logout, title = confirmTitle, text = confirm, accept = title, tag = "$tag-confirm",
+        onAccept = { asking = false; onLeave() }, onDismiss = { asking = false },
+    )
 }
 
 @Composable

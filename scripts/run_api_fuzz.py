@@ -199,6 +199,7 @@ NEGATIVE_ONLY = {
     "updateTenantStorage": "changes the tenant's storage settings later uploads are admitted by",
     "setTenantMemberRole": "may demote the owner the run sends as",
     "removeTenantMember": "may remove the peer, or the owner",
+    "leaveScope": "a fixed tenant id makes the sending identity leave the run's tenant",
 }
 
 

@@ -24,6 +24,9 @@ struct MembersView: View {
     @State private var removingIcon = false
     @State private var askingLinks = false
     @State private var askingLock = false
+    /// *Leave This Space*'s question (uc.spaces.leave-space).
+    @State private var askingLeave = false
+    @Environment(\.dismiss) private var dismiss
     /// *Invite member*'s sheet (owners only).
     @State private var inviting = false
     /// A re-issue's new link or code, shown once.
@@ -94,6 +97,9 @@ struct MembersView: View {
             if let roster, roster.ownerActs {
                 ScopeLinksAndLock(lockSub: say(.spaceLockSub), working: working, revoke: { askingLinks = true }, lock: { askingLock = true })
             }
+            if let roster, let note = roster.leaveNote {
+                ScopeLeave(title: say(.leaveTitle), note: say(note), offered: roster.leave, working: working, tag: "members-leave") { askingLeave = true }
+            }
         }
         .overlay(alignment: .top) { if working { ProgressView().padding(8) } }
         .squarePicture($choosingIcon, title: say(icon == nil ? .spaceIconAdd : .spaceIconChange), intro: say(.spaceIconDialogIntro), notImage: $iconNotImage) { rgba in
@@ -107,6 +113,9 @@ struct MembersView: View {
         }
         .dangerConfirm($askingLock, title: say(.spaceLockConfirmTitle), message: say(.spaceLockConfirm), action: say(.spaceLockAction)) {
             act { try await model.membersNewLock() }
+        }
+        .dangerConfirm($askingLeave, title: say(.leaveConfirmTitle), message: say(.leaveConfirmTenant), action: say(.leaveTitle)) {
+            leave()
         }
         .environment(\.avatars, model.avatars)
         .navigationTitle(say(.membersTitle))
@@ -171,6 +180,16 @@ struct MembersView: View {
                 if r.done { roster = await model.membersRead() }
             }
             working = false
+        }
+    }
+
+    /// *Leave This Space*: a refusal said under the list; one that went through closes Members (the shell says it).
+    private func leave() {
+        working = true
+        Task {
+            let outcome = try? await model.leaveSpace()
+            working = false
+            if outcome?.done == true { dismiss() } else { said = outcome.map { say(notice: $0.notice) } ?? say(.leaveFailed) }
         }
     }
 
@@ -403,6 +422,31 @@ struct ScopeHeader: View {
 
 /// An owner's *Links* and *New lock* sections (the web's panels'): *Turn off every link* and *Give it a new lock*, each a
 /// destructive button whose question the screen asks; `lockSub` is the space's or the group's words.
+/// *Leave This Space* / *Leave This Group* (uc.spaces.leave-space, the web's panels' last section): every member's act on
+/// their own membership, [offered] as core says; the last owner reads [note] — why not — and no button.
+struct ScopeLeave: View {
+    let title: String
+    let note: String
+    let offered: Bool
+    let working: Bool
+    let tag: String
+    let leave: () -> Void
+
+    var body: some View {
+        Section {
+            if offered {
+                Button(role: .destructive, action: leave) { Label(title, systemImage: "rectangle.portrait.and.arrow.right") }
+                    .disabled(working)
+                    .accessibilityIdentifier(tag)
+            }
+        } header: {
+            Text(title)
+        } footer: {
+            Text(note)
+        }
+    }
+}
+
 struct ScopeLinksAndLock: View {
     let lockSub: String
     let working: Bool

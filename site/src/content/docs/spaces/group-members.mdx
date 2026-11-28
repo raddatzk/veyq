@@ -3,6 +3,7 @@ title: "People in a group"
 sources:
   - docs/features/spaces/use-cases/uc.spaces.add-group-member.md
   - docs/features/spaces/use-cases/uc.spaces.manage-group-members.md
+  - docs/features/spaces/use-cases/uc.spaces.leave-space.md
 ---
 
 import Screenshot from '../../../components/Screenshot.astro';
@@ -48,7 +49,15 @@ added from now on reaches them, except through a link made before until you rene
 ([Renew a link](/sharing/manage-links/)). Adding things waits while the new key goes in. What they already saw,
 they may have kept.
 
-You cannot leave a group yourself; another owner removes you. You cannot remove yourself either.
+## Leave a group
+
+Any member can leave a group: open its page under **Settings** and choose **Leave this group**, then confirm. You lose
+access to the group at once; what you added stays there for the others, and links you made there stop working. Your
+account is not erased, and you stay in the shared space. The group then gets a new key you don't have, fitted by one
+of its owners' devices, as after a removal.
+
+The last owner cannot leave: make someone else a co-owner first, or, if nobody else is in the group,
+[delete it](/spaces/manage-a-group/).
 
 ## Give the group a new lock
 

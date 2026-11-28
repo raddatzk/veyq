@@ -547,6 +547,30 @@ final class AppModel {
         try await tenantSession?.members.revokeAllLinks()
     }
 
+    /// *Leave This Space*, after its question (core's `TenantMembers.leave`, uc.spaces.leave-space): one that went through is
+    /// said by the shell and the lists are read anew, which lands on the caller's own space here (core's `ShellModel.next`).
+    func leaveSpace() async throws -> TenantMembers.Outcome? {
+        guard let t = tenantSession else { return nil }
+        let outcome = try await t.members.leave()
+        if outcome.done {
+            tell([outcome.notice])
+            await refreshLists(t)
+        }
+        return outcome
+    }
+
+    /// *Leave This Group*, after its question (core's `TenantGroups.leave`): one that went through is said by the shell and
+    /// the lists are read anew, which lands on the tenant's space where the group was open (core's `ShellModel.next`).
+    func leaveGroup(_ scopeId: String) async throws -> TenantGroups.Outcome? {
+        guard let t = tenantSession else { return nil }
+        let outcome = try await t.groups.leave(scopeId: scopeId)
+        if outcome.done {
+            if let notice = outcome.notice { tell([notice]) }
+            await refreshLists(t)
+        }
+        return outcome
+    }
+
     /// *Start Again* on the tenant's failed compromise rotation (core's `TenantMembers.requeue`).
     func membersRequeue() async throws -> SpaceStatus.Requeued? {
         try await tenantSession?.members.requeue()
