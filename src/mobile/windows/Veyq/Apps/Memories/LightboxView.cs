@@ -122,7 +122,8 @@ internal sealed class LightboxView : IDisposable
         _report = Button(Symbol.Flag, Words.ReportAction(), "lightbox-report", Report);
         _report.Icon = new FontIcon { Glyph = "\uE7C1" };
         // the heart: a toggle whose state is the core's (LightboxShown.marked), set back from each state
-        _mark = new AppBarToggleButton { Icon = new FontIcon { Glyph = "\uEB51" }, Label = Words.MediaMarksMark() };
+        // a short label in the bar (the sentence measured 355 px wide there, #1431); the sentence its tooltip and help text
+        _mark = new AppBarToggleButton { Icon = new FontIcon { Glyph = "\uEB51" }, Label = Words.MediaMarksMarkShort() };
         AutomationProperties.SetAutomationId(_mark, "lightbox-mark");
         _mark.Click += (_, _) => Mark();
         foreach (var b in new[] { back, _previous, _next }) _bar.PrimaryCommands.Add(b);
@@ -305,8 +306,9 @@ internal sealed class LightboxView : IDisposable
         _mark.Visibility = s.canMark ? Visibility.Visible : Visibility.Collapsed;
         _mark.IsChecked = s.marked;
         _mark.Icon = new FontIcon { Glyph = s.marked ? "\uEB52" : "\uEB51" };
-        _mark.Label = s.marked ? Words.MediaMarksUnmark() : Words.MediaMarksMark();
-        ToolTipService.SetToolTip(_mark, _mark.Label);
+        var says = s.marked ? Words.MediaMarksUnmark() : Words.MediaMarksMark();
+        ToolTipService.SetToolTip(_mark, says);
+        AutomationProperties.SetHelpText(_mark, says);
     }
 
     private async void Trash()

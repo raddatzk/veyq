@@ -400,6 +400,8 @@ internal sealed partial class AppWindow(string process)
         text.Append(' ', depth * 2).Append(c.ControlType?.ProgrammaticName.Replace("ControlType.", "") ?? "Element");
         if (!string.IsNullOrEmpty(c.Name)) text.Append(" \"").Append(c.Name).Append('"');
         if (!string.IsNullOrEmpty(c.AutomationId)) text.Append(" #").Append(c.AutomationId);
+        // what a screen reader reads after the name (a short command's whole sentence, #1431)
+        if (!string.IsNullOrEmpty(c.HelpText)) text.Append(" help=\"").Append(c.HelpText).Append('"');
         if (e.TryGetCurrentPattern(ValuePattern.Pattern, out var value)) text.Append(" value=\"").Append(((ValuePattern)value).Current.Value).Append('"');
         if (e.TryGetCurrentPattern(SelectionItemPattern.Pattern, out var item) && ((SelectionItemPattern)item).Current.IsSelected) text.Append(" selected");
         // a check box's or switch's state, so a pass reads it before its shot
