@@ -7243,6 +7243,11 @@
     "en": "Could not update the icon. Please try again.",
     "de": "Das Icon konnte nicht aktualisiert werden. Bitte erneut versuchen."
   },
+  "space_icon_dialog_intro": {
+    "note": "the web's spaceIcon.dialogIntro: the crop sheet's line for a space's icon (owner 2026-11-28, #1422 — a word of its own, not the profile picture's)",
+    "en": "Choose a picture for this space and frame it. Only members of this space can see it.",
+    "de": "Wähle ein Bild für diesen Bereich und lege den Ausschnitt fest. Nur Mitglieder dieses Bereichs sehen es."
+  },
   "space_icon_stale": {
     "note": "the web's spaceIcon.stale",
     "en": "This space changed just now (a key rotation). Please reopen and try again.",

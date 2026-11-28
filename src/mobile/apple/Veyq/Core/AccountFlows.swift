@@ -1227,6 +1227,8 @@ struct SquareCropSheet: View {
     let image: CGImage
     /// The sheet's title: the profile's *Profile picture*, a scope's *Add icon* / *Change icon*.
     var title: String = say(.profilePictureLabel)
+    /// The line under the crop: the profile picture's, or a space's icon's own (owner 2026-11-28, #1422).
+    var intro: String = say(.profilePictureDialogIntro)
     let done: (Data?) -> Void
     @State private var pose: CoverFrame.Pose?
     @State private var size: CGSize = .zero
@@ -1257,7 +1259,7 @@ struct SquareCropSheet: View {
                         }
                     }
                 } footer: {
-                    Text(say(.profilePictureDialogIntro))
+                    Text(intro)
                 }
             }
             .formStyle(.grouped)
@@ -1338,14 +1340,15 @@ extension View {
     /// picked — iOS's Photos picker, a Mac's files, as the profile's — and framed in [SquareCropSheet] titled `title`;
     /// *Use this picture* hands `chosen` its `ProfileModel.EDGE` square RGBA. A pick that is no image sets `notImage`.
     /// A space's and a group's icon and the join's picture go through it.
-    func squarePicture(_ shown: Binding<Bool>, title: String, notImage: Binding<Bool>, chosen: @escaping (Data) -> Void) -> some View {
-        modifier(SquarePicture(shown: shown, title: title, notImage: notImage, chosen: chosen))
+    func squarePicture(_ shown: Binding<Bool>, title: String, intro: String = say(.profilePictureDialogIntro), notImage: Binding<Bool>, chosen: @escaping (Data) -> Void) -> some View {
+        modifier(SquarePicture(shown: shown, title: title, intro: intro, notImage: notImage, chosen: chosen))
     }
 }
 
 private struct SquarePicture: ViewModifier {
     @Binding var shown: Bool
     let title: String
+    let intro: String
     @Binding var notImage: Bool
     let chosen: (Data) -> Void
     @State private var item: PhotosPickerItem?
@@ -1379,7 +1382,7 @@ private struct SquarePicture: ViewModifier {
             }
             #endif
             .sheet(item: Binding(get: { cropping.map(CroppedImage.init) }, set: { if $0 == nil { cropping = nil } })) { c in
-                SquareCropSheet(image: c.image, title: title) { rgba in
+                SquareCropSheet(image: c.image, title: title, intro: intro) { rgba in
                     cropping = nil
                     if let rgba { chosen(rgba) }
                 }

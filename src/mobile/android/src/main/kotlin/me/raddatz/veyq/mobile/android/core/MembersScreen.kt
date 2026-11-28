@@ -322,7 +322,7 @@ internal fun ScopeHeader(
         }
     }
     val cropTitle = stringResource(if (icon != null) R.string.space_icon_change else R.string.space_icon_add)
-    cropping?.let { uri -> AvatarCropSheet(uri, model, onUse = onSetIcon, onClose = { cropping = null }, title = cropTitle) }
+    cropping?.let { uri -> AvatarCropSheet(uri, model, onUse = onSetIcon, onClose = { cropping = null }, title = cropTitle, intro = stringResource(R.string.space_icon_dialog_intro)) }
     if (removing) Ask(
         icon = Icons.Outlined.Delete, title = stringResource(R.string.space_icon_remove), text = stringResource(R.string.space_icon_remove_confirm),
         accept = stringResource(R.string.space_icon_remove), tag = "scope-icon-remove-confirm",

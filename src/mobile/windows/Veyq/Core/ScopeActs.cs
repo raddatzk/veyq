@@ -145,7 +145,7 @@ internal static class ScopeActs
     {
         try
         {
-            var picked = await SquareCropDialog.Pick(window, title);
+            var picked = await SquareCropDialog.Pick(window, title, Words.SpaceIconDialogIntro());
             if (picked is SquareCropDialog.NotAPicture) return (Words.ProfilePictureNotImage(), false);
             if (picked is not SquareCropDialog.Picked chosen) return null;
             var (answer, _) = await Core.CallAsync(new Call.SettingsIconSet { scopeId = scopeId, path = chosen.Path, pose = chosen.Pose });

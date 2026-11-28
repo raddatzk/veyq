@@ -149,7 +149,7 @@ impl Icon {
             toast: self.host.toast.clone(),
         };
         let i = self.clone();
-        profile_edit::pick_square(host, title.clone(), title, Rc::new(move |path, pose| {
+        profile_edit::pick_square(host, title.clone(), title, words::space_icon_dialog_intro(), Rc::new(move |path, pose| {
             let i = i.clone();
             Box::pin(async move {
                 let call = Call::SettingsIconSet { scope_id: i.scope_id.clone(), path, pose };

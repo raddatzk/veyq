@@ -1016,6 +1016,7 @@
     "signin_working": ["login.submitting"],
     "space_icon_add": ["spaceIcon.add"],
     "space_icon_change": ["spaceIcon.change"],
+    "space_icon_dialog_intro": ["spaceIcon.dialogIntro"],
     "space_icon_failed": ["spaceIcon.failed"],
     "space_icon_remove": ["spaceIcon.remove", "spaceIcon.removeConfirmTitle"],
     "space_icon_remove_confirm": ["spaceIcon.removeConfirm"],

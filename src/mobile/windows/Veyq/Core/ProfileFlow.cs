@@ -285,14 +285,14 @@ internal sealed class SquareCropDialog
 
     /// <summary>The app's one square pick (one's profile picture, a space's or a group's icon, the join's picture): the open
     /// picker for one image over <paramref name="window"/>, then this cropper; <see cref="Picked"/>, or why none.</summary>
-    public static async Task<Outcome> Pick(Window window, string? title = null)
+    public static async Task<Outcome> Pick(Window window, string? title = null, string? intro = null)
     {
         var picker = new Windows.Storage.Pickers.FileOpenPicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.PicturesLibrary, ViewMode = Windows.Storage.Pickers.PickerViewMode.Thumbnail };
         foreach (var ext in new[] { ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tif", ".tiff", ".webp", ".heic", ".heif" }) picker.FileTypeFilter.Add(ext);
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(window));
         var file = await picker.PickSingleFileAsync();
         if (file is null) return new Cancelled();
-        var pose = await Ask(window, file.Path, title);
+        var pose = await Ask(window, file.Path, title, intro);
         return pose is Posed posed ? new Picked(file.Path, posed.Pose) : pose;
     }
 
@@ -307,8 +307,9 @@ internal sealed class SquareCropDialog
     private bool _drawing;
 
     /// <summary>The picture at <paramref name="path"/> framed square over <paramref name="window"/>, the dialog titled
-    /// <paramref name="title"/> (one's profile picture by default; a space's icon names its act): the pose chosen, or why none.</summary>
-    public static async Task<Outcome> Ask(Window window, string path, string? title = null)
+    /// <paramref name="title"/> (one's profile picture by default; a space's icon names its act), <paramref name="intro"/> the
+    /// line over it (the profile picture's by default; an icon's own, owner 2026-11-28, #1422): the pose chosen, or why none.</summary>
+    public static async Task<Outcome> Ask(Window window, string path, string? title = null, string? intro = null)
     {
         SoftwareBitmap bitmap;
         try
@@ -320,14 +321,14 @@ internal sealed class SquareCropDialog
             Log.Write($"a profile picture did not decode ({e.GetType().Name})");
             return new NotAPicture();
         }
-        return await new SquareCropDialog().Show(window, bitmap, title ?? Words.ProfilePictureLabel());
+        return await new SquareCropDialog().Show(window, bitmap, title ?? Words.ProfilePictureLabel(), intro ?? Words.ProfilePictureDialogIntro());
     }
 
-    private async Task<Outcome> Show(Window window, SoftwareBitmap bitmap, string title)
+    private async Task<Outcome> Show(Window window, SoftwareBitmap bitmap, string title, string intro)
     {
         _size = ((uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight);
         var body = new StackPanel { Spacing = 12 };
-        body.Children.Add(new TextBlock { Text = Words.ProfilePictureDialogIntro(), TextWrapping = TextWrapping.Wrap, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+        body.Children.Add(new TextBlock { Text = intro, TextWrapping = TextWrapping.Wrap, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
         var frame = new Grid
         {
             Width = Edge,

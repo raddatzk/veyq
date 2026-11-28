@@ -313,7 +313,7 @@ impl Inner {
             toast: Rc::new(move |t| toasts.add_toast(t)),
         };
         let (w, toasts) = (Rc::downgrade(self), self.toasts.clone());
-        pick_square(host, words::profile_picture_choose(), words::profile_picture_label(), Rc::new(move |path, pose| {
+        pick_square(host, words::profile_picture_choose(), words::profile_picture_label(), words::profile_picture_dialog_intro(), Rc::new(move |path, pose| {
             let (w, toasts) = (w.clone(), toasts.clone());
             Box::pin(async move {
                 let Some(profile) = w.upgrade().and_then(|i| i.id.get()) else { return false };
@@ -344,8 +344,9 @@ pub type UseSquare = Rc<dyn Fn(String, Pose) -> std::pin::Pin<Box<dyn std::futur
 
 /// The app's one square picture pick — the profile picture's, a space's or a group's icon, the join's picture: GTK's file
 /// dialog (the portal's where there is one, [dialog_title] its title), then the square cropper pushed on [host]'s pages
-/// ([page_title] its title); "Use this picture" hands the path and the pose to [use_it].
-pub fn pick_square(host: SquareHost, dialog_title: String, page_title: String, use_it: UseSquare) {
+/// ([page_title] its title, [intro] the line over it: the profile picture's, or an icon's own — owner 2026-11-28, #1422);
+/// "Use this picture" hands the path and the pose to [use_it].
+pub fn pick_square(host: SquareHost, dialog_title: String, page_title: String, intro: String, use_it: UseSquare) {
     glib::spawn_future_local(async move {
         let images = gtk::FileFilter::new();
         images.add_mime_type("image/*");
@@ -360,7 +361,7 @@ pub fn pick_square(host: SquareHost, dialog_title: String, page_title: String, u
         };
         let (Some(path), texture) = (file.path().and_then(|p| p.to_str().map(str::to_owned)), file.path().map(gdk::Texture::from_filename)) else { return };
         match texture {
-            Some(Ok(t)) => Cropper::push(&host, &page_title, path, &t, use_it),
+            Some(Ok(t)) => Cropper::push(&host, &page_title, &intro, path, &t, use_it),
             other => {
                 eprintln!("veyq: a square picture did not decode ({:?})", other.map(|r| r.err()));
                 (host.toast)(said::word_toast("profile_picture_not_image", &words::profile_picture_not_image()));
@@ -384,7 +385,7 @@ struct Cropper {
 }
 
 impl Cropper {
-    fn push(host: &SquareHost, title: &str, path: String, texture: &gdk::Texture, use_it: UseSquare) {
+    fn push(host: &SquareHost, title: &str, intro: &str, path: String, texture: &gdk::Texture, use_it: UseSquare) {
         let (tw, th) = (texture.width(), texture.height());
         // held at most four frames wide, which the 3× zoom still draws sharply
         let scale = (f64::from(EDGE * 4) / f64::from(tw.min(th).max(1))).min(1.0);
@@ -409,7 +410,7 @@ impl Cropper {
         use_button.add_css_class("pill");
         use_button.add_css_class("suggested-action");
         let col = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(18).build();
-        col.append(&gtk::Label::builder().label(words::profile_picture_dialog_intro()).wrap(true).xalign(0.0).build());
+        col.append(&gtk::Label::builder().label(intro).wrap(true).xalign(0.0).build());
         col.append(&area);
         col.append(&zoom_row);
         col.append(&use_button);

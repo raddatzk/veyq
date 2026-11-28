@@ -490,7 +490,7 @@ impl Join {
                 toast: Rc::new(move |t| toasts.add_toast(t)),
             };
             let (title, shown, toasts) = (b.label().map(|l| l.to_string()).unwrap_or_default(), shown.clone(), j.flow.toasts.clone());
-            profile_edit::pick_square(host, title, words::profile_picture_label(), Rc::new(move |path, pose| {
+            profile_edit::pick_square(host, title, words::profile_picture_label(), words::profile_picture_dialog_intro(), Rc::new(move |path, pose| {
                 let (shown, toasts) = (shown.clone(), toasts.clone());
                 Box::pin(async move {
                     let answered = bridge::call(&Call::JoinPicture { join: id, path, pose }).await.map(|(a, _)| a);

@@ -307,7 +307,7 @@ private fun ProfilePicture(bytes: ByteArray?, name: String) = PictureAvatar(byte
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AvatarCropSheet(uri: Uri, model: AppModel, onUse: (ByteArray) -> Unit, onClose: () -> Unit, title: String = stringResource(R.string.profile_picture_label)) {
+internal fun AvatarCropSheet(uri: Uri, model: AppModel, onUse: (ByteArray) -> Unit, onClose: () -> Unit, title: String = stringResource(R.string.profile_picture_label), intro: String = stringResource(R.string.profile_picture_dialog_intro)) {
     val scope = rememberCoroutineScope()
     var image by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var failed by remember { mutableStateOf(false) }
@@ -331,7 +331,7 @@ internal fun AvatarCropSheet(uri: Uri, model: AppModel, onUse: (ByteArray) -> Un
     ) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).testTag("avatar-crop"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge)
-            Body(stringResource(R.string.profile_picture_dialog_intro), muted = true)
+            Body(intro, muted = true)
             Box(
                 Modifier.fillMaxWidth(0.8f).align(Alignment.CenterHorizontally).aspectRatio(1f)
                     .clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)

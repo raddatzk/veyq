@@ -96,7 +96,7 @@ struct MembersView: View {
             }
         }
         .overlay(alignment: .top) { if working { ProgressView().padding(8) } }
-        .squarePicture($choosingIcon, title: say(icon == nil ? .spaceIconAdd : .spaceIconChange), notImage: $iconNotImage) { rgba in
+        .squarePicture($choosingIcon, title: say(icon == nil ? .spaceIconAdd : .spaceIconChange), intro: say(.spaceIconDialogIntro), notImage: $iconNotImage) { rgba in
             iconAct { id in await model.setScopeIcon(id, rgba: rgba) }
         }
         .dangerConfirm($removingIcon, title: say(.spaceIconRemove), message: say(.spaceIconRemoveConfirm), action: say(.spaceIconRemove)) {
