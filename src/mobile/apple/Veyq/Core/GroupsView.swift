@@ -175,6 +175,9 @@ struct GroupPageView: View {
     @State private var removingIcon = false
     @State private var askingLinks = false
     @State private var askingLock = false
+    /// *Leave This Group*'s question (uc.spaces.leave-space).
+    @State private var askingLeave = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         List {
@@ -230,6 +233,15 @@ struct GroupPageView: View {
         }
         .dangerConfirm($askingLock, title: say(.spaceLockConfirmTitle), message: say(.spaceLockConfirmGroup), action: say(.spaceLockAction)) {
             act { try await model.groups?.doNewLock(scopeId: scopeId) }
+        }
+        // the question's action reads only the page's own id, as the delete's does
+        .dangerConfirm($askingLeave, title: say(.leaveConfirmTitleGroup), message: say(.leaveConfirmGroup), action: say(.leaveTitleGroup)) {
+            working = true
+            Task {
+                let outcome = try? await model.leaveGroup(scopeId)
+                working = false
+                if outcome?.done == true { dismiss() } else { said = outcome?.notice.map { say(notice: $0) } ?? say(.leaveFailed) }
+            }
         }
     }
 
@@ -315,6 +327,9 @@ struct GroupPageView: View {
         }
         if page.wholeActs {
             ScopeLinksAndLock(lockSub: say(.spaceLockSubGroup), working: working, revoke: { askingLinks = true }, lock: { askingLock = true })
+        }
+        if let note = page.leaveNote {
+            ScopeLeave(title: say(.leaveTitleGroup), note: say(note), offered: page.leave, working: working, tag: "group-leave") { askingLeave = true }
         }
         if page.owner {
             Section {

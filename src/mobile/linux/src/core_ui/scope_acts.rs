@@ -239,6 +239,34 @@ pub fn links_and_lock(lock_sub: &str, lock_confirm: &str, links: Call, lock: Cal
     [links_group, lock_group]
 }
 
+/// *Leave this space* / *Leave this group* (uc.spaces.leave-space, the web's panels' last section): [note] under [title] —
+/// what leaving keeps, or why the last owner cannot —, and where [offered] the destructive button, asked first in
+/// [confirm_title] / [confirm] (which say the account stays); [leave] on accept.
+pub fn leave_section(title: String, note: String, offered: bool, confirm_title: String, confirm: String, name: &str, leave: Rc<dyn Fn()>) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder().title(title.clone()).description(note).build();
+    group.set_widget_name(name);
+    if offered {
+        let content = adw::ButtonContent::builder().icon_name("system-log-out-symbolic").label(title.clone()).build();
+        let button = gtk::Button::builder().child(&content).halign(gtk::Align::Start).build();
+        button.add_css_class("destructive-action");
+        button.set_widget_name(&format!("{name}-button"));
+        let confirm_name = format!("{name}-confirm");
+        button.connect_clicked(move |b| {
+            let l = leave.clone();
+            ask(b, &confirm_title, &confirm, &title, &confirm_name, move || l());
+        });
+        group.add(&button);
+    }
+    group
+}
+
+/// Back from the subpage [w] stands on, once a leave took the caller out of what it shows.
+pub fn back(w: &impl IsA<gtk::Widget>) {
+    if let Some(nav) = w.ancestor(adw::NavigationView::static_type()).and_downcast::<adw::NavigationView>() {
+        nav.pop();
+    }
+}
+
 /// A danger act's question: [heading], [body], [accept] in the destructive look beside *Cancel*; [then] on accept.
 fn ask(over: &impl IsA<gtk::Widget>, heading: &str, body: &str, accept: &str, name: &str, then: impl Fn() + 'static) {
     let alert = adw::AlertDialog::builder().heading(heading).body(body).build();

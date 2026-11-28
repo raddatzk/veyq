@@ -79,6 +79,13 @@ internal static class MembersDialog
                     Log.Write($"a member's act {call.GetType().Name}: done {changed.done}");
                     // the look follows whether it went through (a new lock's notice is a held one)
                     SayText(Said.Notice(n), changed.done);
+                    // a leave that went through takes the caller out of this space: the dialog closes, the core reads the
+                    // shell's lists anew (uc.spaces.leave-space)
+                    if (changed.done && call is Call.SettingsMembersLeave)
+                    {
+                        dialog.Hide();
+                        return;
+                    }
                     if (changed.done) Load();
                 }
                 else if (answer is Answer.Invited { outcome: { } o })
@@ -175,6 +182,11 @@ internal static class MembersDialog
                 {
                     body.Children.Add(ScopeActs.LinksAndLock(Words.SpaceLockSub(), Words.SpaceLockConfirm(),
                         new Call.SettingsMembersRevokeLinks(), new Call.SettingsMembersNewLock(), asks, Run));
+                }
+                if (roster.leaveNote is { } leaveNote)
+                {
+                    body.Children.Add(ScopeActs.Leave("members-leave", Words.LeaveTitle(), ReceivedText.Said(leaveNote), roster.leave,
+                        Words.LeaveConfirmTitle(), Words.LeaveConfirmTenant(), new Call.SettingsMembersLeave(), asks, Run));
                 }
             }
             Load();

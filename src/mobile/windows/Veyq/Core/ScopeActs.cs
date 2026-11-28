@@ -197,6 +197,29 @@ internal static class ScopeActs
         return panel;
     }
 
+    /// <summary>*Leave this space* / *Leave this group* (uc.spaces.leave-space, the web's panels' last section): its heading
+    /// and <paramref name="note"/> — what leaving keeps, or why the last owner cannot —, and where <paramref name="offered"/>
+    /// its danger button, asked in place first (<paramref name="confirmTitle"/>, <paramref name="confirm"/>: the account
+    /// stays), <paramref name="leave"/> then run through <paramref name="run"/>.</summary>
+    public static UIElement Leave(string id, string title, string note, bool offered, string confirmTitle, string confirm, Call leave, Asks asks, Func<Call, Task> run)
+    {
+        var panel = new StackPanel { Spacing = 16, Margin = new Thickness(0, 16, 0, 0) };
+        if (offered)
+        {
+            panel.Children.Add(Section(id, title, note, title, "", $"{id}-button",
+                (host, busy) => Ask(asks, host, $"{id}-ask", confirmTitle, confirm, title, $"{id}-confirm", () => busy(run(leave)))));
+            return panel;
+        }
+        var section = new StackPanel { Spacing = 8 };
+        AutomationProperties.SetAutomationId(section, id);
+        var heading = new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] };
+        AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        section.Children.Add(heading);
+        section.Children.Add(TermsText.Line(note, true));
+        panel.Children.Add(section);
+        return panel;
+    }
+
     /// <summary>One section: its heading, its line and its danger button; <paramref name="clicked"/> is handed the section
     /// (its question's place) and how to show it busy while a task runs.</summary>
     private static UIElement Section(string id, string title, string sub, string action, string glyph, string buttonId, Action<Panel, Func<Task, Task>> clicked)

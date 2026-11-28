@@ -100,6 +100,8 @@ internal class GroupActions(
     val rescind: (String) -> Unit,
     val delete: () -> Unit,
     val restore: () -> Unit,
+    /** *Leave this group*, after its question (uc.spaces.leave-space). */
+    val leave: () -> Unit,
 )
 
 /** Core's [notice] on [snackbar] as the notice host lives it, each time [round] moves. */
@@ -256,6 +258,13 @@ internal fun GroupPageDialog(state: GroupPageState, actions: GroupActions, scope
                     enabled = open, lockSub = stringResource(R.string.space_lock_sub_group), lockConfirm = stringResource(R.string.space_lock_confirm_group),
                     onRevokeLinks = scope.revokeLinks, onNewLock = scope.newLock,
                 )
+                page.leaveNote?.let { note ->
+                    LeaveSection(
+                        title = stringResource(R.string.leave_title_group), note = say(note), offered = page.leave, enabled = open,
+                        confirmTitle = stringResource(R.string.leave_confirm_title_group), confirm = stringResource(R.string.leave_confirm_group),
+                        tag = "group-leave", onLeave = actions.leave,
+                    )
+                }
                 if (page.owner) {
                     HorizontalDivider()
                     SectionHead(stringResource(R.string.groups_danger_zone), stringResource(if (page.deleted) R.string.groups_pending_sub else R.string.groups_delete_sub))

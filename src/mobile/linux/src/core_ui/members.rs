@@ -136,6 +136,33 @@ fn draw(p: &Rc<Page>, read: Option<Roster>) {
             p.column.append(&g);
         }
     }
+    // *Leave this space* (uc.spaces.leave-space): every member's, the last owner told why not
+    if let Some(note) = &roster.leave_note {
+        let go: Rc<dyn Fn()> = { let p = p.clone(); Rc::new(move || leave(&p)) };
+        p.column.append(&scope_acts::leave_section(
+            words::leave_title(), said_msg(note), roster.leave, words::leave_confirm_title(), words::leave_confirm_tenant(), "members-leave", go,
+        ));
+    }
+}
+
+/// *Leave this space*: its words a toast; one that went through leaves the subpage (the core reads the shell's lists anew).
+fn leave(p: &Rc<Page>) {
+    p.column.set_sensitive(false);
+    let p = p.clone();
+    glib::spawn_future_local(async move {
+        let answer = bridge::call(&Call::SettingsMembersLeave).await.map(|(a, _)| a);
+        p.column.set_sensitive(true);
+        match answer {
+            Ok(Answer::MembersChanged { done, notice }) => {
+                eprintln!("veyq: leave the space: done {done}");
+                (p.toast)(said::notice_toast(&notice));
+                if done {
+                    scope_acts::back(&p.column);
+                }
+            }
+            other => eprintln!("veyq: leave the space answered {}", if other.is_ok() { "another answer" } else { "unreadable" }),
+        }
+    });
 }
 
 /// One pending invite: its title (the address, the label, or "Link invitation"), its validity, the *Invited* badge and

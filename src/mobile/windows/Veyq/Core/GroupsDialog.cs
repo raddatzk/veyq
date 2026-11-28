@@ -229,6 +229,12 @@ internal static class GroupsDialog
                 Log.Write($"a group's act {call.GetType().Name}: done {o.done}, {o.notice?.msg}");
                 if (o.notice is { } n) Say(n, o.done);
                 else if (o.done) said.IsOpen = false;
+                // a leave that went through takes the caller out of this group: the page closes (uc.spaces.leave-space)
+                if (o.done && call is Call.SettingsGroupLeave)
+                {
+                    dialog.Hide();
+                    return;
+                }
                 if (o.done) Load();
             }
             else if (answer is Answer.Requeued { requeued: { } r })
@@ -319,6 +325,12 @@ internal static class GroupsDialog
         {
             body.Children.Add(ScopeActs.LinksAndLock(Words.SpaceLockSubGroup(), Words.SpaceLockConfirmGroup(),
                 new Call.SettingsGroupRevokeLinks { scopeId = page.scopeId }, new Call.SettingsGroupNewLock { scopeId = page.scopeId }, asks, running));
+        }
+
+        if (page.leaveNote is { } leaveNote)
+        {
+            body.Children.Add(ScopeActs.Leave("group-leave", Words.LeaveTitleGroup(), ReceivedText.Said(leaveNote), page.leave,
+                Words.LeaveConfirmTitleGroup(), Words.LeaveConfirmGroup(), new Call.SettingsGroupLeave { scopeId = page.scopeId }, asks, running));
         }
 
         if (page.owner)
