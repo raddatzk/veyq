@@ -146,6 +146,9 @@ const en = {
         'Someone left this space, and it needs a new lock — but no owner is left who can fit it. Make someone else an owner. Until then, the person who left can still read what’s new here.',
       failed:
         'Someone left this space, and fitting its new lock kept failing — the person who left can still read what’s new here. Start it again, and your device takes it on.',
+      // uc.spaces.leave-space A4: a member left the tenant themself, and the tenant is not rotated for it
+      departed:
+        'Someone left this space. They held its key, so give it a new lock — after that, a copy they kept opens nothing here.',
     },
     compromiseRotationMark: 'Needs a new lock',
     compromiseRotationRequeue: 'Start again',
@@ -210,6 +213,26 @@ const en = {
       'Turn off every public link in this space? They stop working at once and come back only as new links — each link’s owner renews the ones still needed. Guests keep what they added.',
     revokedAll: 'No link was on. | One link turned off. | {count} links turned off.',
     revokeAllFailed: 'The links could not be turned off. Please try again.',
+  },
+  // uc.spaces.leave-space (ADR 0014 § 8): a member leaves the tenant or a group themself — an owner's removal's effect
+  leave: {
+    title: 'Leave this space',
+    titleGroup: 'Leave this group',
+    sub: 'You stop being a member here. Your account stays, and so do your other spaces.',
+    subGroup: 'You stop being a member of this group. Your account stays, and so does the rest of this space.',
+    action: 'Leave this space',
+    actionGroup: 'Leave this group',
+    confirmTitle: 'Leave this space?',
+    confirmTitleGroup: 'Leave this group?',
+    confirmTenant:
+      'You lose access to this space and its shared groups right away. What you added stays here for the others, and links you made here stop working. Your own memories in this space stay readable to you for 30 days, then are erased. Your account is not erased. To come back, someone has to invite you again.',
+    confirmGroup:
+      'You lose access to this group right away. What you added stays here for the others, and links you made here stop working. Your account is not erased. To come back, an owner has to add you again.',
+    left: 'You left the space.',
+    leftGroup: 'You left the group.',
+    lastOwner: 'You are the last owner here. Make someone else an owner first, then you can leave.',
+    lastOwnerGroup: 'You are the last owner here. Make someone else an owner first, then you can leave — or, if nobody else is in it, delete the group.',
+    failed: 'Could not leave. Please try again.',
   },
   // ADR 0025 § 2: a tenant owner's "re-key this space" — a new lock for the whole space, nobody removed, or after a removal
   spaceLock: {
@@ -2485,6 +2508,8 @@ const de: typeof en = {
         'Jemand hat diesen Bereich verlassen, und er braucht ein neues Schloss — aber es gibt keine besitzende Person mehr, die es einbauen kann. Mach jemand anderen zur besitzenden Person. Bis dahin kann die Person, die gegangen ist, Neues hier noch lesen.',
       failed:
         'Jemand hat diesen Bereich verlassen, und das neue Schloss ließ sich wiederholt nicht einbauen — die Person, die gegangen ist, kann Neues hier noch lesen. Stoß es neu an, dann übernimmt dein Gerät.',
+      departed:
+        'Jemand hat diesen Bereich verlassen. Die Person hatte seinen Schlüssel – gib ihm ein neues Schloss, danach öffnet eine Kopie, die sie behalten hat, hier nichts mehr.',
     },
     compromiseRotationMark: 'Braucht ein neues Schloss',
     compromiseRotationRequeue: 'Neu anstoßen',
@@ -2545,6 +2570,25 @@ const de: typeof en = {
       'Alle öffentlichen Links in diesem Bereich abschalten? Sie funktionieren sofort nicht mehr und kommen nur als neue Links zurück — wem ein Link gehört, erneuert die noch benötigten. Gäste behalten, was sie hinzugefügt haben.',
     revokedAll: 'Es war kein Link aktiv. | Ein Link abgeschaltet. | {count} Links abgeschaltet.',
     revokeAllFailed: 'Die Links konnten nicht abgeschaltet werden. Bitte erneut versuchen.',
+  },
+  leave: {
+    title: 'Diesen Bereich verlassen',
+    titleGroup: 'Diese Gruppe verlassen',
+    sub: 'Du bist hier dann kein Mitglied mehr. Dein Konto bleibt, und deine anderen Bereiche auch.',
+    subGroup: 'Du bist dann kein Mitglied dieser Gruppe mehr. Dein Konto bleibt, und der Rest dieses Bereichs auch.',
+    action: 'Diesen Bereich verlassen',
+    actionGroup: 'Diese Gruppe verlassen',
+    confirmTitle: 'Diesen Bereich verlassen?',
+    confirmTitleGroup: 'Diese Gruppe verlassen?',
+    confirmTenant:
+      'Du verlierst sofort den Zugriff auf diesen Bereich und seine geteilten Gruppen. Was du hinzugefügt hast, bleibt hier für die anderen, und Links, die du hier erstellt hast, funktionieren nicht mehr. Deine eigenen Erinnerungen in diesem Bereich bleiben 30 Tage lang für dich lesbar und werden dann gelöscht. Dein Konto wird nicht gelöscht. Um zurückzukommen, muss dich jemand erneut einladen.',
+    confirmGroup:
+      'Du verlierst sofort den Zugriff auf diese Gruppe. Was du hinzugefügt hast, bleibt hier für die anderen, und Links, die du hier erstellt hast, funktionieren nicht mehr. Dein Konto wird nicht gelöscht. Um zurückzukommen, muss dich eine besitzende Person erneut hinzufügen.',
+    left: 'Du hast den Bereich verlassen.',
+    leftGroup: 'Du hast die Gruppe verlassen.',
+    lastOwner: 'Du bist die letzte besitzende Person hier. Gib zuerst jemand anderem Mitbesitz, dann kannst du gehen.',
+    lastOwnerGroup: 'Du bist die letzte besitzende Person hier. Gib zuerst jemand anderem Mitbesitz, dann kannst du gehen – oder lösche die Gruppe, wenn sonst niemand darin ist.',
+    failed: 'Das Verlassen hat nicht geklappt. Bitte erneut versuchen.',
   },
   spaceLock: {
     title: 'Neues Schloss',

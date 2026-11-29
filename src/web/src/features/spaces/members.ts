@@ -310,6 +310,17 @@ export function removeGroupMember(scopeId: string, userId: string): Promise<void
 }
 
 /**
+ * Leave a space yourself (uc.spaces.leave-space, ADR 0014 § 8) — the tenant scope (`scopeId == tenantId`) or a group.
+ * The server runs what an owner's removal of the caller runs: on the tenant the removal cascade, on a group the same cut
+ * with the group's rotation queued for a remaining owner. This device mints nothing and re-keys nothing: it no longer
+ * holds what the leave cut, so the closes of its links are re-keyed by a remaining member's device. `409 last_owner`
+ * for the space's last owner, `409 personal_scope` for a personal scope, `404 scope_not_found` for a non-member.
+ */
+export function leaveSpace(scopeId: string): Promise<void> {
+  return withRefresh(() => scopesApi().leaveScope({ scopeId }))
+}
+
+/**
  * Decode a failed member call into `{ status, code }` for UI mapping (401 → re-login, 403 → not owner /
  * not a member, 409 → already_member / tenant_not_active). Thin domain-named alias over the shared
  * {@link decodeHttpError} — kept so its call sites read in member terms.

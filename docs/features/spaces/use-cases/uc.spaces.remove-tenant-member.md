@@ -148,6 +148,7 @@ memories stay readable to them for 30 days to save.
   [ADR 0008](../../../decisions/0008-centralized-http-auth.md) (owner-gating)
 - Sibling use-cases: [uc.spaces.delete-group](uc.spaces.delete-group.md) (the lifecycle reused),
   [uc.spaces.manage-group-members](uc.spaces.manage-group-members.md) (group removal + rotation),
-  [uc.spaces.add-member](uc.spaces.add-member.md) (the tenant roster's other half)
+  [uc.spaces.add-member](uc.spaces.add-member.md) (the tenant roster's other half),
+  [uc.spaces.leave-space](uc.spaces.leave-space.md) (the same cascade, with the member as its own caller)
 - End-user view (docs site): [Invite and manage members](../../../../site/src/content/docs/space-owners/who-gets-into-your-space.mdx)
 - Security area of the docs site: [Protocols](../../../../site/src/content/docs/security/protocols.mdx)

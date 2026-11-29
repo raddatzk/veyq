@@ -8,6 +8,8 @@
 //    own worker can claim it on its next pass.
 //  - `stalled` — no owner may complete it: the remedy is promoting a co-owner (E2), which the member list below
 //    already offers; no action of its own here.
+//  - `departed` — the tenant only: a member left it themself (uc.spaces.leave-space A4), and the tenant is not rotated
+//    for it. Offer the panel's own *Give it a new lock* (`newLock`), the action the space-lock section below holds.
 //
 // Both say in plain words that until the re-key lands the old key still reads what is new in this space —
 // forward secrecy, not repair. Markup mirrors the panels' own warn `Message` with an action inside (the trust-refusal
@@ -20,7 +22,7 @@ import { requeueScopeRotation } from './scopes'
 import type { CompromiseRotation } from '../../api/generated/scopes'
 
 const props = defineProps<{ scopeId: string; state: CompromiseRotation | null }>()
-const emit = defineEmits<{ requeued: [state: CompromiseRotation | null] }>()
+const emit = defineEmits<{ requeued: [state: CompromiseRotation | null]; newLock: [] }>()
 
 const { t } = useI18n()
 const busy = ref(false)
@@ -50,6 +52,14 @@ async function requeue() {
       appearance="outlined"
       :loading="busy"
       @click="requeue"
+    />
+    <VeyqButton
+      v-if="state === 'departed'"
+      :label="t('spaceLock.action')"
+      icon="lock"
+      size="small"
+      appearance="outlined"
+      @click="emit('newLock')"
     />
     <small v-if="error">{{ error }}</small>
   </VeyqMessage>

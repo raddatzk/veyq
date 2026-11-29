@@ -104,6 +104,13 @@ class ScopeEntity : PanacheEntityBase {
     @Column(name = "deleted_at")
     var deletedAt: Instant? = null
 
+    /** A member left this TENANT scope themself since its last rotation (ADR 0014 § 8): its owners are told to give it a
+     *  new lock (`compromiseRotation: departed`). Set by a tenant leave with one atomic update, cleared by the commit of
+     *  any rotation of the scope ([ScopesStore.rotate]); never set on another kind. Operational metadata: it says a
+     *  membership went, which the deletion already told the operator. */
+    @Column(name = "member_left", nullable = false)
+    var memberLeft: Boolean = false
+
     companion object : PanacheCompanionBase<ScopeEntity, String> {
         const val TENANT = "TENANT"
         const val GROUP = "GROUP"

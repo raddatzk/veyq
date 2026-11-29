@@ -8,7 +8,9 @@ import java.time.Instant
  * queues none any more — the account mints its scopes' next epochs itself (ADR 0111 decision 8) — so
  * nothing here names a rotator.
  */
-enum class CompromiseRotationState { STALLED, FAILED }
+/** `DEPARTED` is never this policy's: a member left the TENANT scope themself since its last rotation (ADR 0014 § 8),
+ *  a stored flag the scope store reads beside the job ([ScopesStore] `stuckCompromiseRotations`). */
+enum class CompromiseRotationState { STALLED, FAILED, DEPARTED }
 
 /** The facts the owner view of one scope is derived from — every one read from a row the server holds. */
 data class QueuedRotationFacts(

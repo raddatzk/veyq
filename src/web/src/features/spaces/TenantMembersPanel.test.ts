@@ -14,6 +14,7 @@ vi.mock('./members', () => ({
   reissueMemberInviteLink: vi.fn(),
   revokeMemberInvite: vi.fn(),
   removeTenantMember: vi.fn(),
+  leaveSpace: vi.fn(),
   rekeySpace: vi.fn(),
   setTenantMemberRole: vi.fn(),
   SetTenantMemberRoleRequestRoleEnum: { Owner: 'OWNER', Member: 'MEMBER' },
@@ -50,14 +51,16 @@ vi.mock('../../app/activeSpace', async (orig) => ({
 }))
 
 import TenantMembersPanel from './TenantMembersPanel.vue'
-import { listScopeMembers, listMemberInvites, reissueMemberInvite, reissueMemberInviteLink, revokeMemberInvite, removeTenantMember, rekeySpace, setTenantMemberRole, memberError, prepareInviteCode, openMemberInviteLabels, setMemberInviteLabel, type InvitePhase } from './members'
+import { listScopeMembers, listMemberInvites, reissueMemberInvite, reissueMemberInviteLink, revokeMemberInvite, removeTenantMember, leaveSpace, rekeySpace, setTenantMemberRole, memberError, prepareInviteCode, openMemberInviteLabels, setMemberInviteLabel, type InvitePhase } from './members'
 import { rekeyScope, rekeyingCause } from '../../core/node/rekey/rekeyScope'
 import { listMyTenants, openMyTenantIcon, revokeScopeShares, scopeLifecycle } from './scopes'
 import { tenantBadges } from '../account/tenantTrust'
 import { account } from '../../app/account'
 import { activeSpace, clearActiveSpace, refreshActiveScope } from '../../app/activeSpace'
 import { ScopeKind, type ScopeMember } from '../../api/generated/scopes'
+import { spaceIconRevision } from './spaceIconSignal'
 import type { PendingMemberInvite } from '../../api/generated/tenants'
+import type { MyTenant } from '../../api/generated/scopes'
 import { realI18n, t } from '../../test/i18n'
 import { i18n } from '../../i18n'
 import { myTenant } from '../../test/models'
@@ -99,11 +102,17 @@ const MEMBERS: ScopeMember[] = [
 
 const PENDING: PendingMemberInvite[] = [{ inviteId: 'inv-1', email: 'newbie@x.z', inviteStatus: 'ACTIVE', inviteExpiresAt: new Date() }]
 
-async function mountPanel(role: 'OWNER' | 'MEMBER', pending = PENDING, members = MEMBERS) {
+async function mountPanel(role: 'OWNER' | 'MEMBER', pending = PENDING, members = MEMBERS, tenant: Partial<MyTenant> = {}) {
   vi.mocked(listScopeMembers).mockResolvedValue(members)
   vi.mocked(listMemberInvites).mockResolvedValue(pending)
-  vi.mocked(listMyTenants).mockResolvedValue([myTenant({ tenantId: 't-1', name: 'Fam', domain: '127.0.0.1', role })])
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', name: 'login', component: { template: '<div/>' } }] })
+  vi.mocked(listMyTenants).mockResolvedValue([myTenant({ tenantId: 't-1', name: 'Fam', domain: '127.0.0.1', role, ...tenant })])
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'login', component: { template: '<div/>' } },
+      { path: '/home', name: 'home', component: { template: '<div/>' } },
+    ],
+  })
   const wrapper = mount(TenantMembersPanel, { global: { plugins: [router, realI18n()], stubs } })
   await flushPromises()
   return wrapper
@@ -683,12 +692,30 @@ describe('TenantMembersPanel - a new lock for the space (ADR 0025 § 2)', () => 
     expect(removeTenantMember).not.toHaveBeenCalled()
   })
 
+  // uc.spaces.leave-space A4: the sidebar's "Needs a new lock" mark is read from its own tenant rows, so a committed
+  // rotation tells it to re-read them — found live, the mark stayed until a reload (inbox #1419).
+  it('a new lock that lands tells the sidebar to re-read its tenant rows; one that fails does not', async () => {
+    confirmAsk.mockResolvedValue(true)
+    const before = spaceIconRevision.value
+    const wrapper = await mountPanel('OWNER')
+    await lockAction(wrapper)!.trigger('click')
+    await flushPromises()
+    expect(spaceIconRevision.value).toBe(before + 1)
+
+    vi.mocked(rekeySpace).mockRejectedValue(httpError(409, 'stale_epoch'))
+    await lockAction(wrapper)!.trigger('click')
+    await flushPromises()
+    expect(spaceIconRevision.value).toBe(before + 1)
+  })
+
   it('control: declined, nothing rotates; a member who does not own the space is not offered it', async () => {
     confirmAsk.mockResolvedValue(false)
+    const revisionAtStart = spaceIconRevision.value
     const owner = await mountPanel('OWNER')
     await lockAction(owner)!.trigger('click')
     await flushPromises()
     expect(rekeySpace).not.toHaveBeenCalled()
+    expect(spaceIconRevision.value).toBe(revisionAtStart)
 
     const member = await mountPanel('MEMBER')
     expect(lockAction(member)).toBeUndefined()
@@ -713,5 +740,78 @@ describe('TenantMembersPanel - a new lock for the space (ADR 0025 § 2)', () => 
       expect(copy).toMatch(/already saw stays seen|schon gesehen wurde, bleibt gesehen/)
       expect(copy).toMatch(/links made before keep working|vorher erstellte Links funktionieren weiter/i)
     }
+  })
+})
+
+// uc.spaces.leave-space (ADR 0014 § 8): every member leaves the tenant themself, behind a confirmation that says the
+// account stays; the last owner is told to hand on first; the leaver lands on their own personal Home.
+describe('TenantMembersPanel - leaving the space yourself (uc.spaces.leave-space)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    clearActiveSpace()
+    activeSpace.kind = ScopeKind.Tenant
+    activeSpace.scopeId = 't-1'
+    activeSpace.tenantId = 't-1'
+    vi.mocked(leaveSpace).mockResolvedValue(undefined)
+    vi.mocked(rekeySpace).mockResolvedValue(1)
+    vi.mocked(rekeyScope).mockResolvedValue({ done: true, committed: 1 })
+  })
+  const leaveAction = (w: Awaited<ReturnType<typeof mountPanel>>) => w.findAll('button').find((b) => b.text() === t('leave.action'))
+  const COOWNED: ScopeMember[] = MEMBERS.map((m) => ({ ...m, role: 'OWNER' }))
+
+  it('a member leaves on confirm, told the account stays, and lands on their own personal Home', async () => {
+    confirmAsk.mockResolvedValue(true)
+    const wrapper = await mountPanel('MEMBER')
+    await leaveAction(wrapper)!.trigger('click')
+    await flushPromises()
+    expect(confirmAsk).toHaveBeenCalledWith(expect.objectContaining({ message: t('leave.confirmTenant') }))
+    expect(t('leave.confirmTenant')).toMatch(/account is not erased|Konto wird nicht gelöscht/)
+    expect(leaveSpace).toHaveBeenCalledWith('t-1')
+    expect(wrapper.vm.$router.currentRoute.value.name).toBe('home')
+    expect(wrapper.vm.$router.currentRoute.value.hash).toBe('#~me')
+  })
+
+  it('control: declined, nobody leaves and the page stays', async () => {
+    confirmAsk.mockResolvedValue(false)
+    const wrapper = await mountPanel('MEMBER')
+    await leaveAction(wrapper)!.trigger('click')
+    await flushPromises()
+    expect(leaveSpace).not.toHaveBeenCalled()
+    expect(wrapper.vm.$router.currentRoute.value.name).not.toBe('home')
+  })
+
+  it('the last owner is told to hand on first instead of being offered it; an owner with a co-owner is offered it', async () => {
+    const sole = await mountPanel('OWNER')
+    expect(leaveAction(sole)).toBeUndefined()
+    expect(sole.text()).toContain(t('leave.lastOwner'))
+
+    const coOwned = await mountPanel('OWNER', PENDING, COOWNED)
+    expect(leaveAction(coOwned)).toBeDefined()
+  })
+
+  it('a refusal from the server says why and goes nowhere', async () => {
+    confirmAsk.mockResolvedValue(true)
+    vi.mocked(leaveSpace).mockRejectedValue(httpError(409, 'last_owner'))
+    vi.mocked(memberError).mockResolvedValue({ status: 409, code: 'last_owner' })
+    const wrapper = await mountPanel('OWNER', PENDING, COOWNED)
+    await leaveAction(wrapper)!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain(t('leave.lastOwner'))
+    expect(wrapper.vm.$router.currentRoute.value.name).not.toBe('home')
+  })
+
+  // A4: someone left the tenant themself — its owners read `departed` and are offered the new lock right there.
+  it('an owner told that someone left is offered the new lock in the notice, and it is the same rotation', async () => {
+    confirmAsk.mockResolvedValue(true)
+    const wrapper = await mountPanel('OWNER', PENDING, MEMBERS, { compromiseRotation: 'departed' })
+    expect(wrapper.text()).toContain(t('members.compromiseRotation.departed'))
+    await wrapper.find('.compromise-rotation-notice').findAll('button').find((b) => b.text() === t('spaceLock.action'))!.trigger('click')
+    await flushPromises()
+    expect(confirmAsk).toHaveBeenCalledWith(expect.objectContaining({ message: t('spaceLock.confirm') }))
+    expect(rekeySpace).toHaveBeenCalledWith('t-1', undefined)
+
+    // Control: without the mark there is no such notice.
+    const plain = await mountPanel('OWNER')
+    expect(plain.text()).not.toContain(t('members.compromiseRotation.departed'))
   })
 })

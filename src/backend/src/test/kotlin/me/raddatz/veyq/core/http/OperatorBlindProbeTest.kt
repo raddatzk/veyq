@@ -237,6 +237,8 @@ class OperatorBlindProbeTest {
         "rotateScope" to Probe(Address.SCOPE) { s -> Call("POST", "/api/scopes/${s.scopeId}/epochs", """{"epoch":1,"successionPublicKey":"$B64","successionSignature":"$B64","rekeyId":"${UUID.randomUUID()}","grants":[]}""") },
         "deleteGroup" to Probe(Address.SCOPE) { s -> Call("DELETE", "/api/scopes/${s.scopeId}") },
         "restoreGroup" to Probe(Address.SCOPE) { s -> Call("POST", "/api/scopes/${s.scopeId}/restore") },
+        // The control is its live group's only member and owner, so it answers `409 last_owner` — past the gate.
+        "leaveScope" to Probe(Address.SCOPE) { s -> Call("POST", "/api/scopes/${s.scopeId}/leave") },
         "revokeScopeShares" to Probe(Address.SCOPE) { s -> Call("POST", "/api/scopes/${s.scopeId}/shares/revoke") },
         "renameGroup" to Probe(Address.SCOPE) { s -> Call("POST", "/api/scopes/${s.scopeId}/name", """{"encryptedName":"$B64","nameEpoch":0,"wrappedNameValueKey":"d3JhcHBlZC12YWx1ZS1rZXk=","inviteeNameKeys":[]}""") },
         "setScopeIcon" to Probe(Address.SCOPE) { s -> Call("POST", "/api/scopes/${s.scopeId}/icon", """{"sealedIcon":"$B64","wrappedIconValueKey":"d3JhcHBlZC12YWx1ZS1rZXk=","iconEpoch":0}""") },
