@@ -9,6 +9,11 @@ options:
     macOS: "26.0"
     tvOS: "26.0"
   createIntermediateGroups: true
+  # The Xcode whose recommended settings this file has answered (written as the project's LastUpgradeCheck), so that
+  # Xcode does not offer its "Update to recommended settings" on every open of a freshly generated project. That
+  # offer is never taken in Xcode: it would drop ARCHS below, and the generated project is thrown away by the next
+  # xcodegen anyway. A newer Xcode's offer is answered here, setting by setting, then this version moves.
+  xcodeVersion: "27.2"
   # The words' String Catalogs exist before Xcode plans a first build, which reads a catalog's languages before any
   # script runs; each target's pre-build script keeps its own current (ADR 0161 decision 3). The manifest's words
   # (the usage descriptions: InfoPlist.xcstrings, and InfoPlist.xcconfig, the app's config file) exist before the
@@ -25,6 +30,12 @@ settings:
     # iosSimulatorArm64), so the app is
     # too; a universal build would ask Kotlin's Xcode hook for an x86_64 slice it does not make.
     ARCHS: arm64
+    # Xcode 27.2's recommended settings, answered (xcodeVersion above). Dead code stripping is taken. The String
+    # Catalog's symbols are not: every word of the generated Words.xcstrings is a manual string, so Xcode would write
+    # a LocalizedStringResource symbol per word beside the Msg accessors generate_words.py already writes
+    # (Msg+Words.swift), a second name for each word that nothing reads.
+    DEAD_CODE_STRIPPING: YES
+    STRING_CATALOG_GENERATE_SYMBOLS: NO
 targets:
   Veyq:
     type: application
