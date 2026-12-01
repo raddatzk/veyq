@@ -696,8 +696,10 @@ its upload); Apple built, not clicked (§ Open). The Use pages: [Share into veyq
     distribution than Fedora (the `dlopen`ed functions are few and stable, remembered). Measured there 2026-11-12 (ADR
     0123's Consequences, the Linux app): drag and drop from Files, the sound, and GNOME's portal file chooser — taken by a
     non-sandboxed app only under `GDK_DEBUG=portals`, which returns real paths; whether the document portal's path opens
-    in the core stays the Flatpak's question. The test VM is Fedora 45 Workstation, aarch64, in UTM (`ssh kevin@192.168.64.9`, key
-    `~/.ssh/veyq_vms_ed25519`): GTK 4.24.1, libadwaita 1.10.0, and no gnome-keyring — `org.freedesktop.secrets` is
+    in the core stays the Flatpak's question. The test VM is Fedora 45 Workstation, aarch64, in UTM (`ssh
+    kevinraddatz@192.168.64.2`, key `~/.ssh/veyq_vms_ed25519`; UTM's shared network may hand it another address after a
+    restart — set up anew on the owner's new Mac 2026-12-01, the same versions and secret service measured there over ssh
+    (`rpm -q`, `busctl --user status`), its only Flatpak remote `fedora` until Flathub is added): GTK 4.24.1, libadwaita 1.10.0, and no gnome-keyring — `org.freedesktop.secrets` is
     answered by **oo7** (`oo7-daemon` 0.7.0 beta, GNOME's Secret Service in Rust), measured 2026-11-10 (`busctl --user
     status org.freedesktop.secrets`, `rpm -qa`). The core is tested against oo7 there and against KWallet under Plasma.
     Measured there the same day: a libsecret client stores, reads and clears an item with no prompt (`secret-tool
