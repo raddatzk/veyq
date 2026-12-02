@@ -685,16 +685,17 @@ its upload); Apple built, not clicked (§ Open). The Use pages: [Share into veyq
     `~/.ssh/veyq_vms_ed25519`; its owner's session driven through two scheduled tasks), never on an x64 PC. The VM was set
     up anew on the owner's new Mac 2026-12-02, measured there over ssh: Windows 11 Home build 26300, ARM64, German (CP850),
     W. Europe Standard Time, UAC off, a Hello PIN, WebView2 158; the .NET SDK 10.0.404 (ARM64) and the x64 runtime 10.0.15
-    installed by winget, `veyq.localhost` and `tw-win.localhost` mapped in `hosts`, `veyq-app` and `veyq-drive` registered.
+    installed by winget, `veyq.localhost` and `tw-win.localhost` mapped in `hosts`, `veyq-app` and `veyq-drive` registered,
     the Dev Drive `F:` made, `sshd` set to start automatically (it was manual, so a restart left port 22 closed). UTM's
     shared network may hand the VM another address after a restart, and its network must be Private for OpenSSH's firewall
     rule (Public on a fresh install). Its installer ISO stays ejected: left in, it boots first and hangs in the firmware.
-    Its display is UTM's `virtio-gpu-gl-pci` with the Red Hat VirtIO GPU 3D controller 100.6.101.58000 (the "Neptune" D3D
-    driver), and under it `MediaTiersTest.AVideosPosterIsItsFrameAtTheCoresMoment` is red, a `COMException` from
-    `RenderToFileAsync` while Neptune reports "host advertises no D3D12 support"; the same binary is green with that device
-    disabled (`pnputil /disable-device`, Windows then renders in software), measured 2026-12-02 by running the one test
-    both ways over ssh. So that test's red in `windows/run.py build` on this VM is the guest driver's, not the code's, and
-    whether the poster renders on a real GPU is checked on the next real machine.
+    Its display is UTM's `virtio-gpu-pci` (no GL) with the Red Hat VirtIO GPU DOD controller 22.7.38.43 (`viogpudo`, from
+    the UTM Guest Tools disc `D:`), so Windows renders in software: under `virtio-gpu-gl-pci` and its 3D driver (`viogpu3d`,
+    "Neptune") `MediaTiersTest.AVideosPosterIsItsFrameAtTheCoresMoment` was red, a `COMException` from `RenderToFileAsync`
+    while Neptune reported "host advertises no D3D12 support", and the same binary green with that device disabled; and
+    `viogpu3d` left installed takes the non-GL adapter too and fails there (Code 43, no display), so it was removed from the
+    driver store. Measured 2026-12-02: `windows/run.py build` exit 0, all 88 of Veyq.Tests and the 4 in-session tests green.
+    Whether the poster renders on a real GPU is checked on the next real machine.
   - **Windows without Hello set up** offers the login level alone (DPAPI): held by the tests over a played Hello, never
     seen on a machine without a PIN (the VM has one).
   - **Windows ARM64 native** waits for a Kotlin/Native `mingw` ARM64 target.
