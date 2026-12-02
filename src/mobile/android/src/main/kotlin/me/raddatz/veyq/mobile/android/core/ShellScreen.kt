@@ -426,7 +426,7 @@ private class Place(val selected: Boolean, val onClick: () -> Unit, val icon: Im
 @Composable
 internal fun spaceName(space: me.raddatz.veyq.mobile.navigation.SpaceRef?): String = piece(me.raddatz.veyq.mobile.navigation.ShellWords.space(space))
 
-private fun spaceIcon(kind: String): ImageVector = when (kind) {
+internal fun spaceIcon(kind: String): ImageVector = when (kind) {
     "PERSONAL" -> Icons.Outlined.Person
     "GROUP" -> Icons.Outlined.Groups
     else -> Icons.Outlined.Home

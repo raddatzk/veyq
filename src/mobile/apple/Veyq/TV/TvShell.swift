@@ -131,6 +131,40 @@ private struct TvPerson: View {
     }
 }
 
+/// The spaces of the tenant as a row above Home (inbox #1437, owner 2026-12-02): the phones choose one in the switcher,
+/// which a TV has no place for; a space chosen opens its Home. The one shown is marked, as the switcher marks it.
+private struct TvSpaces: View {
+    @Bindable var model: TvModel
+    let spaces: [SpaceRef]
+    let shown: String?
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 24) {
+                ForEach(spaces, id: \.scopeId) { space in
+                    let here = space.scopeId == shown
+                    Button { model.input(); if !here { model.switchSpace(space.scopeId) } } label: {
+                        Label(say(piece: ShellWords.shared.space(space: space)), systemImage: here ? "checkmark" : Self.symbol(space.kind))
+                    }
+                    .accessibilityAddTraits(here ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 20)
+        }
+        .scrollClipDisabled()
+        .focusSection()
+    }
+
+    /// The phones' symbols for a space's kind (`Names.spaceSymbol`).
+    static func symbol(_ kind: String) -> String {
+        switch kind {
+        case "PERSONAL": "person"
+        case "GROUP": "person.2"
+        default: "house"
+        }
+    }
+}
+
 /// Home (ADR 0122 decision 3): the favourites and the recent as shelves, then the space's level in its groups, as tiles.
 private struct TvHome: View {
     @Bindable var model: TvModel
@@ -139,6 +173,8 @@ private struct TvHome: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 50) {
                 if let lists = model.lists, let shell = model.shell {
+                    // the spaces above Home where there is more than one (inbox #1437): a TV has the phones' switcher nowhere else
+                    if lists.spaces.count > 1 { TvSpaces(model: model, spaces: lists.spaces, shown: shell.space) }
                     Text(shell.folder?.displayName ?? say(piece: ShellWords.shared.space(space: lists.space(shell: shell)))).font(.title2)
                     if shell.isHome, let m = model.shellModel {
                         ForEach(m.drawerSections(lists: lists), id: \.self) { section in

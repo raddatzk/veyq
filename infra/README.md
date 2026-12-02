@@ -226,7 +226,7 @@ VEYQ_LIVE=http://<name>.local:18081 VEYQ_SEED_TENANT="<name>.local|TV im LAN" ./
 Then point the device at `http://<name>.local:18081` (an Apple debug build: `VEYQ_DEV_SERVER` in its scheme, or
 `devlogin.py` with `VEYQ_DEV_SERVER`). Measured 2026-12-02 on the tvOS 27.2 and iOS 27.2 simulators against this Mac:
 the TV signed in by QR through the door, read the tenant's Pot and drew a Memory's tiles from blobs fetched through it.
-A real device is not measured yet (the Apple TV: inbox #1360), nor whether tvOS asks for local-network access. Linux's
+Measured on a real device too, 2026-12-02: an Apple TV 4K (3rd generation, tvOS 27.2.1) on the same network ran the debug build at `http://macbook-pro-von-kevin.local:18081` and signed in by QR through the door; tvOS asked for no local-network access. Linux's
 Docker reaches a loopback-bound backend through `host-gateway` only where the backend listens on the bridge — not
 measured. `infra:down` takes `traefik-lan` down with the rest. The chart has no
 dev stack, so LAN mode has no counterpart there: a cluster is reached by its own ingress.

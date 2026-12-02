@@ -320,6 +320,9 @@ final class TvModel {
 
     func enter(_ folder: FolderRef) { move { $0.enter(folder: folder) } }
 
+    /// A space chosen in Home's row: its Home (core's `Shell.switchSpace`, the phones' switcher's).
+    func switchSpace(_ scopeId: String) { move { $0.switchSpace(scopeId: scopeId) } }
+
     var canGoBack: Bool { shell?.canGoBack ?? false }
 
     func goBack() { move { $0.goBack() } }

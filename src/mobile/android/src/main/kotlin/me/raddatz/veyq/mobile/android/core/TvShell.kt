@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Home
@@ -48,9 +50,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Card
+import androidx.tv.material3.Button
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.NavigationDrawer
@@ -236,6 +241,19 @@ private fun TvObject(ref: ObjectRef, s: Screen.Signed, model: AppModel, snackbar
 private fun TvHome(s: Screen.Signed, model: AppModel) {
     val shell = s.shell
     Column(Modifier.fillMaxSize()) {
+        // the spaces above Home where there is more than one (inbox #1437, owner 2026-12-02): a TV has the phones' switcher
+        // nowhere else; a space chosen opens its Home, the one shown is marked
+        if (s.spaces.size > 1) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp).testTag("tv-spaces"), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (space in s.spaces) {
+                    val here = space.scopeId == shell.space
+                    Button(onClick = { if (!here) model.switchSpace(space.scopeId) }, modifier = Modifier.semantics { selected = here }) {
+                        Icon(if (here) Icons.Outlined.Check else spaceIcon(space.kind), null, Modifier.size(20.dp))
+                        Text(spaceName(space), Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        }
         Text(shell.folder?.displayName ?: spaceName(s.space), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp).testTag("tv-title"))
         if (s.filters.size > 1) {
             val selected = s.filters.indexOf(shell.filter).coerceAtLeast(0)
