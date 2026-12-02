@@ -1751,6 +1751,8 @@ class LiveBridgeTest {
     fun aDesktopPassFolderIsFilled() = runBlocking {
         val origin = System.getenv("VEYQ_LIVE") ?: return@runBlocking
         val folderName = System.getenv("VEYQ_LIVE_DEPOT_PASS") ?: return@runBlocking
+        // the core is used here without a bridge, whose start installs the applications: run alone, nothing else had
+        me.raddatz.veyq.mobile.composition.AppComposition.install()
         val envFile = System.getenv("VEYQ_ENV_FILE")?.let(::File) ?: File(System.getProperty("veyq.repoRoot"), ".run/.env")
         val env = envFile.readLines()
             .mapNotNull { l -> l.substringBefore('=', "").takeIf { it.isNotBlank() }?.let { it.trim() to l.substringAfter('=').trim().trim('"', '\'') } }

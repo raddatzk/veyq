@@ -243,12 +243,19 @@ subprojects {
             inputs.dir(kinds).withPropertyName("kinds")
         }
         tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
-            environment("VEYQ_VECTORS", vectors.absolutePath)
-            environment("VEYQ_ENV_FILE", rootDir.resolve("../../.run/.env").canonicalPath)
-            environment("VEYQ_REPO_ROOT", rootDir.resolve("../..").canonicalPath)
-            environment("VEYQ_NORMALIZATION_TEST", utf8procNormalizationTest.absolutePath)
-            System.getenv("VEYQ_LIVE")?.let { environment("VEYQ_LIVE", it) }
-            System.getenv("VEYQ_MEASURE")?.let { environment("VEYQ_MEASURE", it) }
+            // a simulator's test process gets only what `simctl` hands on, the variables prefixed `SIMCTL_CHILD_`:
+            // without it every case reading a fixture failed on `VEYQ_REPO_ROOT is not set` (tvOS 27.2, 2026-12-02)
+            val simulated = this is org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest
+            fun env(name: String, value: String) {
+                environment(name, value)
+                if (simulated) environment("SIMCTL_CHILD_$name", value)
+            }
+            env("VEYQ_VECTORS", vectors.absolutePath)
+            env("VEYQ_ENV_FILE", rootDir.resolve("../../.run/.env").canonicalPath)
+            env("VEYQ_REPO_ROOT", rootDir.resolve("../..").canonicalPath)
+            env("VEYQ_NORMALIZATION_TEST", utf8procNormalizationTest.absolutePath)
+            System.getenv("VEYQ_LIVE")?.let { env("VEYQ_LIVE", it) }
+            System.getenv("VEYQ_MEASURE")?.let { env("VEYQ_MEASURE", it) }
             testLogging { showStandardStreams = System.getenv("VEYQ_LIVE") != null || System.getenv("VEYQ_MEASURE") != null }
             inputs.file(vectors).withPropertyName("vectors")
             inputs.dir(kitFixtures).withPropertyName("kitFixtures")
