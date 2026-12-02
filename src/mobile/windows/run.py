@@ -38,10 +38,10 @@ Verbs:
                              VEYQ_PDF_NETLOG=<path there> keeps each browser's net log beside it.
   run [--width W --height H] [--devlogin [--fill|--unlock]]
                              builds the app as `build` does (without its tests), stops a running one, puts it in
-                             `<dir>\app` and starts it in the logged-on session through the scheduled task `veyq-app`
-                             (Veyq.Drive's launch), its data in `<dir>\data` (VEYQ_DATA_DIR: the device store, the
+                             `<dir>\\app` and starts it in the logged-on session through the scheduled task `veyq-app`
+                             (Veyq.Drive's launch), its data in `<dir>\\data` (VEYQ_DATA_DIR: the device store, the
                              offline stores, the log — this directory's alone, removed with it; never the
-                             `%LOCALAPPDATA%\veyq` every pass shared before, inbox #1052); W × H resizes its window.
+                             `%LOCALAPPDATA%\\veyq` every pass shared before, inbox #1052); W × H resizes its window.
                              Then it holds the tunnel to the backend
                              (`ssh -R`, VEYQ_LIVE's port, default http://veyq.localhost:8080) until it is ended (Ctrl+C);
                              the app keeps running. A debug build reads VEYQ_THEME (light, dark) and VEYQ_LANGUAGE (en-US,

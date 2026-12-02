@@ -339,7 +339,7 @@ the newest tested ancestor, and the hold keeps a later edit from naming HEAD aga
 
 Assertion 18 came with the backup archive (cr-stack-lane-l3-backup-archive phase 1, 2026-11-27), no incident: it
 added a third file that signs, and nothing held which files sign at all — a fourth one would have signed under an
-identity no verification pins, and an archive identity one character too wide (`(archive|release)\.yml`) would let an
+identity no verification pins, and an archive identity one character too wide (`(archive|release)\\.yml`) would let an
 archive verify as a release, or a release as an archive. Each of its holds was bitten once: a new workflow that signs,
 archive.yml's entry dropped from the list, that widened identity, the tag set before the signature, release.yml's
 `archive` ungated from the publication, and the archive run without the run's ref.
