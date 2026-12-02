@@ -1907,11 +1907,18 @@ jobs:
       # the Linux and Windows test binaries are linked here too — Kotlin/Native cross-compiles them beside the
       # libraries the inputs just built, and no Linux arm64 or Windows host links Kotlin — and run by
       # `kotlin-core-linux` and `kotlin-core-windows` on their own hosts. `--continue`: one module's red hides no
-      # other's. The iOS simulator's task (`iosSimulatorArm64Test`) is not run: it runs the same `appleTest` sources (no
-      # module has an `iosTest`) in a simulator, and has never been run anywhere (inbox #1130).
+      # other's.
       - name: Run the core's macOS tests
         working-directory: src/mobile
         run: ./gradlew --no-daemon --continue macosArm64Test
+
+      # The same `appleTest` sources (no module has an `iosTest`) in the iOS simulator, Xcode's default device (inbox
+      # #1130): what only a simulator does differently — its Keychain, and a test variable reaching the process only as
+      # `SIMCTL_CHILD_<name>`, which left 56 fixture cases red until the build sent both forms (2026-12-02). tvOS's task
+      # runs the same sources on the same simulator runtime, so it runs on a developer's Mac and not here.
+      - name: Run the core's iOS simulator tests
+        working-directory: src/mobile
+        run: ./gradlew --no-daemon --continue iosSimulatorArm64Test
 
       - name: Link the core's Linux and Windows test binaries
         run: |

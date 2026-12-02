@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -244,7 +245,13 @@ private fun TvHome(s: Screen.Signed, model: AppModel) {
         // the spaces above Home where there is more than one (inbox #1437, owner 2026-12-02): a TV has the phones' switcher
         // nowhere else; a space chosen opens its Home, the one shown is marked
         if (s.spaces.size > 1) {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp).testTag("tv-spaces"), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // the scroll clips to its bounds, so the focused button's grown edge needs room inside them: padded within
+            // the scroll and the row moved out by the same, its buttons stay in line with the title
+            Row(
+                Modifier.padding(bottom = 4.dp).offset(x = (-8).dp).horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 8.dp, vertical = 4.dp).testTag("tv-spaces"),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 for (space in s.spaces) {
                     val here = space.scopeId == shell.space
                     Button(onClick = { if (!here) model.switchSpace(space.scopeId) }, modifier = Modifier.semantics { selected = here }) {

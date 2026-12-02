@@ -485,7 +485,7 @@ A Gradle build of its own, run through its own wrapper.
   libraries, runs in `app-inputs` on macOS — inbox #1085; the native half: `app-inputs` runs `--continue
   macosArm64Test` and links the Linux and Windows test binaries, `linux/run.py test-inputs` and `windows/run.py
   test-inputs`, which `kotlin-core-linux` (x86-64 and arm64, each natively) and `kotlin-core-windows` (x64) run with
-  `run.py test --prebuilt`, inbox #1102; `iosSimulatorArm64Test` and `tvosSimulatorArm64Test` run on a Mac with the simulators, no CI job does, #1130 — a simulator's process gets a test variable only as `SIMCTL_CHILD_<name>`, which the build sends beside each), among them the suite against `contracts/crypto/vectors/v1.json` (with its
+  `run.py test --prebuilt`, inbox #1102; `app-inputs` runs `iosSimulatorArm64Test` too, `tvosSimulatorArm64Test` runs on a developer's Mac, #1130 — a simulator's process gets a test variable only as `SIMCTL_CHILD_<name>`, which the build sends beside each), among them the suite against `contracts/crypto/vectors/v1.json` (with its
   bite) over BouncyCastle and over libsodium, the navigation model, and the grant check (`GrantTrustTest`: the web's
   `openOwnGrant`/`verifyOwnGrant` rules against a server the test plays). Any change under
   `core/src/commonMain/kotlin/me/raddatz/veyq/mobile/crypto` runs both. The first Apple build compiles libsodium

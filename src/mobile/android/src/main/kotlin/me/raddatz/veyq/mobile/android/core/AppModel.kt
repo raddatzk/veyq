@@ -1922,8 +1922,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** The lists read anew (core's shell), with each row's facts; with [people] the members too (a person's refresh). */
     internal suspend fun refreshLists(t: me.raddatz.veyq.mobile.session.TenantSession, people: Boolean = false) {
-        readRowDetails(t)
+        // the lists first, then each row's facts: the facts read the tree the refresh read anew, so an object made
+        // elsewhere has its line at once (the other way round, a new Pot showed no currency until the next read)
         shellModel?.refresh(people)
+        readRowDetails(t)
     }
 
     // ---- a report (core's ReportSheet) ----
