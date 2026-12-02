@@ -25,7 +25,8 @@ http:
       loadBalancer:
         passHostHeader: true
         servers:
-          - url: "http://host.docker.internal:{{ env "VEYQ_LAN_BACKEND_PORT" }}"
+          # single-quoted: the template's own double quotes stay inside one YAML string (validate_image_pins.py parses it)
+          - url: 'http://host.docker.internal:{{ env "VEYQ_LAN_BACKEND_PORT" }}'
     veyq-lan-blobs:
       loadBalancer:
         passHostHeader: true
