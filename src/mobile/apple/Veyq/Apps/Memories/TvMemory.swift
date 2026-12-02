@@ -230,6 +230,10 @@ final class TvLightboxHeld: Identifiable {
 
 /// The lightbox on a TV: one item at a time, left and right on the remote page through them, play/pause starts and stops
 /// the slideshow (the core's clock moves it on), a video plays in the system's player. Back closes it.
+///
+/// The focus rests on the stage — the item itself, a button with no look of its own: Select on a video plays it, left and
+/// right page. Down reaches the buttons below, up returns. A focusable container around buttons held the focus itself, so
+/// no button of it was ever reached and a video never played (inbox #1435).
 private struct TvLightbox: View {
     @Bindable var model: TvModel
     let held: TvLightboxHeld
@@ -237,58 +241,74 @@ private struct TvLightbox: View {
     let onClose: () -> Void
     @State private var picture: (id: String, image: CGImage)?
     @State private var video: Playback?
+    @FocusState private var spot: Spot?
+
+    private enum Spot: Hashable { case stage, slideshow, shuffle }
 
     var body: some View {
         let state = held.state
-        ZStack {
-            Color.black.ignoresSafeArea()
-            if let row = state.row {
-                if let p = picture, p.id == row.mediaId {
-                    Image(decorative: p.image, scale: 1).resizable().scaledToFit().ignoresSafeArea()
-                } else {
-                    ProgressView()
-                }
-                if row.isVideo {
-                    Button { model.input(); play(row) } label: { Label(say(.memoryPlay), systemImage: "play.fill") }
-                }
-                if let said = row.said { Text(say(said)).foregroundStyle(.white).padding().background(.ultraThinMaterial) }
-            }
-            VStack {
-                Spacer()
-                HStack(spacing: 30) {
-                    Text("\(state.index + 1) / \(state.count)").foregroundStyle(.white.opacity(0.8))
-                    Spacer()
-                    Button { model.input(); toggleSlideshow(state) } label: {
-                        Label(say(state.slideshow == .playing ? .memorySlideshowPause : .memorySlideshowStart),
-                              systemImage: state.slideshow == .playing ? "pause.fill" : "play.rectangle")
-                    }
-                    // the shuffle beside it (the web's, from three media on): tvOS has no button-styled toggle, so a button
-                    // whose symbol is filled while on, announced as selected
-                    if state.canShuffle {
-                        Button { model.input(); held.box.shuffle(on: !state.shuffled) } label: {
-                            Label(say(.memorySlideshowShuffle), systemImage: state.shuffled ? "shuffle.circle.fill" : "shuffle")
+        // the stage above the buttons, never under them: a stage the size of the screen lay in every direction of the
+        // focus, so a move from one button to the next landed on the stage instead
+        VStack(spacing: 0) {
+            Button { model.input(); if let row = state.row, row.isVideo { play(row) } } label: {
+                ZStack {
+                    if let row = state.row {
+                        if let p = picture, p.id == row.mediaId {
+                            Image(decorative: p.image, scale: 1).resizable().scaledToFit()
+                        } else {
+                            ProgressView()
                         }
-                        .accessibilityAddTraits(state.shuffled ? .isSelected : [])
+                        if row.isVideo { Label(say(.memoryPlay), systemImage: "play.fill").padding().background(.ultraThinMaterial, in: Capsule()) }
+                        if let said = row.said { Text(say(said)).foregroundStyle(.white).padding().background(.ultraThinMaterial) }
                     }
                 }
-                .padding(50)
-                .opacity(state.slideshow == .playing ? 0 : 1)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-        }
-        .focusable()
-        .onMoveCommand { d in
-            model.input()
-            switch d {
-            // round the ends (core's `previous` / `next`)
-            case .left: held.box.previous()
-            case .right: held.box.next()
-            default: break
+            .buttonStyle(TvStageStyle())
+            .focused($spot, equals: .stage)
+            .accessibilityLabel(state.row?.isVideo == true ? say(.memoryPlay) : "\(state.index + 1) / \(state.count)")
+            .onMoveCommand { d in
+                model.input()
+                switch d {
+                // round the ends (core's `previous` / `next`)
+                case .left: held.box.previous()
+                case .right: held.box.next()
+                case .down: if state.slideshow != .playing { spot = .slideshow }
+                default: break
+                }
             }
+            HStack(spacing: 30) {
+                Text("\(state.index + 1) / \(state.count)").foregroundStyle(.white.opacity(0.8))
+                Spacer()
+                Button { model.input(); toggleSlideshow(state) } label: {
+                    Label(say(state.slideshow == .playing ? .memorySlideshowPause : .memorySlideshowStart),
+                          systemImage: state.slideshow == .playing ? "pause.fill" : "play.rectangle")
+                }
+                .focused($spot, equals: .slideshow)
+                // the shuffle beside it (the web's, from three media on): tvOS has no button-styled toggle, so a button
+                // whose symbol is filled while on, announced as selected
+                if state.canShuffle {
+                    Button { model.input(); held.box.shuffle(on: !state.shuffled) } label: {
+                        Label(say(.memorySlideshowShuffle), systemImage: state.shuffled ? "shuffle.circle.fill" : "shuffle")
+                    }
+                    .focused($spot, equals: .shuffle)
+                    .accessibilityAddTraits(state.shuffled ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 50)
+            .padding(.vertical, 30)
+            .opacity(state.slideshow == .playing ? 0 : 1)
+            .disabled(state.slideshow == .playing)
         }
+        .background(Color.black.ignoresSafeArea())
+        .defaultFocus($spot, .stage)
         .onPlayPauseCommand { model.input(); toggleSlideshow(state) }
         .onExitCommand { close() }
         .task(id: state.row?.mediaId) { await load(state.row) }
-        .onChange(of: state.slideshow == .playing, initial: true) { _, on in model.playing("slideshow", on) }
+        .onChange(of: state.slideshow == .playing, initial: true) { _, on in
+            model.playing("slideshow", on)
+            if on { spot = .stage }  // the buttons fade while it plays: the remote pages the stage
+        }
         .onChange(of: state.closed) { _, closed in if closed { close() } }
         .fullScreenCover(item: Binding(get: { video.map(TvVideoItem.init) }, set: { if $0 == nil { stopVideo() } })) { item in
             TvVideo(playback: item.playback, model: model, box: held.box) { stopVideo() }
@@ -329,6 +349,12 @@ private struct TvLightbox: View {
         held.close()
         onClose()
     }
+}
+
+/// The lightbox's stage as a button with no look of its own: the item is the whole screen, so a lift or a highlight would
+/// only move the picture; that it holds the focus is what Select and the arrows do.
+private struct TvStageStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
 private struct TvVideoItem: Identifiable {

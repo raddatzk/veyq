@@ -41,7 +41,7 @@ class TvActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // back from the background: the open account locks (ADR 0160 decision 6)
-        if (model.idle.foreground()) model.lock()
+        if (model.idle.foreground()) model.lock() else model.readAnew()
     }
 
     override fun onStop() {

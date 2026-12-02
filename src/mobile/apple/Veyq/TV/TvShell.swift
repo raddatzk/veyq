@@ -26,7 +26,14 @@ struct TvShell: View {
                 if model.tab == TvTab.settings { TvSettings(model: model) }
             }
         }
+        // Back over a place goes back in the shell wherever the focus is: an object opened from a tile takes the tile's
+        // focus away, which tvOS hands to the tab bar, and Back there left the app (inbox #1432); `TvPlace`'s own handler
+        // never heard it. With nothing to go back to the system's Back stands (the app leaves, tvOS's rule at the top).
+        .onExitCommand(perform: onPlace && model.canGoBack ? { model.input(); model.goBack() } : nil)
     }
+
+    /// A place's tab is shown (Home or an application's), not Search or Settings.
+    private var onPlace: Bool { model.tab != TvTab.search && model.tab != TvTab.settings }
 
     /// The applications' tabs: the drawer's sections drawn whole — on a TV its New is empty (the core's TV form creates
     /// nothing), its favourites and recent are Home's shelves, its applications are tabs.
@@ -45,13 +52,15 @@ struct TvShell: View {
     private func chosen(_ tab: String) {
         model.input()
         let was = model.tab
+        // the same tab again (the focus landing on the tab it is on) is no choice: an open object stays open
+        guard tab != was else { return }
         model.tab = tab
         if was == TvTab.search, tab != TvTab.search { model.searchLeft() }
         switch tab {
-        case TvTab.home: model.choose(nil)
+        case TvTab.home: model.choose(nil); model.readAnew()
         case TvTab.search, TvTab.settings: break
         default:
-            if let app = applications.first(where: { TvTab.app($0) == tab }) { model.choose(app) }
+            if let app = applications.first(where: { TvTab.app($0) == tab }) { model.choose(app); model.readAnew() }
         }
     }
 }
@@ -83,7 +92,6 @@ struct TvPlace: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             TvMusicBar(model: model)
         }
-        .onExitCommand(perform: model.canGoBack ? { model.input(); model.goBack() } : nil)
     }
 }
 

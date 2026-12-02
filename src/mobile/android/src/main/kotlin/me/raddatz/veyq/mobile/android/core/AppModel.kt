@@ -1911,6 +1911,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * A TV's re-read, where it has no pull to refresh (inbox #1433): Home or an application chosen in the drawer and a return
+     * without a lock read the lists anew, so what another device wrote meanwhile shows; a read that fails keeps what was listed.
+     */
+    fun readAnew() {
+        val t = tenantSession ?: return
+        viewModelScope.launch { runCatching { refreshLists(t) } }
+    }
+
     /** The lists read anew (core's shell), with each row's facts; with [people] the members too (a person's refresh). */
     internal suspend fun refreshLists(t: me.raddatz.veyq.mobile.session.TenantSession, people: Boolean = false) {
         readRowDetails(t)

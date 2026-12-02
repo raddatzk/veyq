@@ -221,6 +221,7 @@ final class TvModel {
         openMusic(model)
         try? await model.load(openLastUsed: false)
         guard shellModel === model else { return }
+        listsRead = Date()
         shellWatch = model.watch { @Sendable [weak self] _ in Task { @MainActor in self?.applyShell() } }
         tab = TvTab.home
         applyShell()
@@ -230,10 +231,33 @@ final class TvModel {
     private func applyShell() {
         guard let m = shellModel, let s = m.current else { return }
         state = s
-        // the Search tab follows the shell: a result opened leaves it for where it opened, Back returns to it
+        // the Search tab follows the shell: a result opened leaves it for where it opened, Back returns to it. Its
+        // application's tab where the TV has one, else Home — an application with no list of its own (Depot's file) has
+        // no tab, and a tab that is not there left the result unshown on Search (inbox #1436)
         if s.shell.searching { tab = TvTab.search }
-        else if tab == TvTab.search { tab = s.shell.application.map(TvTab.app) ?? TvTab.home }
+        else if tab == TvTab.search {
+            tab = s.shell.application.flatMap { app in s.lists.applications.contains(app) ? TvTab.app(app) : nil } ?? TvTab.home
+        }
     }
+
+    /// When the lists were last read, for `readAnew`'s spacing.
+    @ObservationIgnored private var listsRead = Date.distantPast
+
+    /// The lists read anew where a TV has no pull to refresh (inbox #1433): a place's tab chosen and a return without a
+    /// lock, at most every `READ_ANEW_SECONDS` — tvOS chooses a tab as the focus crosses the tab bar, so each move would
+    /// otherwise be a read. What another device wrote meanwhile then shows; a read that fails keeps what was listed.
+    func readAnew() {
+        guard let m = shellModel, let t = tenantSession, Date().timeIntervalSince(listsRead) >= Self.READ_ANEW_SECONDS else { return }
+        listsRead = Date()
+        Task { @MainActor [weak self] in
+            try? await m.refresh(people: false)
+            guard let self, self.tenantSession === t else { return }
+            self.applyShell()
+            await self.readDetails(t)
+        }
+    }
+
+    static let READ_ANEW_SECONDS: TimeInterval = 30
 
     private func closeTenant() {
         closeSearch()
@@ -408,7 +432,7 @@ final class TvModel {
 
     /// The app is back: the account locks (every return, owner 2026-11-25).
     func foreground() {
-        if idle.foreground() { lock() }
+        if idle.foreground() { lock() } else { readAnew() }
     }
 
     /// Polled about once a minute: 15 minutes idle with nothing playing locks.

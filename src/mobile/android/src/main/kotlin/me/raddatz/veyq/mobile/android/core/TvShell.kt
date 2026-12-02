@@ -115,7 +115,7 @@ internal fun TvShell(s: Screen.Signed, model: AppModel) {
                     Modifier.fillMaxHeight().padding(12.dp).verticalScroll(rememberScrollState()).testTag("tv-drawer"),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    DrawerItem(Icons.Outlined.Home, stringResource(R.string.drawer_home), !settings && !shell.searching && shell.isHome) { go { model.choose(null) } }
+                    DrawerItem(Icons.Outlined.Home, stringResource(R.string.drawer_home), !settings && !shell.searching && shell.isHome) { go { model.choose(null); model.readAnew() } }
                     DrawerItem(Icons.Outlined.Search, stringResource(R.string.tab_search), shell.searching, "tv-drawer-search") { settings = false; model.search(true) }
                     // only the sections with something in them (core's `Lists.drawerSections`), every one drawn
                     for (section in s.drawerSections) when (section) {
@@ -123,7 +123,7 @@ internal fun TvShell(s: Screen.Signed, model: AppModel) {
                         DrawerSection.FAVORITES -> for (ref in s.drawer.favorites) DrawerItem(kindIcon(ref.kind), ref.name, shell.openObject == ref) { go { model.open(ref) } }
                         DrawerSection.RECENT -> for (ref in s.drawer.recent) DrawerItem(kindIcon(ref.kind), ref.name, shell.openObject == ref) { go { model.open(ref) } }
                         DrawerSection.APPLICATIONS -> for (app in s.applications) {
-                            DrawerItem(appIcon(app), appName(app), !settings && shell.application == app && shell.openObject == null, "tv-drawer-app") { go { model.choose(app) } }
+                            DrawerItem(appIcon(app), appName(app), !settings && shell.application == app && shell.openObject == null, "tv-drawer-app") { go { model.choose(app); model.readAnew() } }
                         }
                     }
                     DrawerItem(Icons.Outlined.Settings, stringResource(R.string.drawer_settings), settings, "tv-drawer-settings") { settings = true }
