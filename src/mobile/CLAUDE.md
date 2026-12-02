@@ -464,6 +464,9 @@ A Gradle build of its own, run through its own wrapper.
 
 ## Prove your work
 
+- **No core task while `web:run` watches the core in the same checkout**: its dev server keeps a continuous Gradle build of the
+  core (`pnpm run core`), which regenerates `build/generated` under a second build — measured 2026-12-02, 755 bogus
+  `Unresolved reference` errors in the generated client; start it with `VEYQ_CORE_WATCH=0` for a session that runs core tasks.
 - `./gradlew compileKotlinJs compileTestKotlinJs` (every core module) with the JVM tests, on every change to the core: its
   common code compiles for JavaScript as for every other target (ADR 0155 decision 3), so a JVM- or native-only API in
   `commonMain` is red here (a test that blocks a thread lives in `threadedTest`, the JVM's and native's). A change under
@@ -482,7 +485,7 @@ A Gradle build of its own, run through its own wrapper.
   libraries, runs in `app-inputs` on macOS — inbox #1085; the native half: `app-inputs` runs `--continue
   macosArm64Test` and links the Linux and Windows test binaries, `linux/run.py test-inputs` and `windows/run.py
   test-inputs`, which `kotlin-core-linux` (x86-64 and arm64, each natively) and `kotlin-core-windows` (x64) run with
-  `run.py test --prebuilt`, inbox #1102; `iosSimulatorArm64Test` runs nowhere, #1130), among them the suite against `contracts/crypto/vectors/v1.json` (with its
+  `run.py test --prebuilt`, inbox #1102; `iosSimulatorArm64Test` and `tvosSimulatorArm64Test` run on a Mac with the simulators, no CI job does, #1130 — a simulator's process gets a test variable only as `SIMCTL_CHILD_<name>`, which the build sends beside each), among them the suite against `contracts/crypto/vectors/v1.json` (with its
   bite) over BouncyCastle and over libsodium, the navigation model, and the grant check (`GrantTrustTest`: the web's
   `openOwnGrant`/`verifyOwnGrant` rules against a server the test plays). Any change under
   `core/src/commonMain/kotlin/me/raddatz/veyq/mobile/crypto` runs both. The first Apple build compiles libsodium
@@ -867,6 +870,8 @@ A Gradle build of its own, run through its own wrapper.
   `VEYQ_LIVE_POT_THIRD=<pot name>` adds a person "Cleo" who pays 30.00 for everyone, so that Pot settles in more than
   one payment (a desktop pass's Record all); both stay. `VEYQ_LIVE_POT_EDIT="<pot name>|<entry title>"` retitles that entry
   "<entry title> (elsewhere)" from this second session, so a desktop pass's open editor saves stale.
+  `VEYQ_LIVE_POT_SEED=<pot name>` (dev seeding) makes that Pot with Anna and Ben at the tenant space's top where none is,
+  for a tenant the web cannot fill (LAN mode's); `_WRITE` and `_THIRD` of the same name then fill it.
   `VEYQ_LIVE_POT_CREATE=1` creates a Pot ("App pot <time>") with a name and a member, checks its name is taken then, and
   that a Pot the web created collides with the app's of its name (the slug token is the web's), and moves it to the trash.
   `VEYQ_LIVE_RATES=1` asks the tenant's exchange-rate service (a third party: Frankfurter on a dev instance) for today's table once.
@@ -949,12 +954,15 @@ A Gradle build of its own, run through its own wrapper.
   (measured 2026-11-10: a single trailing `--rerun` re-ran only the last task and reported the first `UP-TO-DATE`).
 - `VEYQ_LIVE=http://veyq.localhost:8080 VEYQ_SEED_TENANT="verein.localhost|Turnverein" ./gradlew :core:jvmTest --tests
   '*DevSecondTenantTest*'` — dev seeding, not a check: gives the seeded principal a second tenant (the seeder births only
-  one), through the app's own suite, so the switcher has two to switch between. Skipped when it already exists.
+  one), through the app's own suite, so the switcher has two to switch between. Skipped when it already exists; one an
+  earlier run created but could not accept is taken up with a fresh invite. LAN mode's tenant is seeded at its door
+  (`VEYQ_LIVE=http://<name>.local:18081`): a tenant's origin is its domain at the sign-in's port.
 - `./gradlew :android:assembleDebug` — the Android app; on an emulator, `python3 android/devlogin.py` signs it in
   (`--remember` answers the offer after the sign-in with the presence level, as a person would — the emulator then asks
   for its screen lock; `--unlock` hands only the password, for the unlock screen of a password-trusted account, and
   fills Manage's way back to the password once; a fresh start, since Android hands a running task no new extras).
-  Apple's `devlogin.py <device>` takes the same flags. Both read the principal from `VEYQ_ENV_FILE` (a worktree:
+  Apple's `devlogin.py <device>` takes the same flags, and `VEYQ_DEV_SERVER` from its environment as the server (LAN mode's
+  door, `http://<name>.local:18081`, infra/README.md § LAN mode). Both read the principal from `VEYQ_ENV_FILE` (a worktree:
   `<main checkout>/.run/.env`). The steps go to logcat (`veyq-trust`) and to Apple's unified log (`veyq-trust:`).
   Neither stops a running app (an install does): one still running keeps the tree it read, so what the web changed
   meanwhile is not there — `adb shell am force-stop app.veyq` first.

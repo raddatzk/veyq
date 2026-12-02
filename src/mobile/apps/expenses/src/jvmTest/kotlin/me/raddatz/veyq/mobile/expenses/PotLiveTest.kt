@@ -44,6 +44,17 @@ class PotLiveTest {
             liveRun.device(),
         ) { block -> LiveHttp.client(block) }
         val tenant = account.open(account.defaultTenant!!)
+        System.getenv("VEYQ_LIVE_POT_SEED")?.let { seed ->
+            // Dev seeding, not a check: a Pot of that name with two people at the tenant space's top, where none is yet
+            // (a tenant the web cannot fill — LAN mode's, infra/README.md); VEYQ_LIVE_POT_WRITE and _THIRD then fill it.
+            if (tenant.objects().none { it.kind == PotSession.KIND && it.name == seed }) {
+                val scopeId = tenant.spaces().first { it.kind == "TENANT" }.scopeId
+                val people = listOf(PotCreate.NewPerson.name("Anna"), PotCreate.NewPerson.name("Ben"))
+                assertEquals(PotCreate.Outcome.CREATED, PotCreate.create(tenant, scopeId, null, seed, Ledger.BaseCurrency("EUR", 2), people).outcome)
+                tenant.forgetTree()
+                println("[$seed] seeded")
+            }
+        }
         val pots = tenant.objects().filter { it.kind == "EXPENSES_POT" }
         assertTrue(pots.isNotEmpty(), "no Pot in the seeded tenant")
         for (ref in pots) {

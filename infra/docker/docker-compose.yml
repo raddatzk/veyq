@@ -89,6 +89,29 @@ services:
     volumes:
       - "./traefik-dev:/etc/traefik/dynamic:ro"
 
+  # LAN mode — opt-in, `--profile lan` (the launcher's `veyq.lanHost`, infra/README.md § LAN mode): the door a real device
+  # on the home network (an Apple TV, a phone) reaches the dev instance through, `/api/` to the dev backend on the host
+  # and an object's reads and writes of `/blobs/` to Garage, nothing else — the backend, its admin listener (bound to the
+  # same host as the API, so never 0.0.0.0) and Vite (its source, its dev credentials) stay on loopback. Published on
+  # loopback like every port here: the network reaches it only while `scripts/lan_tunnel.py` runs in the foreground.
+  traefik-lan:
+    image: traefik:v3.8@sha256:00c9734983e74ae35a1fc18eaee9e9da13f3dde95c4e45b3b8c3b60e0dbd2d17
+    container_name: veyq-traefik-lan
+    profiles: ["lan"]
+    restart: unless-stopped
+    command:
+      - "--providers.file.directory=/etc/traefik/dynamic"
+      - "--entrypoints.lan.address=:80"
+    environment:
+      VEYQ_LAN_BACKEND_PORT: "${VEYQ_LAN_BACKEND_PORT:-8080}"
+    # Docker Desktop names the host itself; Linux needs the gateway mapping (and a backend bound where the bridge reaches it)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${VEYQ_LAN_DOOR_PORT:-18082}:80"   # the tunnel's one target
+    volumes:
+      - "./traefik-lan:/etc/traefik/dynamic:ro"
+
   # --- Test mailbox for per-tenant SMTP (cr-email-smtp-transport, ADR 0048) — opt-in: `docker compose --profile
   # mail up -d`. A dev tenant points its mail settings at this (host `localhost`, port 11025, any username/
   # password) to smoke the real send path; the web UI + HTTP API on :18025 let you read what arrived. **Mailpit**

@@ -20,6 +20,7 @@ holds no surface's build, and no task aggregates their checks — each still pro
 | Task | Runs |
 |---|---|
 | `infra:up` · `infra:down` · `infra:wipe` | the compose lines below with `--profile s3 --profile mail` (`up -d`, then waiting on MariaDB's healthcheck) · `down` · `down -v` — **wipe deletes the dev database and every blob** |
+| `infra:lan` | `scripts/lan_tunnel.py`, in the foreground until Ctrl+C: LAN mode's door opened to the home network (only with `veyq.lanHost`, § [LAN mode](#lan-mode-a-real-device-on-the-home-network)) |
 | `web:bootstrap` | `pnpm install` in `src/web/` — the workspace install — then `pnpm run generate:api`, which regenerates web's API client (the install's `prepare` does so only when the install changed something) |
 | `admin:bootstrap` | `pnpm install` in `src/admin-web/` — the same workspace install — then `pnpm run generate:api` for admin-web's API client |
 | `site:bootstrap` | `pnpm install` in `site/` (outside the workspace) |
@@ -68,6 +69,10 @@ presigned URLs for (`http://veyq.localhost:<webPort>`), `veyq.backendPort` / `ve
 web's and admin-web's proxy targets and `backend:seed`'s bases. Ports do not separate the data: both instances run
 on the one dev database and bucket, so a branch's schema meets the other checkout's backend (inbox #456).
 
+**A real device on the home network** takes `veyq.lanHost` (and `veyq.lanPort`, default 18081) the same way:
+`infra:up` then adds the `lan` profile's door, `backend:run` signs presigned URLs for it, and `infra:lan` opens it
+to the network until Ctrl+C — § [LAN mode](#lan-mode-a-real-device-on-the-home-network).
+
 **A database and a store of its own** take a stack of their own: a copy of `docker/docker-compose.yml` kept outside
 the repository, with `mariadb` and `garage` only, other `container_name`s, volumes and host ports (beside it a copy of
 `garage.toml`), started as its own project (`docker compose -p <name> -f <copy> up -d`, removed with `down -v`); the
@@ -78,7 +83,7 @@ start sets the bucket up, as on the shared stack; seed it with `bootstrap:user` 
 
 ## Compose profiles
 
-Docker Compose for the local dev dependencies. Three profiles:
+Docker Compose for the local dev dependencies. Four profiles:
 
 - **default** — `mariadb`: the persistent dev database (prod-parity for `quarkusDev`). The test suites use
   in-memory H2 and need none of this.
@@ -89,6 +94,8 @@ Docker Compose for the local dev dependencies. Three profiles:
   **`scripts/run_web_e2e.py` always brings it up**: a member invite travels by mail only
   ([ADR 0055](../docs/decisions/0055-mail-is-a-precondition-not-a-capability.md) §2), so every web e2e suite
   reads this mailbox.
+- **`lan`** (opt-in, the launcher's `veyq.lanHost`) — `traefik-lan`: the narrowed door a real device on the home
+  network reaches through `scripts/lan_tunnel.py`, § [LAN mode](#lan-mode-a-real-device-on-the-home-network) below.
 
 **Every port is published on `127.0.0.1` only.** The stack's credentials are throwaways that are public with the
 repository, so a port on every interface (Compose's default) would let anyone on the same network into the dev
@@ -166,6 +173,63 @@ socket. It forwards `/<bucket>/…` **without stripping the prefix** and **prese
 stripPrefix or host rewrite would break the signature). Entry is `http://localhost:18080`; sign presigned URLs
 for that public endpoint via `veyq.bundled-store.public-endpoint=http://localhost:18080` (CORS-free, ADR 0013 §4).
 (The backend + web are added behind Traefik in a fuller deployment; this profile routes only the bucket path.)
+
+## LAN mode (a real device on the home network)
+
+A real Apple TV, phone or tablet reaches the dev instance through none of its usual names: `veyq.localhost` resolves to
+the device itself, and the backend and Vite listen on `127.0.0.1` alone. LAN mode gives such a device one door, for a
+session on a real device only:
+
+- **The door is `traefik-lan`** (`--profile lan`, [`traefik-lan/routes.yml`](docker/traefik-lan/routes.yml)), on
+  `127.0.0.1:18082` like every port of the stack: `/api/` to the dev backend on the host (`host.docker.internal`, the
+  backend still on loopback) and, of `/blobs/`, an object's `GET`, `HEAD` and `PUT` to Garage, the Host passed on;
+  everything else `404`. The store's dev key is public with the repository, so that narrowing is what keeps a request
+  signed with it from the network from listing the bucket, deleting or starting a multipart upload; reading or replacing
+  an object needs its random key. What stays open while the door is: anyone on the network who reads this repository can
+  write new objects into the dev bucket.
+- **The network reaches it only through the tunnel**, [`scripts/lan_tunnel.py`](../scripts/lan_tunnel.py)
+  (`./gradlew infra:lan`): it listens on every interface at `veyq.lanPort` (default 18081) and hands each connection to
+  the door byte for byte, filtering nothing itself. It runs in the foreground only, so the opening is always a process
+  someone started and sees: Ctrl+C, a closed terminal or a reboot closes it, and no compose file publishes a port beyond
+  loopback (`validate_compose_posture.py` assertion 7 holds unchanged). It logs no connection. Nothing else opens:
+  the backend is never bound to `0.0.0.0`, because its admin listener (the Server-Owner operations, ADR 0065) binds to
+  the same host as the API (`AdminListener`), and Vite stays on loopback with its source and its dev credentials
+  (`/__dev/seed-credentials`). Measured 2026-12-02 through the tunnel at the `.local` name: `/api/setup` 200;
+  `/q/dev-ui/`, `GET /blobs/` (with and without `list-type`), `DELETE` and `POST ?uploads` on an object 404; an object's
+  `GET`, `HEAD`, `PUT` 403 (Garage, unsigned); from the Mac's LAN address the door's 18082, the backend's 8080 and the
+  admin's 8090 unreachable, and 18081 too once the tunnel stopped.
+- **The name is the Mac's Bonjour name**, `scutil --get LocalHostName` lower-cased with `.local` — a device resolves
+  it by mDNS, nothing to set up on the network, and it is a tenant domain the contract takes (an IP literal is not).
+- **The tenant is a second one on that name**: the backend picks the tenant from the Host, and a tenant has one
+  domain. `VEYQ_SEED_TENANT` births it for the principal (`src/mobile/CLAUDE.md`, `DevSecondTenantTest`), seeded *at
+  the door* so its origin is the door's: a tenant's origin is its domain at the sign-in's port. It starts empty, and
+  the web cannot fill it — plain http on a `.local` origin is no secure context, so the browser offers no WebCrypto
+  there; the app suite's live cases fill it, pointed at the door (`VEYQ_LIVE=http://<name>.local:18081`).
+- **The store's endpoint follows the door.** `backend:run` signs presigned URLs for `http://<lanHost>:<lanPort>` while
+  `veyq.lanHost` is set. There is one endpoint, so meanwhile the browser at `veyq.localhost` loads no blob (its origin
+  is not the signed one): restart `backend:run` without the property to have it back.
+- **The apps take it in a debug build only.** App Transport Security allows plain http to `*.localhost` in every Apple
+  build; a Debug build's Info.plist also gets `NSAllowsLocalNetworking` (a build step of `project.yml`), so `.local` names
+  load over http — a release build keeps ATS. A server is typed with its scheme, `http://<name>.local:18081`: a bare
+  host other than `*.localhost` is https (`SessionModel.origin`).
+
+```sh
+# once per machine: the name, kept for every task of this checkout (or -P on each call)
+echo "veyq.lanHost=$(scutil --get LocalHostName | tr A-Z a-z).local" >> local.properties
+./gradlew infra:up            # + traefik-lan, on loopback
+./gradlew backend:run         # signs blobs for the door
+./gradlew infra:lan           # opens it to the network, until Ctrl+C
+# the LAN tenant, through the door (from src/mobile; VEYQ_ENV_FILE=<main checkout>/.run/.env from a worktree)
+VEYQ_LIVE=http://<name>.local:18081 VEYQ_SEED_TENANT="<name>.local|TV im LAN" ./gradlew :core:jvmTest --tests '*DevSecondTenantTest*' --rerun
+```
+
+Then point the device at `http://<name>.local:18081` (an Apple debug build: `VEYQ_DEV_SERVER` in its scheme, or
+`devlogin.py` with `VEYQ_DEV_SERVER`). Measured 2026-12-02 on the tvOS 27.2 and iOS 27.2 simulators against this Mac:
+the TV signed in by QR through the door, read the tenant's Pot and drew a Memory's tiles from blobs fetched through it.
+A real device is not measured yet (the Apple TV: inbox #1360), nor whether tvOS asks for local-network access. Linux's
+Docker reaches a loopback-bound backend through `host-gateway` only where the backend listens on the bridge — not
+measured. `infra:down` takes `traefik-lan` down with the rest. The chart has no
+dev stack, so LAN mode has no counterpart there: a cluster is reached by its own ingress.
 
 ## Mail (test mailbox, `--profile mail`)
 

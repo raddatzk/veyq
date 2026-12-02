@@ -125,6 +125,19 @@ targets:
         SWIFT_EMIT_LOC_STRINGS: YES
         # Merged into the generated Info.plist: plain http to the developer's *.localhost instance only.
         INFOPLIST_FILE: Veyq/Info.plist
+    postBuildScripts:
+      # LAN mode (infra/README.md § LAN mode): a debug build may speak plain http to a `.local` name — the Mac's dev
+      # instance as a real device on the home network reaches it. Set in the built Info.plist of a Debug build only, so a
+      # release build keeps ATS everywhere but `*.localhost` (Info.plist's exception). PlistBuddy, not the plist
+      # preprocessor, which would read the DOCTYPE's `//` as a comment.
+      - name: Allow the LAN dev instance in a debug build
+        basedOnDependencyAnalysis: false
+        inputFiles: ["$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)"]
+        script: |
+          [ "$CONFIGURATION" = Debug ] || exit 0
+          plist="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity:NSAllowsLocalNetworking" "$plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$plist"
   VeyqShare:
     # The share extension (ADR 0138): the app's views and model, in the extension role, under its own controller. It
     # compiles the app's sources but its entry point and the dev sign-in, and builds VeyqCore as the app does.
@@ -256,3 +269,16 @@ targets:
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
         SWIFT_EMIT_LOC_STRINGS: YES
+    postBuildScripts:
+      # LAN mode (infra/README.md § LAN mode): a debug build may speak plain http to a `.local` name — the Mac's dev
+      # instance as a real device on the home network reaches it. Set in the built Info.plist of a Debug build only, so a
+      # release build keeps ATS everywhere but `*.localhost` (Info.plist's exception). PlistBuddy, not the plist
+      # preprocessor, which would read the DOCTYPE's `//` as a comment.
+      - name: Allow the LAN dev instance in a debug build
+        basedOnDependencyAnalysis: false
+        inputFiles: ["$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)"]
+        script: |
+          [ "$CONFIGURATION" = Debug ] || exit 0
+          plist="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity:NSAllowsLocalNetworking" "$plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$plist"

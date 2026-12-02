@@ -6,6 +6,7 @@ import me.raddatz.veyq.mobile.api.apis.TenantsApi
 import me.raddatz.veyq.mobile.api.models.AcceptInviteRequest
 import me.raddatz.veyq.mobile.api.models.CreatePersonalScopeRequest
 import me.raddatz.veyq.mobile.api.models.CreateTenantRequest
+import me.raddatz.veyq.mobile.api.models.TenantStatus
 import me.raddatz.veyq.mobile.crypto.BouncyCastlePrimitives
 import me.raddatz.veyq.mobile.navigation.TenantRef
 import java.io.File
@@ -50,15 +51,27 @@ class DevSecondTenantTest {
             println("seed: $domain already exists")
             return@runTest
         }
-        val created = account.call { TenantsApi(admin, account.http).createTenant(CreateTenantRequest(name, domain, env.getValue("VEYQ_EMAIL"))) }
-        val tenantOrigin = account.originOf(TenantRef(created.tenantId, name, domain))
+        // one an earlier run created but could not accept (its domain unreachable at the sign-in's port) is taken up
+        // again with a fresh invite, never created twice (`409 domain_taken`)
+        val pending = account.call { TenantsApi(admin, account.http).listTenants() }
+            .firstOrNull { it.domain == domain && it.status == TenantStatus.PENDING }
+        val (tenantId, bootstrapSecret) = if (pending != null) {
+            println("seed: $domain is pending, its invite minted anew")
+            pending.tenantId to account.call { TenantsApi(admin, account.http).resendTenantInvite(pending.tenantId) }.bootstrapSecret
+        } else {
+            val made = account.call { TenantsApi(admin, account.http).createTenant(CreateTenantRequest(name, domain, env.getValue("VEYQ_EMAIL"))) }
+            made.tenantId to made.bootstrapSecret
+        }
+        // the tenant is its domain at the sign-in's port: a tenant reached through another door (LAN mode's, infra/README.md)
+        // is seeded with VEYQ_LIVE at that door
+        val tenantOrigin = account.originOf(TenantRef(tenantId, name, domain))
 
         val tenantKey = BouncyCastlePrimitives.randomBytes(32)
-        val birth = account.sealSelfGrant(tenantKey, created.tenantId, "TENANT", 0)
+        val birth = account.sealSelfGrant(tenantKey, tenantId, "TENANT", 0)
         account.call {
             TenantsApi(tenantOrigin, account.http).acceptTenantInvite(
                 AcceptInviteRequest(
-                    bootstrapSecret = created.bootstrapSecret,
+                    bootstrapSecret = bootstrapSecret,
                     username = env["VEYQ_USERNAME"] ?: "owner",
                     grant = birth.wrappedGrant,
                     grantSignature = birth.grantSignature,

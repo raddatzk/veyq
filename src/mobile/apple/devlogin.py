@@ -12,6 +12,10 @@ Usage: devlogin.py <device name or UDID> [port] [--remember] [--unlock] [--kit] 
   --kit       hand only the password, for a sign-in that holds an Emergency Kit: it waits for the kit the pass picks or
               scans (`VEYQ_DEV_KIT`, `VEYQ_DEV_KIT_SCAN` and `VEYQ_DEV_CAMERA` in this environment are passed on) and then
               signs in with the form's email and server and the kit's held Secret Key
+
+VEYQ_DEV_SERVER in this environment is the server the sign-in uses instead of `<tenant domain>:<port>` — LAN mode's
+tenant at its door (`http://<name>.local:18081`, infra/README.md § LAN mode), written with its scheme, since a bare host
+other than `*.localhost` is https.
 """
 from __future__ import annotations
 
@@ -52,7 +56,7 @@ def main() -> None:
                 child[f"SIMCTL_CHILD_{name}"] = os.environ[name]
     else:
         child.update({
-            "SIMCTL_CHILD_VEYQ_DEV_SERVER": f"{e['VEYQ_TENANT_DOMAIN']}:{port}",
+            "SIMCTL_CHILD_VEYQ_DEV_SERVER": os.environ.get("VEYQ_DEV_SERVER") or f"{e['VEYQ_TENANT_DOMAIN']}:{port}",
             "SIMCTL_CHILD_VEYQ_DEV_EMAIL": e["VEYQ_EMAIL"],
             "SIMCTL_CHILD_VEYQ_DEV_PASSWORD": e["VEYQ_PASSWORD"],
             "SIMCTL_CHILD_VEYQ_DEV_SECRET_KEY": e["VEYQ_SECRET_KEY"],
