@@ -218,6 +218,19 @@ def ssh_base(forward: list[str] | None = None) -> list[str]:
             "-i", str(SSH_KEY), *(forward or []), SSH_TARGET]
 
 
+def scp_base() -> list[str]:
+    """scp's options; the remote is then `scp_host()`'s, never SSH_TARGET. scp refuses a source `user@host:path` whose
+    user holds a space ("kevin raddatz: invalid user name", the VM's account, measured 2026-12-02 with OpenSSH 10.5p1;
+    a target of the same form went through), so the user goes as an option, quoted for ssh's config parser."""
+    user, at, _ = SSH_TARGET.rpartition("@")
+    return ["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", "-i", str(SSH_KEY),
+            *(["-o", f'User="{user}"'] if at else [])]
+
+
+def scp_host() -> str:
+    return SSH_TARGET.rpartition("@")[2]
+
+
 LINE_BOUND = 8191 - len(r"C:\Windows\system32\cmd.exe /c ")  # an encoded command's longest line over ssh
 
 
@@ -268,8 +281,7 @@ def copy_to(files: list[Path], remote_dir: PureWindowsPath, as_name: str | None 
     if powershell(f"New-Item -ItemType Directory -Force -Path {ps_quote(str(remote_dir))} | Out-Null", quiet=True) != 0:
         sys.exit(f"cannot create {remote_dir} on {SSH_TARGET}")
     target = str(remote_dir).replace("\\", "/") + "/" + (as_name or "")
-    run("scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", "-i", str(SSH_KEY), *map(str, files),
-        f"{SSH_TARGET}:{target}")
+    run(*scp_base(), *map(str, files), f"{scp_host()}:{target}")
 
 
 def ps_quote(value: str) -> str:
@@ -1134,8 +1146,8 @@ def fetch(remote: str, local: Path) -> bool:
             return False
         shutil.copy2(remote, local)
         return True
-    done = subprocess.run(["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", "-i", str(SSH_KEY),
-                           f"{SSH_TARGET}:{remote.replace(chr(92), '/')}", str(local)], capture_output=True)
+    done = subprocess.run([*scp_base(), f"{scp_host()}:{remote.replace(chr(92), '/')}", str(local)],
+                          capture_output=True)
     return done.returncode == 0
 
 
