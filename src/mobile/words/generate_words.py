@@ -320,6 +320,10 @@ def apple_strings(words: dict, out: Path) -> None:
         for lang in LANGS:
             # Apple's own form where its guidelines word it otherwise (Title Case on a button or menu entry)
             v = entry.get(f"apple_{lang}", entry.get(lang))
+            # an untranslated word (a name, a unit) is its English in every language: a String Catalog falls back per
+            # table, not per key, so a language that lacks the key showed the key itself ("2 storage_unit_gb", inbox #1434)
+            if v is None and entry.get("untranslated"):
+                v = entry.get("apple_en", entry.get("en"))
             if v is None:
                 continue
             if isinstance(v, dict):

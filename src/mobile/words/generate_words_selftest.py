@@ -89,6 +89,21 @@ def main() -> int:
             pass
         check(not (out / "never.xml").exists(), "nothing written from a template without its marker")
 
+    # The Apple String Catalog (`--apple-strings`): an untranslated word carries its English in every language. A String
+    # Catalog falls back per table, never per key, so a German that lacked it showed the key (inbox #1434, iOS Settings'
+    # "2 storage_unit_gb"); no Apple build reads a language to catch it.
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "Words.xcstrings"
+        g.apple_strings(words, out)
+        strings = json.loads(out.read_text())["strings"]
+        untranslated = [k for k, e in words.items() if e.get("untranslated") and not isinstance(e.get("en"), dict)]
+        check(len(untranslated) >= 2, f"the catalog has untranslated words to hold: {untranslated}")
+        for key in untranslated:
+            want = words[key].get("apple_en", words[key]["en"])
+            for lang in g.LANGS:
+                got = strings[key]["localizations"].get(lang, {}).get("stringUnit", {}).get("value")
+                check(got == g.apple_text(want), f"{key}.{lang} in Words.xcstrings is its English {want!r}, not {got!r}")
+
     # The rules a manifest's key is held to.
     base = {"en": "Text", "de": "Text"}
     refused({"a": {**base, "en": "Uses {1}", "de": "Nutzt {1}", "apple_infoplist": "NSCameraUsageDescription"}},
