@@ -101,7 +101,8 @@ Verbs:
   register                   registers the two scheduled tasks, interactive only, as the user ssh logs in as: they run
                              on demand in the logged-on session, which an ssh command (session 0) cannot reach. Run once
                              per Windows host, by its owner (a persistent change on that machine).
-The Windows host: `VEYQ_WINDOWS_SSH` (default `kevin@192.168.64.8`, the test VM of docs/crosscutting/native-apps.md;
+The Windows host: `VEYQ_WINDOWS_SSH` (default `kevin raddatz@192.168.64.3`, the test VM of docs/crosscutting/native-apps.md:
+its account name holds a space, which ssh and scp take as part of the one target argument;
 `local` when this host is the Windows host — CI's `msix` job on a GitHub Windows runner: PowerShell, copies and the
 launch run here, with no ssh and no scheduled task, so this host's own session must be an interactive one),
 its key `VEYQ_WINDOWS_KEY` (default `~/.ssh/veyq_vms_ed25519`), and a directory there `VEYQ_WINDOWS_DIR` (default
@@ -183,7 +184,7 @@ KOTLIN_NATIVE_EXPORTS = {"veyq_symbols"}
 DOTNET_ENV = {"DOTNET_CLI_TELEMETRY_OPTOUT": "1", "TESTINGPLATFORM_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1",
               "DOTNET_CLI_UI_LANGUAGE": "en-US"}
 
-SSH_TARGET = os.environ.get("VEYQ_WINDOWS_SSH", "kevin@192.168.64.8")
+SSH_TARGET = os.environ.get("VEYQ_WINDOWS_SSH", "kevin raddatz@192.168.64.3")
 SSH_KEY = Path(os.environ.get("VEYQ_WINDOWS_KEY", Path.home() / ".ssh" / "veyq_vms_ed25519")).expanduser()
 REMOTE_DIR = PureWindowsPath(os.environ.get("VEYQ_WINDOWS_DIR", r"F:\veyq"))
 REMOTE_MOBILE = REMOTE_DIR / "src" / "mobile"

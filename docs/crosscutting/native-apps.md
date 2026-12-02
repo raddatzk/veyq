@@ -681,9 +681,13 @@ its upload); Apple built, not clicked (§ Open). The Use pages: [Share into veyq
     opened showed its window again (stale, the first link), while UI Automation drove the dialog beneath; gone after a
     restart. Whether a person sees it on a real display is checked in the next Windows pass.
   - **The cover's pan** (a manipulation) was never driven: `Veyq.Drive` has no drag, so its passes framed by zoom.
-  - **An x64 PC.** The app has run only on the ARM64 VM under x64 emulation (`ssh kevin@192.168.64.8`, key
-    `~/.ssh/veyq_vms_ed25519`; Windows 11 26H2, its owner's session driven through two scheduled tasks), never on an x64
-    PC.
+  - **An x64 PC.** The app has run only on the ARM64 VM under x64 emulation (`ssh "kevin raddatz@192.168.64.3"`, key
+    `~/.ssh/veyq_vms_ed25519`; its owner's session driven through two scheduled tasks), never on an x64 PC. The VM was set
+    up anew on the owner's new Mac 2026-12-02, measured there over ssh: Windows 11 Home build 26300, ARM64, German (CP850),
+    W. Europe Standard Time, UAC off, a Hello PIN, WebView2 158; the .NET SDK 10.0.404 (ARM64) and the x64 runtime 10.0.15
+    installed by winget, `veyq.localhost` and `tw-win.localhost` mapped in `hosts`, `veyq-app` and `veyq-drive` registered.
+    The Dev Drive `F:` the run's directory defaults to is not yet made. UTM's shared network may hand the VM another address
+    after a restart, and its network must be Private for OpenSSH's firewall rule (Public on a fresh install).
   - **Windows without Hello set up** offers the login level alone (DPAPI): held by the tests over a played Hello, never
     seen on a machine without a PIN (the VM has one).
   - **Windows ARM64 native** waits for a Kotlin/Native `mingw` ARM64 target.
