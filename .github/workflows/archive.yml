@@ -104,7 +104,7 @@ jobs:
 
       - name: Set up Node
         if: steps.check.outputs.needed == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
 
@@ -120,7 +120,7 @@ jobs:
         if: steps.check.outputs.needed == 'true'
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: v3.1.5
+          cosign-release: v3.1.6
 
       # Installed and seeded by the release itself, backed up by its own veyqctl, pushed by digest and untagged.
       # `gh release download` reads the release's files with the job's token.

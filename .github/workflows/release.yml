@@ -102,7 +102,7 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: v3.1.5
+          cosign-release: v3.1.6
 
       - name: Read the releases
         env:
@@ -193,7 +193,7 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: v3.1.5
+          cosign-release: v3.1.6
 
       # `<version>` on the snapshot's index, and nothing else yet: `<major>` and `latest` move only once the release is
       # published (`channels`). A single index source is copied as it is (Buildx's carbon copy), and every name is read
@@ -332,7 +332,7 @@ jobs:
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: v3.1.5
+          cosign-release: v3.1.6
 
       # The files are checked exactly as `veyqctl` will check them — its own issuer and identity, read from its source —
       # and as an operator fetching `veyqctl` by hand will, before any of them reaches GitHub: a release whose manifest
