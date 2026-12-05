@@ -112,7 +112,7 @@ jobs:
       # two equal): the release's tree installs with its own lockfile, under the pnpm it pins itself.
       - name: Install pnpm
         if: steps.check.outputs.needed == 'true'
-        run: npm install -g pnpm@12.23.0
+        run: npm install -g pnpm@12.26.0
 
       # The release's own veyqctl verifies its manifest and both images with cosign; the same cosign signs below. The
       # version publish.yml signs with (scripts/validate_release_identity.py holds them equal).
