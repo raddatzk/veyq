@@ -66,7 +66,7 @@ jobs:
       # switches itself to the pinned version.
       - name: Install pnpm
         if: runner.environment == 'github-hosted'
-        run: npm install -g pnpm@12.23.0
+        run: npm install -g pnpm@12.26.0
 
       # site/ is outside the root workspace with a lockfile of its own; this is its only install, so it asks the
       # registry (no --skip-registry-check).
@@ -132,7 +132,7 @@ jobs:
 
       - name: Install pnpm
         if: runner.environment == 'github-hosted'
-        run: npm install -g pnpm@12.23.0
+        run: npm install -g pnpm@12.26.0
 
       - name: Check out the kept versions
         run: |
