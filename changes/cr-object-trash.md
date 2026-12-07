@@ -164,6 +164,23 @@ of days for a trash.
   one red is `formatVectors.test.ts`, the format vectors written under ICU 78 while this machine's Node 26.14 carries
   ICU 79.1, red on any tree here. **Next time:** a phase whose check is red for the machine says so before the first
   edit (a baseline run), so the red is not mistaken for the change's.
+- **Phase 4 (2026-12-07):** Android held to the plan. Its first commit was decision 6's: the core names an unnamed GPX
+  track by its file without `.gpx` (`Gpx.trackName`), a Pot's trash tells a reader no restore sentence
+  (`pot_trash_hint_reader`, `PotTrash.State.hint`, on the bridge's `PotTrashShown`) and a stale row restore says the
+  entry changed and the trash was read again (`pot_trash_stale`), both twinned on the web. Then the header's ⋯ *Trash*
+  opens `MediaTrashSheet` (square tiles, a tap selects, a long press offers Restore and Delete forever for one, the bar
+  under the grid acts on the selection, Delete forever asked first) and `PotTrashSheet` (newest deleted first, days,
+  Restore on a writer's row; a link's Pot offers it on the link's bar, a `READ` guest without Restore); the Pot's live
+  list lost its deleted section, and a trash row opens the deleted entry, which now says its window by the window, not by
+  the reader's right (a `READ` guest had read "can no longer be restored" within it). A throwaway pass clicked it all on
+  an API 37 emulator. What bit was the machine, not the change: **the debug app reached no dev instance at all** — on
+  Android 17 an app targeting 37 is kept off a private address (10.0.2.2) without `ACCESS_LOCAL_NETWORK`, a runtime
+  permission the manifest does not declare (`run-as app.veyq` timed out where the shell's `nc` answered); the pass ran with
+  the permission declared in an uncommitted debug manifest and granted by `pm grant`. Root cause: every earlier Android
+  pass ran on API 36, and the new Mac has only an API 37 phone image. **Next time:** a pass on a new emulator image
+  first proves the app reaches the dev instance (`run-as app.veyq toybox nc -z 10.0.2.2 8080` does not prove it; the
+  sign-in does) before anything is built on it; whether the app declares the permission (a LAN-mode server is a private
+  address too) is handed back.
 - Left open for the owner by phase 2 (each built one way, a recommendation beside it in the hand-back): the header
   slot of `TRASH` (the menu); the media trash offered online only (its listing is never kept) while the Pot's opens
   offline too; the Pot trash's order (`deletedEntries`' by entry date, not newest deleted first); purge refusals named
