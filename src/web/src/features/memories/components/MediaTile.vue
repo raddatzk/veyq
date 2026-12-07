@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import VeyqButton from '../../../shared/ui/VeyqButton.vue'
 import VeyqIcon from '../../../shared/ui/VeyqIcon.vue'
+import type { VeyqIconName } from '../../../shared/ui/icons'
 // The one media tile shared by the Galerie, Papierkorb and Beiträge grids (cr-0125). A positioned wrapper with a
 // single clickable image button (emits `open`) + an optional `#overlay` slot (a selection check + a 3-dot menu).
 // Renders the decrypted thumbnail, a file icon (non-derivable), or the shimmer placeholder — with the image FIT
@@ -40,6 +41,11 @@ defineProps<{
   /** Its thumbnail could not be read, after the read scheduler's retries (inbox #488): an error tile instead of a
    *  placeholder that would shimmer forever. A thumbnail already shown (a donated upload preview) stays. */
   failed?: boolean
+  /** A medium with no picture of its own, drawn as its kind (the trash's GPX track or music track, ADR 0163): this glyph
+   *  with [caption] under it, in place of a thumbnail or the file icon. */
+  glyph?: VeyqIconName
+  /** The words under [glyph]: its name. */
+  caption?: string
 }>()
 defineEmits<{ open: []; 'toggle-mark': [] }>()
 const { t } = useI18n()
@@ -49,6 +55,7 @@ const { t } = useI18n()
   <div class="media-tile" :class="{ 'is-selected': selected }">
     <button type="button" class="media-tile-open" :aria-label="openLabel" @click="$emit('open')">
       <span v-if="blocked" class="media-tile-blocked"><VeyqIcon name="ban" />{{ t('node.blockedByOperator') }}</span>
+      <span v-else-if="glyph" class="media-tile-kind"><VeyqIcon :name="glyph" /><span class="media-tile-caption">{{ caption }}</span></span>
       <img v-else-if="src" class="media-tile-img" :src="src" alt="" />
       <VeyqIcon v-else-if="!hasDerivatives" name="file" class="media-grid-icon" />
       <span v-else-if="failed" class="media-tile-failed"><VeyqIcon name="exclamation-triangle" />{{ t('media.thumbnailFailed') }}</span>
@@ -73,10 +80,11 @@ const { t } = useI18n()
 </template>
 
 <style scoped>
-/* A blocked medium (uc.moderation.take-a-measure), or a thumbnail that could not be read (inbox #488): the tile's own
-   surface, the text centred on it. */
+/* A blocked medium (uc.moderation.take-a-measure), a thumbnail that could not be read (inbox #488), or a medium drawn
+   as its kind (a trashed track): the tile's own surface, the text centred on it. */
 .media-tile-blocked,
-.media-tile-failed {
+.media-tile-failed,
+.media-tile-kind {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -89,6 +97,19 @@ const { t } = useI18n()
   color: var(--app-text);
   font-size: 0.75rem;
   text-align: center;
+}
+/* A kind's glyph at the size of the file icon (`.media-grid-icon`); its name under it, at most two lines. */
+.media-tile-kind .veyq-icon {
+  font-size: 1.5rem;
+}
+.media-tile-caption {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 /* The mark toggle: the SAME heart as a card's in the level (core's favourite, `styles/ui.css` "A tile's actions" - owner
    2026-11-12, one heart everywhere): the layer's small text button at the icon-button size, on the surface veil, in the

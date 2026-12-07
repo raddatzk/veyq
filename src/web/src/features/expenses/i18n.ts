@@ -44,6 +44,7 @@ const en = {
       overview: 'Overview',
       people: 'People',
       settings: 'Settings',
+      trash: 'Trash',
     },
     kind: {
       expense: 'Expense',
@@ -78,8 +79,16 @@ const en = {
       invalid: 'does not add up',
       unreadable: 'Unreadable entry',
       unreadableBadge: 'unreadable',
-      deletedTitle: 'Deleted entries',
-      deletedBadge: 'deleted',
+    },
+    // A Pot's trash, its Trash tab (uc.expenses.entry-history, ADR 0163 decision 4): its deleted entries, newest deleted
+    // first, each with the day it was deleted and the day its restore ends (its tombstone's `purgeAfter`, the server's
+    // window — never a number of days in the words). It erases nothing: no Delete forever.
+    trash: {
+      hint: 'Deleted entries count nowhere. Restore one and it counts again.',
+      empty: 'The trash is empty.',
+      deletedOn: 'Deleted {date}',
+      until: 'Can be restored until {date}',
+      expired: 'Can no longer be restored; its receipts are erased.',
     },
     entry: {
       newTitle: 'Add entry',
@@ -280,6 +289,7 @@ const de: typeof en = {
       overview: 'Übersicht',
       people: 'Personen',
       settings: 'Einstellungen',
+      trash: 'Papierkorb',
     },
     kind: {
       expense: 'Ausgabe',
@@ -312,8 +322,13 @@ const de: typeof en = {
       invalid: 'geht nicht auf',
       unreadable: 'Unlesbarer Eintrag',
       unreadableBadge: 'unlesbar',
-      deletedTitle: 'Gelöschte Einträge',
-      deletedBadge: 'gelöscht',
+    },
+    trash: {
+      hint: 'Gelöschte Einträge zählen nirgends. Stellst du einen wieder her, zählt er wieder.',
+      empty: 'Der Papierkorb ist leer.',
+      deletedOn: 'Gelöscht am {date}',
+      until: 'Wiederherstellbar bis {date}',
+      expired: 'Nicht mehr wiederherstellbar; seine Belege sind gelöscht.',
     },
     entry: {
       newTitle: 'Eintrag hinzufügen',

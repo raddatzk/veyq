@@ -143,6 +143,18 @@ of days for a trash.
   platform's compile sees. **Next time:** a phase that adds wire types runs `windows/run.py build` early, not last,
   and names a new nested wire class by what it is, never `Row`. The Linux build's Fedora step was SIGKILLed twice by
   the Docker VM's 7.7 GiB (rustc of the lib test) and passed on a third run unchanged — a host limit, not the change.
+- **Phase 3 (2026-12-07):** the web held to the plan with its own TypeScript, as decision 2 has it: `useMediaTrash`
+  gained what each tile says (its day from `purgeAfter`, a GPX track or music track as its kind's glyph with its sealed
+  name — the Map and Music tabs' naming, so a file name loses `.gpx` — never "Open item N") and a refused purge named per
+  reason; the Pot's *Trash* tab is `PotTrashPanel` over `domain/potTrash.ts` (the core's `PotTrash` rule twinned, not
+  drawn from it: the web's Pot is not on the core yet, ADR 0155), the live list lost its deleted section, and `PotTrash`
+  in the core lists newest deleted first. The words are twins of the apps' (`web.json`), and `entry_stale` is read from
+  the catalog for a stale row restore. A throwaway pass clicked it all (two photos, a track and a music track trashed;
+  each tile "Bis 6.1.2027"; one restored, the track purged; two Pot entries deleted, listed newest deleted first,
+  one restored from its row; a `READ` link's trash without Restore). What bit: nothing in the change — `pnpm run check`'s
+  one red is `formatVectors.test.ts`, the format vectors written under ICU 78 while this machine's Node 26.14 carries
+  ICU 79.1, red on any tree here. **Next time:** a phase whose check is red for the machine says so before the first
+  edit (a baseline run), so the red is not mistaken for the change's.
 - Left open for the owner by phase 2 (each built one way, a recommendation beside it in the hand-back): the header
   slot of `TRASH` (the menu); the media trash offered online only (its listing is never kept) while the Pot's opens
   offline too; the Pot trash's order (`deletedEntries`' by entry date, not newest deleted first); purge refusals named

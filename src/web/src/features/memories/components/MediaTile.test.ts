@@ -37,6 +37,20 @@ describe('MediaTile', () => {
     expect(w.find('.media-grid-tile-placeholder').exists()).toBe(false)
   })
 
+  // ADR 0163: a trashed GPX track or music track has no picture of its own: its kind's glyph and its name, no file icon
+  it('a medium drawn as its kind shows the glyph and its name (control: without one, the file icon)', () => {
+    const glyph = mount(MediaTile, {
+      props: { src: undefined, hasDerivatives: false, openLabel: 'Alpine loop', glyph: 'map', caption: 'Alpine loop' },
+      global: { plugins: [realI18n()] },
+    })
+    expect(glyph.find('.media-tile-kind').text()).toBe('Alpine loop')
+    expect(glyph.find('.media-tile-kind .veyq-icon').exists()).toBe(true)
+    expect(glyph.find('.media-grid-icon').exists()).toBe(false)
+    const file = mount(MediaTile, { props: { src: undefined, hasDerivatives: false, openLabel: 'Open item 1' }, global: { plugins: [realI18n()] } })
+    expect(file.find('.media-tile-kind').exists()).toBe(false)
+    expect(file.find('.media-grid-icon').exists()).toBe(true)
+  })
+
   it('a failed read under a thumbnail already shown (a donated upload preview) keeps the image', () => {
     const w = mount(MediaTile, {
       props: { src: 'blob:preview', hasDerivatives: true, openLabel: 'Open item 1', failed: true },

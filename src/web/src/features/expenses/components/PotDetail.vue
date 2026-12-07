@@ -2,7 +2,8 @@
 // An opened Pot (ADR 0108, docs/apps/expenses.md): the body under core's header (core's page draws it, ADR 0110 decision 10;
 // this contributes the Pot's share, move and delete, the rename of its name in place, and its currency as the subtitle), the ledger notice when the check finds a revision missing, and the tabs Entries /
 // Overview (the balances, the settle-up and the costs) — and Settings (the people, the currency, the categories) for whoever
-// may add or manage people or change the Pot's meta (owner 2026-11-04). Every control is `../rights.ts`' answer for the
+// may add or manage people or change the Pot's meta (owner 2026-11-04) — and Trash (its deleted entries, Restore on the row
+// for a writer; ADR 0163 decision 2) for every reader. Every control is `../rights.ts`' answer for the
 // viewer: a member and a share guest of a `READ` or `READ_WRITE` link get this very page with functions removed (inbox
 // #401) — a guest changes no currency or category, manages no people beyond adding and renaming, and reads no writer names (its read has
 // none, decision 3). Core's page of a link mounts this `detail` at the link's root and below it.
@@ -33,6 +34,7 @@ import EntriesPanel from './EntriesPanel.vue'
 import EntryEditor from './EntryEditor.vue'
 import OverviewPanel from './OverviewPanel.vue'
 import PeoplePanel from './PeoplePanel.vue'
+import PotTrashPanel from './PotTrashPanel.vue'
 import SettingsPanel from './SettingsPanel.vue'
 
 const props = defineProps<NodeDetailProps>()
@@ -127,6 +129,7 @@ function receiptSource(receipt: HeldReceipt) {
           <VeyqTab value="entries">{{ t('expenses.tabs.entries') }}</VeyqTab>
           <VeyqTab value="overview">{{ t('expenses.tabs.overview') }}</VeyqTab>
           <VeyqTab v-if="settingsTab" value="settings">{{ t('expenses.tabs.settings') }}</VeyqTab>
+          <VeyqTab value="trash">{{ t('expenses.tabs.trash') }}</VeyqTab>
         </VeyqTabList>
         <VeyqTabPanels>
           <template v-if="meta && ledger">
@@ -135,6 +138,9 @@ function receiptSource(receipt: HeldReceipt) {
             </VeyqTabPanel>
             <VeyqTabPanel value="overview">
               <OverviewPanel :session="session" :ledger="ledger" :meta="meta" :can-write="rights.writeEntries" :directory="directory" />
+            </VeyqTabPanel>
+            <VeyqTabPanel value="trash">
+              <PotTrashPanel :session="session" :ledger="ledger" :meta="meta" :can-write="rights.writeEntries" :directory="directory" @open="(entryId) => (editing = { entryId })" />
             </VeyqTabPanel>
           </template>
           <VeyqTabPanel v-if="settingsTab" value="settings">

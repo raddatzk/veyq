@@ -72,6 +72,11 @@ async function pick(...files: File[]) {
   input.dispatchEvent(new Event('change'))
   await flushPromises()
 }
+/** The Pot's Trash tab, where a deleted entry is listed (ADR 0163 decision 4). */
+async function openTrash(w: VueWrapper) {
+  await w.findAll('.veyq-tab').find((x) => x.text() === t('expenses.tabs.trash'))!.trigger('mousedown', { button: 0 })
+  await flushPromises()
+}
 async function openEntry(w: VueWrapper, id: string) {
   await w.find(`[data-entry="${id}"]`).trigger('click')
   await flushPromises()
@@ -225,6 +230,7 @@ describe('receipts in the entry dialog', () => {
     tombstone.purgeAfter = new Date(Date.now() + 86_400_000)
     const before = mountPot()
     await flushPromises()
+    await openTrash(before)
     await openEntry(before, DINNER)
     expect(buttonIn(dialog()!, t('expenses.entry.restore'))).toBeDefined()
     expect(dialog()!.textContent).toContain(t('expenses.entry.restorableUntil', { date: new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(tombstone.purgeAfter) }))
@@ -233,6 +239,7 @@ describe('receipts in the entry dialog', () => {
     tombstone.purgeAfter = new Date(Date.now() - 1000)
     const after = mountPot()
     await flushPromises()
+    await openTrash(after)
     await openEntry(after, DINNER)
     expect(dialog()!.textContent).toContain(t('words.entry_not_restorable'))
     expect(buttonIn(dialog()!, t('expenses.entry.restore'))).toBeUndefined()

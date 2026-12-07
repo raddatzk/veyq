@@ -432,6 +432,8 @@ function videoIdSet(list: readonly MediaItem[]): Set<string> {
 }
 const galleryVideoIds = computed(() => videoIdSet(items.value))
 const trashVideoIds = computed(() => videoIdSet(trashedItems.value))
+/** The day a trashed medium is erased, as the tile says it (the server's `purgeAfter`, ADR 0163 decision 5). */
+const trashDay = (d: Date) => d.toLocaleDateString(locale.value)
 
 const activeTab = ref<'gallery' | 'chapters' | 'map' | 'music' | 'beitraege' | 'trash'>('gallery') // local (the #fragment carries the tree path, cr-0031)
 // A member's tab switch keeps the page where it stands (`tabScroll.ts`): the row stays stuck, the tab opens where it was left.
@@ -1248,15 +1250,25 @@ watch(
                   :blocked="item.media.blocked"
                   :has-derivatives="hasDerivatives(item.media)"
                   :is-video="trashVideoIds.has(item.media.mediaId)"
-                  :open-label="t('media.openItem', { index: item.index + 1 })"
+                  :glyph="item.tile.kind === 'track' ? 'map' : item.tile.kind === 'music' ? 'music' : undefined"
+                  :caption="item.tile.label"
+                  :open-label="item.tile.kind === 'picture' ? t('media.openItem', { index: item.index + 1 }) : item.tile.label"
                   :selected="selectedTrash.has(item.media.mediaId)"
+                  :data-media-kind="item.tile.kind"
                   @open="toggleTrashSelect(item.media.mediaId)"
                 >
                   <template #overlay>
                     <label class="media-tile-check" :class="{ 'is-on': selectedTrash.has(item.media.mediaId) }">
-                      <input type="checkbox" :checked="selectedTrash.has(item.media.mediaId)" :aria-label="t('media.openItem', { index: item.index + 1 })" @click.stop @change="toggleTrashSelect(item.media.mediaId)" />
+                      <input
+                        type="checkbox"
+                        :checked="selectedTrash.has(item.media.mediaId)"
+                        :aria-label="item.tile.kind === 'picture' ? t('media.openItem', { index: item.index + 1 }) : item.tile.label"
+                        @click.stop
+                        @change="toggleTrashSelect(item.media.mediaId)"
+                      />
                       <VeyqIcon name="check" />
                     </label>
+                    <span v-if="item.tile.purgeAfter" class="memory-trash-until">{{ t('memory.trash.until', { date: trashDay(item.tile.purgeAfter) }) }}</span>
                     <button
                       type="button"
                       class="media-tile-menu"
@@ -1327,7 +1339,7 @@ watch(
       @close="locationEditorOpen = false"
     />
 
-    <!-- Confirm the irreversible purge (cr-0111): permanently deletes the trashed media NOW (bypasses the 30-day retention). -->
+    <!-- Confirm the irreversible purge (cr-0111): permanently deletes the trashed media NOW (before the retention's day). -->
     <VeyqDialog
       :visible="purgeConfirm !== null"
       :header="t('memory.trash.purgeConfirmTitle')"
@@ -1518,6 +1530,24 @@ watch(
 }
 .memory-trash-tile.is-selected :deep(.media-tile-img) {
   opacity: 0.92;
+}
+/* The day a trashed medium is erased, at the tile's foot: the guest's own-delete's surface scrim (`.share-own-delete`),
+   legible over any photo in either theme. Not a control: a click falls through to the tile's own button. */
+.memory-trash-until {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  max-width: calc(100% - 8px);
+  padding: 0.1rem 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-surface) 70%, transparent);
+  color: var(--app-text);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  backdrop-filter: blur(2px);
 }
 /* A guest's delete on its own photo (#361): the tile's mark toggle's look (MediaTile), at the opposite corner — a
    surface scrim legible over any photo in either theme; the danger tone on hover. (`MemoryShareBody` carries the same

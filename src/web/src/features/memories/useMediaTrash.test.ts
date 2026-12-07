@@ -267,6 +267,92 @@ describe('useMediaTrash — a restore the server refuses (inbox #432)', () => {
   })
 })
 
+describe('useMediaTrash — a purge the server refuses (cr-object-trash decision 5d)', () => {
+  it('confirmPurge names each refused purge with its reason, one error per reason, purges the rest, and re-lists', async () => {
+    vi.mocked(listTrash).mockResolvedValueOnce([item('a'), item('b'), item('c')]).mockResolvedValueOnce([item('b'), item('c')])
+    vi.mocked(originalBlobMeta).mockImplementation((_s, _k, m) => (m.mediaId === 'b' ? { v: 1, type: 'image/jpeg', name: 'b.jpg' } : null))
+    vi.mocked(purgeMedia).mockImplementation(async (_s, id) => {
+      if (id === 'b') throw refusal(409, 'scope_deleting')
+      if (id === 'c') throw new TypeError('Failed to fetch')
+    })
+    const { vm } = setup()
+    await vm.loadTrash()
+    await flushPromises()
+    vm.purgeConfirm = { ids: ['a', 'b', 'c'] }
+    await vm.confirmPurge()
+    await flushPromises()
+    expect(purgeMedia).toHaveBeenCalledTimes(3) // a refusal does not stop the rest
+    expect(toastError.mock.calls.map(([line]) => line)).toEqual([
+      'Not deleted for good: b.jpg. This space is being deleted.',
+      'Not deleted for good: Item 3. Please try again.',
+    ])
+    expect(listTrash).toHaveBeenCalledTimes(2)
+    expect(vm.trashedItems.map((i) => i.mediaId)).toEqual(['b', 'c'])
+  })
+
+  it('a purge where every medium went says nothing and does not re-list (control)', async () => {
+    vi.mocked(listTrash).mockResolvedValue([item('a'), item('b')])
+    const { vm } = setup()
+    await vm.loadTrash()
+    await flushPromises()
+    vm.purgeConfirm = { ids: ['a', 'b'] }
+    await vm.confirmPurge()
+    await flushPromises()
+    expect(toastError).not.toHaveBeenCalled()
+    expect(listTrash).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useMediaTrash — what each tile says (ADR 0163)', () => {
+  const ERASED = new Date('2026-12-31T10:00:00Z')
+  it('a GPX track and a music track are tiles of their kind by their sealed name; a photo is its picture; each says its day', async () => {
+    vi.mocked(listTrash).mockResolvedValue([
+      mediaItem({ mediaId: 'gpx', purgeAfter: ERASED }),
+      mediaItem({ mediaId: 'song', purgeAfter: ERASED }),
+      mediaItem({ mediaId: 'named-gpx', purgeAfter: ERASED }),
+      mediaItem({ mediaId: 'photo', purgeAfter: ERASED }),
+      mediaItem({ mediaId: 'unnamed-song' }),
+    ])
+    vi.mocked(originalBlobMeta).mockImplementation((_s, _k, m) =>
+      ({
+        gpx: { v: 1, type: 'application/gpx+xml', name: 'alpine-loop.gpx' },
+        'named-gpx': { v: 1, type: 'application/gpx+xml', name: 'track.gpx' },
+        song: { v: 1, type: 'audio/mpeg', name: 'Summer Song.mp3' },
+        photo: { v: 1, type: 'image/jpeg', name: 'beach.jpg' },
+        'unnamed-song': { v: 1, type: 'audio/mpeg' },
+      })[m.mediaId] ?? null,
+    )
+    vi.mocked(unsealMeta).mockImplementation((_s, _k, m) => (m.mediaId === 'named-gpx' ? { v: 1, trackName: 'Ridge walk' } : { v: 1, w: 100, h: 100 }))
+    const { vm } = setup()
+    await vm.loadTrash()
+    await flushPromises()
+    expect(vm.trashLayoutItems.map((i) => [i.id, i.tile.kind, i.tile.label])).toEqual([
+      ['gpx', 'track', 'alpine-loop'], // its file's name without `.gpx`, as the Map tab lists it
+      ['song', 'music', 'Summer Song'], // its title, as the Music tab lists it
+      ['named-gpx', 'track', 'Ridge walk'], // the name a member gave it
+      ['photo', 'picture', 'beach.jpg'],
+      ['unnamed-song', 'music', t('memory.trash.kindMusic')], // no name sealed: its kind, never "Item 5"
+    ])
+    expect(vm.trashLayoutItems.slice(0, 4).every((i) => i.tile.purgeAfter?.getTime() === ERASED.getTime())).toBe(true)
+    expect(vm.trashLayoutItems[4]!.tile.purgeAfter).toBeNull() // none served: the tile says no day
+  })
+
+  it('a refused restore names a track by its name, not its place (control: an unnamed photo by its place)', async () => {
+    vi.mocked(listTrash).mockResolvedValue([mediaItem({ mediaId: 'gpx' }), item('p')])
+    vi.mocked(originalBlobMeta).mockImplementation((_s, _k, m) => (m.mediaId === 'gpx' ? { v: 1, type: 'application/gpx+xml', name: 'alpine-loop.gpx' } : null))
+    vi.mocked(restoreMedia).mockRejectedValue(refusal(404, 'media_not_found'))
+    const { vm } = setup()
+    await vm.loadTrash()
+    await flushPromises()
+    vm.toggleSelectAllTrash()
+    await vm.restoreSelected()
+    await flushPromises()
+    expect(toastError.mock.calls.map(([line]) => line)).toEqual([
+      'Not restored: alpine-loop, Item 2. Already gone from this Memory, or you no longer have access.',
+    ])
+  })
+})
+
 // ADR 0105 (uc.memory.delete-media): the trash is the same windowed grid over the same thumbnail queue — the REAL
 // MediaGrid over the composable's tiles, its `window` wired as MemoryDetail wires it. A trash of 2,000 mounts about a
 // window, reads the thumbnails of that window only, and its select-all still selects all 2,000 by id. happy-dom lays

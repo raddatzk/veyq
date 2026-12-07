@@ -243,18 +243,25 @@ const en = {
       pictureNotice: 'The banner shows this photo or video. It stays when you delete it here.',
       pictureRemove: 'Remove the banner too',
     },
-    // The toolbar button in the level view that opens core's node trash (`node.trash.*`).
+    // A Memory's media trash, its Trash tab (uc.memory.delete-media, ADR 0163). Its window is the server's: each tile says
+    // its own day (`until`, from `purgeAfter`), never a number of days in the words (decision 5).
     trash: {
       title: 'Trash',
       empty: 'The trash is empty.',
-      hint: 'Deleted photos stay here for 30 days, then they are removed for good.',
+      hint: 'Deleted photos, videos and tracks wait here until the date shown. Restore one and it comes back where it was.',
+      until: 'Until {date}',
+      // A trashed medium with no picture of its own, named by its kind where no name was sealed.
+      kindTrack: 'GPX track',
+      kindMusic: 'Music track',
       restore: 'Restore',
       purge: 'Delete forever',
+      // A refused Delete forever names each medium with its reason (`buckets.deleteRefusedReason`), one line per reason.
+      purgeRefused: 'Not deleted for good: {names}. {reason}',
       selected: '{selected} of {visible} selected',
       selectAllVisible: 'Select all',
       deselectAll: 'Deselect all',
       purgeConfirmTitle: 'Delete forever?',
-      purgeConfirmBody: 'This photo will be permanently deleted and cannot be recovered. | These {count} photos will be permanently deleted and cannot be recovered.',
+      purgeConfirmBody: 'This item will be permanently deleted now. This cannot be undone. | These {count} items will be permanently deleted now. This cannot be undone.',
     },
     buckets: {
       title: 'Contributions',
@@ -657,14 +664,18 @@ const de: typeof en = {
     trash: {
       title: 'Papierkorb',
       empty: 'Der Papierkorb ist leer.',
-      hint: 'Gelöschte Fotos bleiben 30 Tage hier, danach werden sie endgültig entfernt.',
+      hint: 'Gelöschte Fotos, Videos und Tracks warten hier bis zum angezeigten Datum. Stellst du eines wieder her, kommt es dorthin zurück, wo es war.',
+      until: 'Bis {date}',
+      kindTrack: 'GPX-Track',
+      kindMusic: 'Musiktitel',
       restore: 'Wiederherstellen',
       purge: 'Endgültig löschen',
+      purgeRefused: 'Nicht endgültig gelöscht: {names}. {reason}',
       selected: '{selected} von {visible} ausgewählt',
       selectAllVisible: 'Alle auswählen',
       deselectAll: 'Alle abwählen',
       purgeConfirmTitle: 'Endgültig löschen?',
-      purgeConfirmBody: 'Dieses Foto wird endgültig gelöscht und kann nicht wiederhergestellt werden. | Diese {count} Fotos werden endgültig gelöscht und können nicht wiederhergestellt werden.',
+      purgeConfirmBody: 'Dieses Objekt wird jetzt endgültig gelöscht. Das lässt sich nicht rückgängig machen. | Diese {count} Objekte werden jetzt endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
     },
     buckets: {
       title: 'Beiträge',

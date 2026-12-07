@@ -197,6 +197,9 @@ export type MediaItem = {
    *  listing ([listTrash]); undefined for a live media. */
   deletedAt?: Date
   deletedBy?: string
+  /** When the retention purge erases this trashed media — the server's window, derived from [deletedAt] (ADR 0163
+   *  decision 5): the Trash tab says this day, never a number of days. Present only in the Trash tab listing. */
+  purgeAfter?: Date
   /** cr-0113: the uploader's opaque owner_key (`user:{id}` | `share:{id}`) — the buckets attribution the Beiträge
    *  tab groups by; undefined for a pre-buckets member row or the public-share viewer (no attribution). */
   ownerKey?: string
@@ -235,6 +238,7 @@ export function summaryToItem(s: MediaSummary, uploader?: UploaderOrigin): Media
     updatedAt: s.updatedAt,
     deletedAt: s.deletedAt ?? undefined,
     deletedBy: s.deletedBy ?? undefined,
+    purgeAfter: s.purgeAfter ?? undefined,
     ownerKey: s.ownerKey ?? undefined,
     bucketId: s.bucketId ?? undefined,
     uploader,
