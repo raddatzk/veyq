@@ -181,6 +181,19 @@ of days for a trash.
   first proves the app reaches the dev instance (`run-as app.veyq toybox nc -z 10.0.2.2 8080` does not prove it; the
   sign-in does) before anything is built on it; whether the app declares the permission (a LAN-mode server is a private
   address too) is handed back.
+- **Phase 5 (2026-12-07):** Apple held to the plan, on `SpaceTrash.swift`'s shape: the header's ⋯ *Trash* (an own
+  action now, where phase 2 left none) opens `MediaTrashSheet` (a `LazyVGrid` of square tiles, a tap selects, the
+  context menu offers Restore and Delete forever for one, the bar under the grid wraps to two rows where German does not
+  fit one, Delete forever asked with the ids handed in) and `PotTrashSheet` (Restore on a writer's row; a link's Pot
+  offers it beside Bookmark and Report through the guest actions, a `READ` guest's rows without Restore), each held by
+  its application's holding; the Pot page draws `PotModel.headerActions` now, lost its deleted section, and its trash
+  sheet is shown only by the front tab's page (a `TabView` keeps every tab's page alive, so a page behind would present
+  it twice). `DeletedEntrySheet` says the window by `expired`, as Android's. A throwaway pass clicked it all on an iOS 27
+  iPhone 17 simulator. What bit was the tooling, not the change: the project has no `Veyq` scheme (`-target Veyq`
+  builds), and the simulator tool refuses to type or paste, so every field was filled by tapping the on-screen keys and
+  the link through *Open a link*'s `PasteButton` over `simctl`'s pasteboard. The Mac was built, not clicked: a background
+  subagent gets no full-screen control. **Next time:** a pass that types plans for tapped keys (or `devlogin.py`'s
+  fills) from the start, and the Mac's click-through goes to a session that holds the screen.
 - Left open for the owner by phase 2 (each built one way, a recommendation beside it in the hand-back): the header
   slot of `TRASH` (the menu); the media trash offered online only (its listing is never kept) while the Pot's opens
   offline too; the Pot trash's order (`deletedEntries`' by entry date, not newest deleted first); purge refusals named
