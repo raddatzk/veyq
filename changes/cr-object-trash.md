@@ -194,6 +194,27 @@ of days for a trash.
   the link through *Open a link*'s `PasteButton` over `simctl`'s pasteboard. The Mac was built, not clicked: a background
   subagent gets no full-screen control. **Next time:** a pass that types plans for tapped keys (or `devlogin.py`'s
   fills) from the start, and the Mac's click-through goes to a session that holds the screen.
+- **Phase 6 (2026-12-07):** Linux held to the plan, on `core_ui/trash.rs`'s shape: the header's ⋯ *Trash* is a page's
+  window action now (`memory-trash`, `pot-trash`; a row's plan never holds it) opening `media_trash.rs` (an `AdwDialog`:
+  square tiles on the core's `TileGrid` through `tiles::framed`, the level tiles' width-following factored out; a tile
+  is the toggle, its check under it beside "Until {day}"; a right click or long press offers Restore and Delete forever
+  for one; an `ActionBar` acts on the selection; Delete forever asked in an `AdwAlertDialog`) and `pot_trash.rs` (a boxed
+  list newest deleted first, days, Restore on a writer's row, the reader's hint); a link's Pot offers *Trash* in the
+  guest's ⋯ menu beside Report (`hidden-when` its action is disabled), a `READ` guest's rows without Restore. The header
+  learns the page whose own entries join its plan through one `header::Own` (file, gallery, kept link or Pot) instead of
+  three positional ids, so `HeaderFacts.pot` is sent. The Pot's live list lost its deleted section, and
+  `entry_history` had the `READ`-guest bug too (`restorable` chose the window's sentence): it says the window by the
+  trash row's `expired` now. A throwaway pass clicked it all in the Broadway harness. What bit: (1)
+  `validate_mobile_platform_guidelines` refused the tile's check laid over the picture (`linux-floating-button`), and (2)
+  a portrait picture's natural height stretched the first grid's tiles — both answered by what `tiles.rs` already did
+  (the check beside the line, the tile the toggle, the core's frame), plus a picture cut to its middle square. (3) The
+  Fedora step's rustc was SIGKILLed on the baseline and the first build, green on the next run unchanged (the host's
+  7.7 GiB, as phase 2 met). (4) Broadway: a header menu's item clicked in a new page's batch, after the popover opened in
+  the batch before, did nothing — open and click in one batch. Root cause of (1) and (2): the tile was drawn from
+  Android's sheet before reading how Linux draws a selectable tile. **Next time:** a new Linux grid starts from
+  `tiles.rs`, not from another platform's look. Found for phase 8: `entry_delete_confirm` still says an entry "can be
+  restored from the deleted entries" (the place is the trash now), and `entry_deleted_hint` tells a `READ` reader
+  "Restoring it counts it again" in the deleted entry's dialog — decision 6c's question again (all four apps and the web's `EntryEditor.vue` name it, by `grep`).
 - Left open for the owner by phase 2 (each built one way, a recommendation beside it in the hand-back): the header
   slot of `TRASH` (the menu); the media trash offered online only (its listing is never kept) while the Pot's opens
   offline too; the Pot trash's order (`deletedEntries`' by entry date, not newest deleted first); purge refusals named
