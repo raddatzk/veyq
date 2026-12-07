@@ -1,7 +1,8 @@
 //! A Memory's lightbox (core's `Lightbox`; ADR 0123's Consequences, the Linux app), GNOME's way, as Loupe shows a
 //! picture: an `AdwNavigationPage` pushed over the gallery, the medium over black, its header bar with the position as its
-//! title and the medium's name under it, Previous and Next at its start, Slideshow, Details, Save and Move to trash at its
-//! end, with the heart and Report beside them (ADR 0149 decisions 4 and 6) — each only where the core offers it. The
+//! title and the medium's name under it, Slideshow, Details, Save and Move to trash at its
+//! end, with the heart and Report beside them (ADR 0149 decisions 4 and 6) — each only where the core offers it; Previous
+//! and Next round over the medium's left and right edge, as Loupe's, never in the header bar beside Back. The
 //! mark is the heart a member toggles here (`Lightbox.Mark`; a tile shows it as a badge, no button), what did not land said
 //! as a toast; *Report* opens core's report sheet for the photo or the video (`Lightbox.Report`). A picture zooms in its own scroll (Ctrl+wheel, a pinch, `+`, `-`, `0`); ←
 //! and → and a swipe page; Escape goes back. A video shows its poster with Play — it never plays by itself — and plays
@@ -9,7 +10,7 @@
 //! details are an `AdwDialog` of rows (`Lightbox.Details`); Save writes the original where GTK's save dialog says
 //! (`Medium.Save`, the file page's progress toast with Cancel). The slideshow's clock is the core's.
 //!
-//! While the account's player holds a queue its compact controls sit in the header bar after Previous and Next — the
+//! While the account's player holds a queue its compact controls sit at the header bar's start, after Back — the
 //! track's title, Previous, Play or Pause, Next (`LightboxShown.music`, the `Player.*` calls; ADR 0142 decision 5) — and
 //! a video playing here interrupts the music until it stops (`Lightbox.Video`, decision 13).
 //!
@@ -97,8 +98,21 @@ impl Lightbox {
             b.update_property(&[gtk::accessible::Property::Label(label)]);
             b
         };
-        let previous = icon("go-previous-symbolic", &words::memory_previous());
-        let next = icon("go-next-symbolic", &words::memory_next());
+        // Previous and Next on the medium's two edges, round over it (Loupe's): in the header bar they stood beside Back,
+        // three chevrons in a row of which the first leaves (the owner, 2026-12-07)
+        let edge = |name: &str, label: &str, side: gtk::Align| {
+            let b = icon(name, label);
+            for class in ["osd", "circular", "veyq-lightbox-page"] {
+                b.add_css_class(class);
+            }
+            b.set_halign(side);
+            b.set_valign(gtk::Align::Center);
+            b.set_margin_start(12);
+            b.set_margin_end(12);
+            b
+        };
+        let previous = edge("go-previous-symbolic", &words::memory_previous(), gtk::Align::Start);
+        let next = edge("go-next-symbolic", &words::memory_next(), gtk::Align::End);
         let slideshow = icon("media-playback-start-symbolic", &words::memory_slideshow_start());
         let shuffle_words = words::memory_slideshow_shuffle();
         let shuffle = gtk::ToggleButton::builder().icon_name("media-playlist-shuffle-symbolic").tooltip_text(&shuffle_words).visible(false).build();
@@ -129,8 +143,6 @@ impl Lightbox {
         }
         let bar = adw::HeaderBar::new();
         bar.set_title_widget(Some(&title));
-        bar.pack_start(&previous);
-        bar.pack_start(&next);
         bar.pack_start(&music);
         for b in [&report, &trash, &save, &details, &mark] {
             bar.pack_end(b);
@@ -139,9 +151,13 @@ impl Lightbox {
         bar.pack_end(&slideshow);
         let stage = gtk::Box::builder().orientation(gtk::Orientation::Vertical).hexpand(true).vexpand(true).build();
         stage.add_css_class("veyq-lightbox");
+        // the two buttons over the stage, which is redrawn per medium beneath them
+        let over = gtk::Overlay::builder().child(&stage).build();
+        over.add_overlay(&previous);
+        over.add_overlay(&next);
         let view = adw::ToolbarView::new();
         view.add_top_bar(&bar);
-        view.set_content(Some(&stage));
+        view.set_content(Some(&over));
         let page = adw::NavigationPage::builder().child(&view).title(words::memory_details()).can_pop(true).build();
         let inner = Rc::new(Inner {
             id: Cell::new(None),
@@ -371,9 +387,9 @@ impl Inner {
         self.title.set_title(&glib_escape(&position));
         self.title.set_subtitle(&glib_escape(&name));
         self.page.set_title(&name);
-        // paging goes round the ends: only a single medium has nowhere to page
-        self.previous.set_sensitive(s.can_page);
-        self.next.set_sensitive(s.can_page);
+        // paging goes round the ends: only a single medium has nowhere to page, and shows neither
+        self.previous.set_visible(s.can_page);
+        self.next.set_visible(s.can_page);
         let playing = s.slideshow == Some(SlideshowState::Playing);
         self.slideshow.set_visible(s.can_page);
         self.shuffle.set_visible(s.can_shuffle);
@@ -806,7 +822,8 @@ fn message(text: &str, icon: &str) -> gtk::Widget {
     page.upcast()
 }
 
-/// The lightbox's stage over black, as a photo viewer shows a picture (Loupe's), once per display.
+/// The lightbox's stage over black, as a photo viewer shows a picture (Loupe's), and its paging buttons Loupe's size,
+/// once per display.
 fn style_once() {
     thread_local!(static DONE: Cell<bool> = const { Cell::new(false) });
     if DONE.with(|d| d.replace(true)) {
@@ -814,6 +831,6 @@ fn style_once() {
     }
     let Some(display) = gdk::Display::default() else { return };
     let css = gtk::CssProvider::new();
-    css.load_from_string(".veyq-lightbox { background-color: black; color: white; }");
+    css.load_from_string(".veyq-lightbox { background-color: black; color: white; } .veyq-lightbox-page { min-width: 42px; min-height: 42px; }");
     gtk::style_context_add_provider_for_display(&display, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION);
 }
