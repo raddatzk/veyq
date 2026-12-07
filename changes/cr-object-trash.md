@@ -122,3 +122,23 @@ of days for a trash.
   plan against the answer.
 - A throwaway probe's `rm` met the interactive `rm -i` alias again (changes/README already names it) and left the file
   until `rm -f`; `git status --short` before the commit caught it.
+- **Phase 2 (2026-12-07):** the core held to the plan: `MediaTrash` (the listing paged with `state=trashed`, newest
+  deleted first, the selection, Restore and a confirmed Delete forever with a refusal named per reason, re-listed after
+  one), `PotTrash` over `PotView.deletedEntries` through `PotModel.restore`, `HeaderAction.TRASH` and the bridge's
+  `MediaTrash.*` / `PotTrash.*`; a live throwaway listed, restored and purged two photos (`LiveMediaTrashTest`). What
+  bit was outside the model: (1) the bridge's generated names. Two new nested `Row` classes renamed the space trash's
+  generated `Row` to `TrashShownRow` (`Bindings.rustNames`: the last part, or the last two where it is taken twice),
+  and only Windows' `TrashDialog.cs` named it — every JVM test, the Linux build and the guards stayed green; the
+  Windows build alone caught it. They are `TrashedMedium` / `TrashedEntry` now. (2) A new `Call` field the C# makes
+  `required` (`HeaderFacts.pot`) is red only in the Windows build, too. (3) `validate_mobile_ui_direction.py` failed
+  closed on the two new wire prefixes, as designed (`MediaTrash` → memories, `PotTrash` → expenses). Root cause of (1)
+  and (2): a wire change's blast radius reaches a platform's hand-written code by generated name, which only that
+  platform's compile sees. **Next time:** a phase that adds wire types runs `windows/run.py build` early, not last,
+  and names a new nested wire class by what it is, never `Row`. The Linux build's Fedora step was SIGKILLed twice by
+  the Docker VM's 7.7 GiB (rustc of the lib test) and passed on a third run unchanged — a host limit, not the change.
+- Left open for the owner by phase 2 (each built one way, a recommendation beside it in the hand-back): the header
+  slot of `TRASH` (the menu); the media trash offered online only (its listing is never kept) while the Pot's opens
+  offline too; the Pot trash's order (`deletedEntries`' by entry date, not newest deleted first); purge refusals named
+  as restore refusals are (the web only re-lists); `PotView.Shown.deleted` and each app's deleted section kept until
+  that app's phase; the header's Trash entry a no-op on Android, Linux and Windows until their phases (Apple draws
+  none), and a Pot's `HeaderFacts.pot` sent by no desktop yet.
