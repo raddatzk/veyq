@@ -953,7 +953,7 @@ impl Shell {
             // a kept link's page already open (its header opened anew: renamed): its model's id joins the new header
             let kept = self.bookmark.borrow().as_ref().filter(|p| crate::core_ui::bookmark_page::same_node(&p.node, node)).and_then(BookmarkPage::id);
             if let Some(bookmark) = kept {
-                header.facts(Some(Facts { can_write: true, has_content: true }), None, None, Some(bookmark));
+                header.facts(Some(Facts { can_write: true, has_content: true }), crate::core_ui::header::Own::Bookmark(bookmark));
             }
             // a held rename opened: its node's rename asks again with the name the person gave offline
             let pending = self.pending_rename.borrow().as_ref().filter(|(id, _)| *id == node.node_id).map(|(_, name)| name.clone());
@@ -1066,7 +1066,7 @@ impl Shell {
                     if let Some(held) = held.upgrade()
                         && let Some(h) = held.borrow().as_ref()
                     {
-                        h.facts(Some(Facts { can_write: true, has_content: true }), None, None, Some(bookmark));
+                        h.facts(Some(Facts { can_write: true, has_content: true }), crate::core_ui::header::Own::Bookmark(bookmark));
                     }
                 }));
             }
@@ -1177,11 +1177,11 @@ impl Shell {
             toasts: self.toasts.clone(),
             nav: self.nav.clone(),
             start: self.page_start.clone(),
-            facts: Rc::new(move |facts, file, gallery| {
+            facts: Rc::new(move |facts, own| {
                 if let Some(held) = held.upgrade()
                     && let Some(h) = held.borrow().as_ref()
                 {
-                    h.facts(facts, file, gallery, None);
+                    h.facts(facts, own);
                     return true;
                 }
                 false

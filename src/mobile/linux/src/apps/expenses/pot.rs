@@ -8,9 +8,11 @@
 //! the Pot is shown (`STARTED`, `scenePhase`): the watch is dropped when either ends, which stops the poll. Refresh
 //! (`Pot.Refresh`) is the header bar's button and F5 / Ctrl+R (`win.pot-refresh`, the shell's). A settle-up row is
 //! recorded (`Pot.Record`, dated the core's today) after an `AdwAlertDialog` asked, one row or all; an entry opens the
-//! entry editor ([crate::apps::expenses::entry_editor], which holds its history), a deleted one its history and restore
-//! ([crate::apps::expenses::entry_history]); "Add entry" is the shell's header bar's creating action ([PotPage::add_entry]). Its download (`Pot.Download`) goes where GTK's save
-//! dialog says, under the name the core gives (`Pot.ArchiveName`); the core writes the file (ADR 0137 decision 3).
+//! entry editor ([crate::apps::expenses::entry_editor], which holds its history); "Add entry" is the shell's header bar's
+//! creating action ([PotPage::add_entry]). The deleted entries are not in the list: they are the Pot's trash
+//! ([crate::apps::expenses::pot_trash], ADR 0163 decision 4), the header's ⋯ *Trash* ([PotPage::open_trash]). Its download
+//! (`Pot.Download`) goes where GTK's save dialog says, under the name the core gives (`Pot.ArchiveName`); the core writes
+//! the file (ADR 0137 decision 3).
 //!
 //! A link's guest has no shell bar, so the page holds the places itself there ([PotPage::own_places], #1035): Entries and
 //! Overview, as Android's and Apple's guest Pot. The web gives a writing guest a Settings tab of its people (add, rename);
@@ -32,8 +34,8 @@ use crate::bridge::{self, Watch, wire::Answer, wire::BarTab, wire::Call, wire::O
 use crate::core_ui::home::glib_escape;
 use crate::core_ui::{avatars, said, words};
 
-/// What a Pot page tells of each read: whether it takes writes.
-type OnRead = Box<dyn Fn(bool, bool)>;
+/// What a Pot page tells of each read: whether it takes writes, whether it offers *Add entry*, and its id in the core.
+type OnRead = Box<dyn Fn(bool, bool, i64)>;
 
 /// The Pot on screen: opened in the core when made, closed when dropped.
 pub struct PotPage {
@@ -201,6 +203,12 @@ impl PotPage {
         crate::apps::expenses::entry_editor::open(&self.inner.window, pot, None, &self.inner.toasts);
     }
 
+    /// The Pot's trash (the header's ⋯ *Trash*, a guest's from its ⋯ menu): its deleted entries in a dialog.
+    pub fn open_trash(&self) {
+        let Some(pot) = self.inner.id.get() else { return };
+        crate::apps::expenses::pot_trash::open(&self.inner.window, pot, &self.inner.toasts);
+    }
+
     /// Reads the Pot again now (Refresh, F5 / Ctrl+R); what changed arrives on its watch.
     pub fn refresh(&self) {
         let Some(pot) = self.inner.id.get() else { return };
@@ -218,8 +226,8 @@ impl PotPage {
     }
 
     /// [f] is told whether the Pot takes writes and whether *Add entry* is offered (the core's `canWrite`,
-    /// `offersEntries`), each time its view is read.
-    pub fn on_read(&self, f: impl Fn(bool, bool) + 'static) {
+    /// `offersEntries`), and the Pot's id in the core, each time its view is read.
+    pub fn on_read(&self, f: impl Fn(bool, bool, i64) + 'static) {
         *self.inner.read.borrow_mut() = Some(Box::new(f));
     }
 
@@ -266,8 +274,8 @@ async fn follow(weak: Weak<Inner>, updates: async_channel::Receiver<Result<Updat
                     eprintln!("veyq: pot offline: as of {:?}, failure {}", offline.as_of, failure.as_deref().unwrap_or("-"));
                 }
                 *inner.failure.borrow_mut() = failure;
-                if let (Some(view), Some(read)) = (state.as_ref().and_then(|s| s.view.as_ref()), inner.read.borrow().as_ref()) {
-                    read(view.can_write, view.offers_entries);
+                if let (Some(view), Some(read), Some(pot)) = (state.as_ref().and_then(|s| s.view.as_ref()), inner.read.borrow().as_ref(), inner.id.get()) {
+                    read(view.can_write, view.offers_entries, pot);
                 }
                 *inner.state.borrow_mut() = state;
                 inner.draw();
@@ -379,26 +387,18 @@ impl Inner {
         } else {
             let group = adw::PreferencesGroup::new();
             for e in &view.entries {
-                group.add(&self.entry_row(e, false));
+                group.add(&self.entry_row(e));
             }
             content.append(&group);
         }
-        if !view.deleted.is_empty() {
-            let deleted = adw::PreferencesGroup::builder().title(words::entries_deleted_title()).build();
-            for e in &view.deleted {
-                deleted.add(&self.entry_row(e, true));
-            }
-            content.append(&deleted);
-        }
+        // the deleted entries are the Pot's trash, a dialog of the header's Trash (ADR 0163 decision 4), never this list
     }
 
-    /// An entry's row, opened to the editor (a deleted one's to its history and restore).
-    fn entry_row(self: &Rc<Self>, e: &ShownEntry, deleted: bool) -> adw::ActionRow {
+    /// An entry's row, opened to the editor.
+    fn entry_row(self: &Rc<Self>, e: &ShownEntry) -> adw::ActionRow {
         let title = e.row.title.clone().unwrap_or_else(words::pot_transfer);
         let row = adw::ActionRow::builder().title(glib_escape(&title)).subtitle(glib_escape(&said::line(&e.line))).activatable(true).build();
-        if deleted {
-            row.add_suffix(&suffix(&words::entries_deleted_badge(), &["caption", "dim-label"]));
-        } else if let Some(b) = &e.badge {
+        if let Some(b) = &e.badge {
             row.add_suffix(&suffix(&said::notice(&b.notice), if b.danger { &["caption", "error"] } else { &["caption", "dim-label"] }));
         }
         // made offline and not sent yet (ADR 0153 decision 5): the core's *Not sent* mark
@@ -410,15 +410,11 @@ impl Inner {
             row.add_suffix(&suffix(amount, &["numeric"]));
         }
         row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
-        let (w, id, amount) = (Rc::downgrade(self), e.row.id.clone(), e.amount_text.clone());
+        let (w, id) = (Rc::downgrade(self), e.row.id.clone());
         row.connect_activated(move |_| {
             let Some(i) = w.upgrade() else { return };
             let Some(pot) = i.id.get() else { return };
-            if deleted {
-                crate::apps::expenses::entry_history::open(&i.window, pot, &id, &title, amount.as_deref(), &i.toasts);
-            } else {
-                crate::apps::expenses::entry_editor::open(&i.window, pot, Some(&id), &i.toasts);
-            }
+            crate::apps::expenses::entry_editor::open(&i.window, pot, Some(&id), &i.toasts);
         });
         row
     }

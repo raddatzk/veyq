@@ -1,9 +1,11 @@
 //! An entry's history (the web's `EntryHistory.vue`), GNOME's way: an `AdwDialog` headed by the entry's title and
 //! amount, listing every revision the Pot holds, newest first — what it said, who wrote it and when (`Pot.History`, each
-//! line the core's `historyLine`). A deleted entry says so, until when it can be restored (its receipts' erasure, read
-//! on the core's clock) and offers Restore (`Pot.Restore`); the dialog closes once the restore was stored, and a
-//! refusal is a toast in it. A deleted entry's row opens this dialog; a live entry's opens the entry editor
-//! ([crate::apps::expenses::entry_editor]), which takes the same list as its history page ([page]).
+//! line the core's `historyLine`). A deleted entry says so, until when it can be restored (its receipts' erasure) — by
+//! the window, whoever looks: a `READ` guest within it is told until when, not that it can no longer be (the trash row's
+//! `expired`, on the core's clock) — and offers a writer Restore (`Pot.Restore`); the dialog closes once the restore was
+//! stored, and a refusal is a toast in it. A row of the Pot's trash ([crate::apps::expenses::pot_trash]) opens this
+//! dialog; a live entry's opens the entry editor ([crate::apps::expenses::entry_editor]), which takes the same list as its
+//! history page ([page]).
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -20,9 +22,9 @@ struct Inner {
     toasts: adw::ToastOverlay,
 }
 
-/// Opens entry [entry]'s history in Pot [pot] over [parent]: [title] and [amount] head it; [said] takes the restore's
-/// outcome once the dialog closed.
-pub fn open(parent: &impl IsA<gtk::Widget>, pot: i64, entry: &str, title: &str, amount: Option<&str>, said: &adw::ToastOverlay) {
+/// Opens entry [entry]'s history in Pot [pot] over [parent]: [title] and [amount] head it, [expired] whether its window
+/// has passed (its trash row's); [said] takes the restore's outcome once the dialog closed.
+pub fn open(parent: &impl IsA<gtk::Widget>, pot: i64, entry: &str, title: &str, amount: Option<&str>, said: &adw::ToastOverlay, expired: bool) {
     let bar = adw::HeaderBar::new();
     bar.set_title_widget(Some(&adw::WindowTitle::new(title, amount.unwrap_or_default())));
     let content = gtk::Box::new(gtk::Orientation::Vertical, 18);
@@ -46,7 +48,7 @@ pub fn open(parent: &impl IsA<gtk::Widget>, pot: i64, entry: &str, title: &str, 
         held.borrow_mut().take();
     });
     dialog.present(Some(parent));
-    load(&inner, pot, entry, said);
+    load(&inner, pot, entry, said, expired);
 }
 
 /// Entry [entry]'s history in Pot [pot] as a page of the entry editor's navigation (ADR 0123's Consequences, Expenses whole); [toasts] the
@@ -70,11 +72,12 @@ pub fn page(pot: i64, entry: &str, toasts: &adw::ToastOverlay) -> adw::Navigatio
     page.connect_hidden(move |_| {
         held.borrow_mut().take();
     });
-    load(&inner, pot, entry, toasts);
+    // a live entry's: it has no window
+    load(&inner, pot, entry, toasts, false);
     page
 }
 
-fn load(inner: &Rc<Inner>, pot: i64, entry: &str, said: &adw::ToastOverlay) {
+fn load(inner: &Rc<Inner>, pot: i64, entry: &str, said: &adw::ToastOverlay, expired: bool) {
     let (w, entry, said) = (Rc::downgrade(inner), entry.to_owned(), said.clone());
     glib::spawn_future_local(async move {
         let answered = bridge::call(&Call::PotHistory { pot, entry: entry.clone() }).await.map(|(a, _)| a);
@@ -82,7 +85,7 @@ fn load(inner: &Rc<Inner>, pot: i64, entry: &str, said: &adw::ToastOverlay) {
         match answered {
             Ok(Answer::EntryHistory { rows, deleted, restorable, until_text: until, .. }) => {
                 eprintln!("veyq: entry history: {} revision(s), deleted {deleted}, restorable {restorable}", rows.len());
-                i.show(&rows, deleted, restorable, until, pot, &entry, &said);
+                i.show(&rows, deleted, restorable, expired, until, pot, &entry, &said);
             }
             other => {
                 eprintln!("veyq: Pot.History answered {other:?}");
@@ -96,14 +99,15 @@ fn load(inner: &Rc<Inner>, pot: i64, entry: &str, said: &adw::ToastOverlay) {
 
 impl Inner {
     #[allow(clippy::too_many_arguments)]
-    fn show(self: &Rc<Self>, rows: &[HistoryShown], deleted: bool, restorable: bool, until: Option<String>, pot: i64, entry: &str, said: &adw::ToastOverlay) {
+    fn show(self: &Rc<Self>, rows: &[HistoryShown], deleted: bool, restorable: bool, expired: bool, until: Option<String>, pot: i64, entry: &str, said: &adw::ToastOverlay) {
         while let Some(child) = self.content.first_child() {
             self.content.remove(&child);
         }
         if deleted {
             let mut lines = vec![words::entry_deleted_hint()];
             match until {
-                Some(t) if restorable => lines.push(words::entry_restorable_until(&t)),
+                // a reader is told the window too, as the trash's row tells it: only past it can it no longer be restored
+                Some(t) if !expired => lines.push(words::entry_restorable_until(&t)),
                 Some(_) => lines.push(words::entry_not_restorable()),
                 None => {}
             }

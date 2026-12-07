@@ -1,14 +1,15 @@
 //! Memories on Linux (ADR 0079's first application; ADR 0154 decision 3): a Memory's or a chapter's page ([memory_page])
 //! with its [banner], its participants and capture time ([curation]), its facts line ([memory_facts]), its filter
-//! ([gallery_filter]), its [lightbox], its Music view ([music_view]), its Map view ([memory_map_view]) and its
-//! Contributions view ([contributions]); the bar's Map tab ([memories_map]); New Memory ([memory_create]); and its section
-//! of a person's profile ([person_memories]). [register] hands each to the core UI's registry.
+//! ([gallery_filter]), its [lightbox], its Music view ([music_view]), its Map view ([memory_map_view]), its
+//! Contributions view ([contributions]) and its media trash ([media_trash]); the bar's Map tab ([memories_map]); New
+//! Memory ([memory_create]); and its section of a person's profile ([person_memories]). [register] hands each to the core UI's registry.
 pub mod banner;
 pub mod contributions;
 pub mod curation;
 pub mod dates;
 pub mod gallery_filter;
 pub mod lightbox;
+pub mod media_trash;
 pub mod memories_map;
 pub mod memory_create;
 pub mod memory_facts;
@@ -29,14 +30,14 @@ use crate::bridge::{self, wire::ApplicationId, wire::Call, wire::Create, wire::F
     wire::ReceivedPageKind, wire::ShellShown};
 use crate::core_ui::home::glib_escape;
 use crate::core_ui::registry::{ApplicationList, ApplicationUi, CreateDialog, Frame, GuestFrame, GuestPage, KindPage, Page, PersonSection, Registry};
-use crate::core_ui::{create_action, said, words};
+use crate::core_ui::{create_action, header, said, words};
 
 /// Memories' kinds and its application into [registry].
 pub fn register(registry: &mut Registry) {
     registry.kind(ApplicationId::Memories, &["MEMORY", "CHAPTER"], KindPage {
         body,
         guest: Some(GuestPage { kind: ReceivedPageKind::Gallery, body: guest }),
-        actions: &["memory-upload", "memory-music", "memory-banner"],
+        actions: &["memory-upload", "memory-music", "memory-banner", "memory-trash"],
         refreshes: true,
         facts_later: false,
     });
@@ -66,13 +67,14 @@ impl Page for Gallery {
         true
     }
 
-    /// The header's own "Add photos" (`win.memory-upload`, a guest's own write), music action (`win.memory-music`) and
-    /// banner (`win.memory-banner`).
+    /// The header's own "Add photos" (`win.memory-upload`, a guest's own write), music action (`win.memory-music`),
+    /// banner (`win.memory-banner`) and trash (`win.memory-trash`, ADR 0163: [media_trash]).
     fn act(&self, action: &str, _window: &gtk::Window, _toasts: &adw::ToastOverlay) {
         match action {
             "memory-upload" | "add" => self.0.add(),
             "memory-music" => self.0.music(),
             "memory-banner" => self.0.edit_banner(),
+            "memory-trash" => self.0.open_trash(),
             _ => {}
         }
     }
@@ -99,7 +101,7 @@ fn body(o: &ObjectRef, frame: &Frame) -> Box<dyn Page> {
         if let Some(add) = add.upgrade() {
             add.set_visible(offers_chapter(shown));
         }
-        if told.get() != Some(gallery) && facts(Some(Facts { can_write: true, has_content: true }), None, Some(gallery)) {
+        if told.get() != Some(gallery) && facts(Some(Facts { can_write: true, has_content: true }), header::Own::Gallery(gallery)) {
             told.set(Some(gallery));
         }
     });

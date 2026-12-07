@@ -8,8 +8,9 @@
 //! An opened link is a [ReceivedView]: a screen above the shell (the window's content while it stands, [present]) with its
 //! own header — *Back* inside the link, at its root a question first (`link_leave_*`: the key lives only in memory), the
 //! root's or the page's name with the link's host, and a menu with *Keep* (signed in: a space picked, the personal space
-//! first), *Report shared content* (to the link's own operator) and *Not you?* —, no sidebar, no bar. Behind the gates
-//! (the password, the terms, the note — each the core's `ShareGates` state) it shows the member's own page of the kind
+//! first), the page's own *Trash* where it offers one (a Pot's, to every reader: ADR 0163), *Report shared content* (to
+//! the link's own operator) and *Not you?* —, no sidebar, no bar. Behind the gates (the password, the terms, the note —
+//! each the core's `ShareGates` state) it shows the member's own page of the kind
 //! with a guest's rights: a level's rows, the page its kind's application registered for a guest
 //! ([crate::core_ui::registry::GuestPage]: a file's, a Memory's, a Pot's) over the models the core registered for the
 //! link (`ReceivedPage`), or a WRITE_ONLY guest's page (its files added by path, what it sent in this visit). A kept link's page shows the same view in place
@@ -280,6 +281,8 @@ struct Inner {
     /// A file's *Download* (Save a copy) and its *Replace*, where the file offers them.
     save: gtk::Button,
     replace: gtk::Button,
+    /// The page's own trash in the menu (`received.trash`): enabled by the page where it offers one, its item hidden else.
+    trash: gio::SimpleAction,
     /// The core's name dialog while it asks the guest's name at a write (`ReceivedShown.naming`).
     naming: RefCell<Option<adw::AlertDialog>>,
     menu: gtk::MenuButton,
@@ -370,6 +373,9 @@ impl ReceivedView {
         root.set_child(Some(&nav));
         let actions = gio::SimpleActionGroup::new();
         root.insert_action_group("received", Some(&actions));
+        let trash = gio::SimpleAction::new("trash", None);
+        trash.set_enabled(false);
+        actions.add_action(&trash);
         let inner = Rc::new(Inner {
             received,
             mode,
@@ -385,6 +391,7 @@ impl ReceivedView {
             select_syncing: Cell::new(false),
             save,
             replace,
+            trash,
             naming: RefCell::new(None),
             menu,
             actions,
@@ -508,6 +515,15 @@ impl Inner {
         add("keep", Rc::new(|i| i.keep()));
         add("report", Rc::new(|i| i.report()));
         add("not-you", Rc::new(|i| i.ask_not_you()));
+        // the page's own trash (a Pot's): the page opens it
+        let w = Rc::downgrade(self);
+        self.trash.connect_activate(move |_, _| {
+            if let Some(i) = w.upgrade()
+                && let Some(p) = i.held.borrow().as_ref()
+            {
+                p.act("trash", &i.window, &i.root);
+            }
+        });
         // a level's New: the core asks the guest's name at the write (`GuestLevel.createFolder`, `uploadAsking`)
         add("new-folder", Rc::new(|i| i.new_folder()));
         add("upload-files", Rc::new(|i| i.pick_and_upload()));
@@ -604,6 +620,10 @@ impl Inner {
             menu.append(Some(&words::link_keep()), Some("received.keep"));
         }
         if o.report {
+            // the page's own trash, shown only while the page enables it (GMenu's `hidden-when`)
+            let trash = gio::MenuItem::new(Some(&words::trash_title()), Some("received.trash"));
+            trash.set_attribute_value("hidden-when", Some(&"action-disabled".to_variant()));
+            menu.append_item(&trash);
             menu.append(Some(&words::bookmark_report_share()), Some("received.report"));
         }
         if o.not_you {
@@ -623,6 +643,7 @@ impl Inner {
         for w in [self.add.upcast_ref::<gtk::Widget>(), self.new.upcast_ref(), self.select.upcast_ref(), self.save.upcast_ref(), self.replace.upcast_ref()] {
             w.set_visible(false);
         }
+        self.trash.set_enabled(false);
         match s.gate {
             ReceivedGate::Loading => self.set_content(&spinner()),
             ReceivedGate::Refused => {
@@ -811,6 +832,7 @@ impl Inner {
                     add: self.add.clone(),
                     save: self.save.clone(),
                     replace: self.replace.clone(),
+                    trash: self.trash.clone(),
                 };
                 let Some(page) = (g.body)(p, &frame) else { return };
                 self.set_content(&page.widget());

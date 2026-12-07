@@ -12,8 +12,9 @@
 //! ([crate::core_ui::cover]), whose words follow the core's state (Set cover, or Change cover where the node has one).
 //!
 //! Every entry of the plan is drawn, in its order (ADR 0154 decision 2): core's own and the page's — a gallery's *Add
-//! photos*, its music and its banner, a file's Replace, a kept link's *Open on its own page* and *Report shared content*
-//! (the page tells its id, [Header::facts]) — each one [HeaderAction] whose doing is one exhaustive match ([Inner::act]);
+//! photos*, its music, its banner and its trash, a Pot's trash, a file's Replace, a kept link's *Open on its own page* and
+//! *Report shared content* (the page tells its id, [Header::facts] with its [Own]) — each one [HeaderAction] whose doing
+//! is one exhaustive match ([Inner::act]);
 //! how many stand as buttons is this platform's room ([MAX_BUTTONS], ADR 0110). Each drawn entry is an action of the bar's
 //! own group (`header.<n>`, the entry's place in the plan), so no list of ids stands here. A level row's menu
 //! ([row_menu]) draws its plan (`Row.Plan`) the same way, its entries done through the row's node's own header model.
@@ -67,13 +68,45 @@ pub fn doer(a: HeaderAction, kind: &str, row: bool) -> Doer {
         HeaderAction::Banner => Doer::Page("memory-banner"),
         HeaderAction::Replace => Doer::Page("file-replace"),
         HeaderAction::Send => Doer::Nobody,
-        // the object's own trash (ADR 0163): its sheet is not drawn here yet, so nothing does it
-        HeaderAction::Trash => Doer::Nobody,
+        // the object's own trash (ADR 0163 decisions 2–4), its page's dialog: a Memory's or a chapter's media, a Pot's
+        // deleted entries; a row's plan never holds it (no page is open there)
+        HeaderAction::Trash => match (kind, row) {
+            ("MEMORY" | "CHAPTER", false) => Doer::Page("memory-trash"),
+            ("EXPENSES_POT", false) => Doer::Page("pot-trash"),
+            (_, _) => Doer::Nobody,
+        },
     }
 }
 
-/// What a page told before the core answered the open: its facts, a file page's id, a gallery's id, a kept link's page's id.
-type Later = (Option<Facts>, Option<i64>, Option<i64>, Option<i64>);
+/// The page whose own entries join the header's plan (`Header.Facts`' `file`, `gallery`, `bookmark` or `pot`, the core's
+/// first that is set): a file's page, a Memory's or a chapter's gallery, a kept link's page, a Pot — by its id in the core.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Own {
+    #[default]
+    None,
+    File(i64),
+    Gallery(i64),
+    Bookmark(i64),
+    Pot(i64),
+}
+
+impl Own {
+    /// The call that tells [header] the page's [facts] and its own entries' page.
+    fn call(self, header: i64, facts: Option<Facts>) -> Call {
+        let (mut file, mut gallery, mut bookmark, mut pot) = (None, None, None, None);
+        match self {
+            Own::None => {}
+            Own::File(id) => file = Some(id),
+            Own::Gallery(id) => gallery = Some(id),
+            Own::Bookmark(id) => bookmark = Some(id),
+            Own::Pot(id) => pot = Some(id),
+        }
+        Call::HeaderFacts { header, facts, file, gallery, bookmark, pot }
+    }
+}
+
+/// What a page told before the core answered the open: its facts and the page whose own entries join the plan.
+type Later = (Option<Facts>, Own);
 
 /// The header of one node, opened in the core when made and closed when dropped.
 pub struct Header {
@@ -193,8 +226,8 @@ impl Header {
                 return;
             };
             inner.id.set(Some(header));
-            if let Some((facts, file, gallery, bookmark)) = inner.later.borrow_mut().take() {
-                bridge::send(Call::HeaderFacts { header, facts, file, gallery, bookmark, pot: None });
+            if let Some((facts, own)) = inner.later.borrow_mut().take() {
+                bridge::send(own.call(header, facts));
             }
             let Some((watch, updates)) = bridge::watch(&Watched::Header { header }) else { return };
             *inner.watch.borrow_mut() = Some(watch);
@@ -204,13 +237,17 @@ impl Header {
         Self { node: node.clone(), inner }
     }
 
-    /// What the kind's page knows now (a Pot read: whether it takes writes) and, for a file's page, a Memory's or a kept
-    /// link's, its id: the page's own actions (a file's Replace, a gallery's "Add photos", a kept link's own page) join the plan.
-    pub fn facts(&self, facts: Option<Facts>, file: Option<i64>, gallery: Option<i64>, bookmark: Option<i64>) {
-        self.inner.bookmark.set(bookmark);
+    /// What the kind's page knows now (a Pot read: whether it takes writes) and, for a file's page, a Memory's, a kept
+    /// link's or a Pot's, its id ([own]): the page's own actions (a file's Replace, a gallery's "Add photos" and trash, a
+    /// kept link's own page, a Pot's trash) join the plan.
+    pub fn facts(&self, facts: Option<Facts>, own: Own) {
+        self.inner.bookmark.set(match own {
+            Own::Bookmark(id) => Some(id),
+            _ => None,
+        });
         match self.inner.id.get() {
-            Some(header) => bridge::send(Call::HeaderFacts { header, facts, file, gallery, bookmark, pot: None }),
-            None => *self.inner.later.borrow_mut() = Some((facts, file, gallery, bookmark)),
+            Some(header) => bridge::send(own.call(header, facts)),
+            None => *self.inner.later.borrow_mut() = Some((facts, own)),
         }
     }
 
@@ -883,5 +920,17 @@ mod tests {
         assert_eq!(doer(A::Music, "MEMORY", false), Doer::Page("memory-music"), "ADR 0142 decision 6");
         assert_eq!(doer(A::Banner, "MEMORY", false), Doer::Page("memory-banner"), "ADR 0144 decision 5");
         assert_eq!(doer(A::Send, "FILE", false), Doer::Nobody, "a phone's share sheet: never offered on a desktop");
+        assert_eq!(doer(A::Trash, "MEMORY", false), Doer::Page("memory-trash"), "ADR 0163: a Memory's media trash");
+        assert_eq!(doer(A::Trash, "CHAPTER", false), Doer::Page("memory-trash"));
+        assert_eq!(doer(A::Trash, "EXPENSES_POT", false), Doer::Page("pot-trash"), "ADR 0163: a Pot's trash");
+        assert_eq!(doer(A::Trash, "EXPENSES_POT", true), Doer::Nobody, "a row's plan has no page to open it");
+    }
+
+    #[test]
+    fn the_page_whose_own_entries_join_the_plan_is_told_in_its_one_field() {
+        let facts = Some(Facts { can_write: true, has_content: true });
+        assert_eq!(Own::Pot(7).call(1, facts.clone()), Call::HeaderFacts { header: 1, facts: facts.clone(), file: None, gallery: None, bookmark: None, pot: Some(7) });
+        assert_eq!(Own::Gallery(3).call(1, None), Call::HeaderFacts { header: 1, facts: None, file: None, gallery: Some(3), bookmark: None, pot: None });
+        assert_eq!(Own::None.call(2, facts.clone()), Call::HeaderFacts { header: 2, facts, file: None, gallery: None, bookmark: None, pot: None });
     }
 }

@@ -61,7 +61,7 @@ fn file(o: &ObjectRef, frame: &Frame) -> Box<dyn Page> {
     let page = FilePage::open(&node_of(o));
     let facts = frame.facts.clone();
     page.on_facts(move |f, id| {
-        facts(Some(f), Some(id), None);
+        facts(Some(f), crate::core_ui::header::Own::File(id));
     });
     Box::new(page)
 }

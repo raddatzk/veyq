@@ -22,15 +22,15 @@ pub struct Frame {
     /// The page's own creating action's place at the start of the content's header bar (a Pot's *Add entry*, a Memory's
     /// *Add chapter*); emptied when the page goes.
     pub start: gtk::Box,
-    /// Tells the header on screen what the page read — its facts, the page's file and its gallery in the core
-    /// (`Header::facts`); false where no header stands to be told.
+    /// Tells the header on screen what the page read — its facts and the page whose own entries join its plan (a file's,
+    /// a gallery's, a Pot's id in the core: `Header::facts`); false where no header stands to be told.
     pub facts: TellFacts,
     /// The line under the content's title (a gallery's count); emptied when the page goes.
     pub subtitle: Rc<dyn Fn(&str)>,
 }
 
-/// Tells the header its facts, the page's file and its gallery; false where no header stands ([Frame::facts]).
-pub type TellFacts = Rc<dyn Fn(Option<Facts>, Option<i64>, Option<i64>) -> bool>;
+/// Tells the header its facts and the page whose own entries join its plan; false where no header stands ([Frame::facts]).
+pub type TellFacts = Rc<dyn Fn(Option<Facts>, crate::core_ui::header::Own) -> bool>;
 
 /// An application's section of a person's page, made over the window ([ApplicationUi::person_section]).
 pub type MakeSection = fn(&gtk::Window) -> Box<dyn PersonSection>;
@@ -39,7 +39,8 @@ pub type MakeSection = fn(&gtk::Window) -> Box<dyn PersonSection>;
 pub type OpenQueued = fn(&QueuedOpen, &gtk::Window, &adw::ToastOverlay) -> bool;
 
 /// What a received link's screen hands a kind's guest page: the link, the screen's place and the header's buttons the
-/// page shows where it offers them — its own write ([GuestFrame::add]), a file's *Download* and *Replace*.
+/// page shows where it offers them — its own write ([GuestFrame::add]), a file's *Download* and *Replace* — and the ⋯
+/// menu's *Trash* the page enables where it offers its own trash ([GuestFrame::trash]: a Pot's, ADR 0163).
 pub struct GuestFrame {
     pub received: i64,
     /// The page's node as the link names it (no ids: a guest's page is the link's).
@@ -50,6 +51,8 @@ pub struct GuestFrame {
     pub add: gtk::Button,
     pub save: gtk::Button,
     pub replace: gtk::Button,
+    /// The ⋯ menu's *Trash* (`received.trash`, its item hidden while the action is disabled): fires the page's `trash`.
+    pub trash: gtk::gio::SimpleAction,
 }
 
 /// A kind's page body on screen, held while it shows; dropped, it closes what it opened in the core.
@@ -64,7 +67,7 @@ pub trait Page {
         false
     }
     /// One of its kind's window actions ([KindPage::actions], fired by the header's own actions) or, on a guest's screen,
-    /// `add` (the page's own write) and `save` (a file's *Download*).
+    /// `add` (the page's own write), `save` (a file's *Download*) and `trash` (its own trash).
     fn act(&self, _action: &str, _window: &gtk::Window, _toasts: &adw::ToastOverlay) {}
     /// The file the page shows, by its id in the core (a guest's *Replace*).
     fn file(&self) -> Option<i64> {

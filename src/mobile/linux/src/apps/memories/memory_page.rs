@@ -391,6 +391,14 @@ impl MemoryPage {
         self.inner.banner.edit(&self.inner.window);
     }
 
+    /// The header's ⋯ *Trash* (`HeaderAction.TRASH`, ADR 0163 decision 3): the trashed media in a dialog
+    /// ([crate::apps::memories::media_trash]); what it restores comes back to this page through the core.
+    pub fn open_trash(&self) {
+        if let Some(gallery) = self.inner.id.get() {
+            crate::apps::memories::media_trash::open(&self.inner.window, gallery);
+        }
+    }
+
     /// The header's music action: the node's music started shuffled, or stopped where it plays (`Gallery.Music`).
     pub fn music(&self) {
         if let Some(gallery) = self.inner.id.get() {

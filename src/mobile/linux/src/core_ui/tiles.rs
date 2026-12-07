@@ -68,8 +68,16 @@ pub fn grid(tiles: Vec<Tile>) -> gtk::FlowBox {
             open();
         }
     });
+    framed(&flow, covers);
+    flow
+}
+
+/// [flow] laid out on the core's grid (`View.Tiles`) at whatever width it is given — its columns and gaps, each of
+/// [covers] a square of the frame's size —, asked again whenever the width changes: the level's tiles and a Memory's media
+/// trash (ADR 0163) alike.
+pub fn framed(flow: &gtk::FlowBox, covers: Rc<RefCell<Vec<glib::WeakRef<gtk::Widget>>>>) {
     if let Some((_, f)) = LAST.with(Cell::get) {
-        apply(&flow, &covers, f);
+        apply(flow, &covers, f);
     }
     // the frame asked anew whenever the width changes, checked once a frame (as the gallery's layout is)
     let (laid, asking) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(false)));
@@ -104,7 +112,6 @@ pub fn grid(tiles: Vec<Tile>) -> gtk::FlowBox {
         }
         glib::ControlFlow::Continue
     });
-    flow
 }
 
 /// The grid set to frame [f]: its columns, the gap across and down, each cover a square of the frame's size.
