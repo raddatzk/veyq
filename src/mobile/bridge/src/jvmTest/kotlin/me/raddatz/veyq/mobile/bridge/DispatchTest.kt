@@ -2284,7 +2284,7 @@ class DispatchTest {
      * deleted whose receipts stay until [purgeAfter]; each poll, refresh and write recorded. A poll answers "moved" with a
      * lunch added, or — once [hold] is set — waits until it is cancelled, which [pollCancelled] records.
      */
-    private class PlayedPot(val purgeAfter: Long, val receipts: Map<String, ByteArray> = emptyMap()) : me.raddatz.veyq.mobile.expenses.PotModel.Opened {
+    private class PlayedPot(val purgeAfter: Long, val receipts: Map<String, ByteArray> = emptyMap(), val tv: Boolean = false) : me.raddatz.veyq.mobile.expenses.PotModel.Opened {
         val polls = java.util.concurrent.atomic.AtomicInteger()
         val refreshes = java.util.concurrent.atomic.AtomicInteger()
         val ops = java.util.concurrent.CopyOnWriteArrayList<me.raddatz.veyq.mobile.expenses.PotModel.Op>()
@@ -2299,6 +2299,8 @@ class DispatchTest {
         @Volatile var own = false
         @Volatile var members: List<me.raddatz.veyq.mobile.session.Person>? = null
         override val session: me.raddatz.veyq.mobile.expenses.PotSession? = null
+        /** A TV's Pot (ADR 0159 decision 3): this device only views. */
+        override val viewOnly: Boolean get() = tv
         override fun view() = potView(purgeAfter, lunch, receipts.keys, fixed, cleo, own, members)
         override suspend fun poll(): Boolean {
             polls.incrementAndGet()
@@ -2538,6 +2540,38 @@ class DispatchTest {
         assertEquals(Answer.Done, b.ask(Call.PotClose(potId)))
         listOf(Call.PotTrashRestore(id, TAXI), Call.PotTrashClose(id)).forEach { assertEquals(Answer.Refused(Answer.Why.NO_SUCH_TRASH), b.ask(it), "$it") }
         b.shutdown()
+    }
+
+    @Test
+    fun aPotsUpdateListsNoDeletedEntryAndItsHeaderOffersItsTrashOnceReadNeverOnATv() = runBlocking {
+        for (tv in listOf(false, true)) {
+            val pot = PlayedPot(purgeAfter = 1_794_484_800_000L + 86_400_000, tv = tv)
+            val b = Bridge {
+                val hidden = Hidden({}, emptySet())
+                Composition(SessionModel(Door(), hidden), hidden) { _ ->
+                    Tenant(
+                        shell = null, pot = { me.raddatz.veyq.mobile.expenses.PotModel({ 1_794_484_800_000L }) { pot } }, me = "u1",
+                        pictures = pictures, loadPictures = {},
+                        header = { node, facts, _ -> me.raddatz.veyq.mobile.navigation.NodeHeaderModel(node, facts, Played()) },
+                    )
+                }
+            }
+            b.signedIn()
+            val potId = (b.ask(Call.PotOpen(ObjectRef("s", "p", "EXPENSES_POT", ApplicationId.EXPENSES, "Trip"))) as Answer.PotOpened).pot
+            // the live list alone: the deleted taxi is the Pot's trash (ADR 0163 decision 4), no section of the Pot's update
+            val view = b.watching(Watched.Pot(potId)).untilJson { u ->
+                (u["state"] as? kotlinx.serialization.json.JsonObject)?.get("view") as? kotlinx.serialization.json.JsonObject
+            }
+            assertTrue("deleted" !in view, "a Pot's update still carries its deleted entries")
+            assertTrue(!view["entries"].toString().contains(TAXI), "the deleted taxi is among the live entries")
+            // its header's plan takes the Pot's own entries (Header.Facts' pot): its trash, but not on a TV, which draws none
+            val header = (b.ask(Call.HeaderOpen(NodeAt("s", "p", "EXPENSES_POT", "Trip"), null, 2)) as Answer.HeaderOpened).header
+            assertEquals(Answer.Done, b.ask(Call.HeaderFacts(header, AppKinds.Facts(canWrite = true), pot = potId)))
+            val plan = b.watching(Watched.Header(header)).until { u -> (u as Update.Header).shown?.plan }
+            val trash = (plan.buttons + plan.menu + plan.last).filter { it.id == me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH }
+            assertEquals(if (tv) emptyList() else listOf(Msg.TRASH_TITLE), trash.map { it.word }, "tv $tv")
+            b.shutdown()
+        }
     }
 
     @Test

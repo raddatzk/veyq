@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
 /**
  * A Pot's trash (ADR 0163 decision 4) over a Pot the test plays: its deleted entries with when each was deleted and its
  * window, *Restore* on the row for a writer within the window — through the Pot's own restore —, none for a reader or past
- * the window, a refusal under its row; and the header's door, offered to every reader once the Pot is read.
+ * the window, a refusal under its row; and the header's door, offered to every reader once the Pot is read, never on a TV.
  */
 class PotTrashTest {
     private val rome = ObjectRef("s", "p", "EXPENSES_POT", ApplicationId.EXPENSES, "Rome")
@@ -36,10 +36,11 @@ class PotTrashTest {
     )
 
     /** A played Pot: a restore written makes the entry live again, as the server's next read would. */
-    private class Played(var view: PotView, val restored: PotView? = null) : PotModel.Opened {
+    private class Played(var view: PotView, val restored: PotView? = null, val tv: Boolean = false) : PotModel.Opened {
         val ops = mutableListOf<PotModel.Op>()
         var outcome = PotSession.WriteOutcome.WRITTEN
         override val session: PotSession? = null
+        override val viewOnly: Boolean get() = tv
         override fun view() = view
         override suspend fun poll() = false
         override suspend fun refresh() {}
@@ -140,6 +141,15 @@ class PotTrashTest {
         assertEquals(Msg.POT_TRASH_UNTIL, rows.single { it.id == dinner }.window, "a reader is not told the window")
         assertEquals(listOf(HeaderAction.TRASH), m.headerActions, "a reader is not offered the trash")
         assertFalse(trash.restore(dinner))
+    }
+
+    @Test
+    fun aTvIsOfferedNoTrash() = runTest {
+        // a TV views (ADR 0159 decision 3) and draws no trash, as a Memory's media trash is none there (MemoryRights)
+        val m = model(Played(PotFixture.view(entries(), canWrite = false), tv = true))
+        m.open(rome)
+        assertTrue(m.current?.view != null, "the Pot did not read")
+        assertEquals(emptyList(), m.headerActions, "a TV is offered the Pot's trash")
     }
 
     @Test

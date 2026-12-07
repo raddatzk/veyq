@@ -54,6 +54,8 @@ class PotModel internal constructor(
     interface Opened {
         /** The session, where a real Pot is open. */
         val session: PotSession?
+        /** Whether this device only views ([PotSession.viewOnly], a TV): its header offers the Pot no trash. */
+        val viewOnly: Boolean get() = session?.viewOnly == true
         fun view(): PotView
         /** One tick of the live poll ([PotSession.poll]): whether anything moved, null when skipped. */
         suspend fun poll(): Boolean?
@@ -319,10 +321,13 @@ class PotModel internal constructor(
     /**
      * The Pot page's own header actions (ADR 0163 decision 3), joining core's where the kind's order puts them: its trash,
      * to every reader once the Pot is read — a member, a `READ_WRITE` and a `READ` guest alike ([PotTrash] offers the
-     * restore to a writer alone). An entry of the header's plan every platform draws (ADR 0154 decision 2).
+     * restore to a writer alone) —, never on a TV, which views and draws no trash (ADR 0159 decision 3, as
+     * `MemoryRights.mediaTrash` tells a Memory's). An entry of the header's plan every platform draws (ADR 0154 decision 2).
      */
     val headerActions: List<me.raddatz.veyq.mobile.navigation.HeaderAction>
-        get() = listOfNotNull(me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH.takeIf { _state.value?.view != null })
+        get() = listOfNotNull(
+            me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH.takeIf { _state.value?.view != null && opened?.viewOnly != true },
+        )
 
     /** An own header action's words ([headerActions]: the trash); null for one the Pot's page does not offer. */
     fun label(id: me.raddatz.veyq.mobile.navigation.HeaderAction): Msg? = when (id) {

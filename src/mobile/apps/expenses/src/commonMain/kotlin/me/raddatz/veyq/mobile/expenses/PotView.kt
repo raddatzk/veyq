@@ -557,9 +557,8 @@ class PotView(session: Source) {
         val minorUnits: Int,
         val ready: Boolean,
         val canWrite: Boolean,
+        /** The live entries; the deleted ones are the Pot's trash ([PotTrash] over [deletedShown], ADR 0163 decision 4). */
         val entries: List<ShownEntry>,
-        /** The deleted entries ([deletedEntries]), each opened to its history and, while [restorable], a restore. */
-        val deleted: List<ShownEntry>,
         val balances: List<ShownBalance>,
         val settleUp: List<ShownSettle>,
         /** Whether "Record all" is offered ([canRecordAll]). */
@@ -588,7 +587,6 @@ class PotView(session: Source) {
     fun shown(): Shown = Shown(
         name, subtitle, currency, minorUnits, ready, canWrite,
         entries.map { ShownEntry(it, line(it), badge(it), unsentMark(it), amountText(it.amount)) },
-        deletedShown(),
         balances.map { ShownBalance(it, person(it.name), balance(it), balanceFacts(it)) },
         settleUp.map { ShownSettle(it, pays(it), amountText(it.amount)) },
         canRecordAll,
@@ -603,7 +601,7 @@ class PotView(session: Source) {
         canRecord,
     )
 
-    /** The deleted entries ([deletedEntries]) as their rows show them: each with its line and amount, no badge. */
+    /** The deleted entries ([deletedEntries]) as the Pot's trash shows them ([PotTrash]): each with its line and amount, no badge. */
     fun deletedShown(): List<ShownEntry> = deletedEntries.map { ShownEntry(it, line(it), null, amountText = amountText(it.amount)) }
 
     /** A view on the wire: its [Shown], under the view's own name; there is no view to read back from it. */

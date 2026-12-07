@@ -790,8 +790,6 @@ class WireTest {
             entries = listOf(PotView.ShownEntry(entry, listOf(Piece.Day("2026-11-10"), Piece.Said(n(Msg.CAT_FOOD)), Piece.Plain("Anna"),
                 Piece.Said(n(Msg.POT_EXPENSE_BY, Joined(listOf("Anna", n(Msg.POT_DELETED_PERSON)), ", "))), Piece.Money(4500, "CHF", 2), Piece.Size(2048)),
                 PotView.Badge(n(Msg.POT_EDITED), false))),
-            deleted = listOf(PotView.ShownEntry(PotView.EntryRow("e2", PotView.Kind.TRANSFER, null, "2026-11-09", null, listOf("Ben", "Anna"), 900, null, null, 2, Ledger.Status.DELETED, false),
-                listOf(Piece.Said(n(Msg.POT_TRANSFER_BETWEEN, "Ben", "Anna"))), null)),
             balances = listOf(PotView.ShownBalance(person, Piece.Plain("Anna"), PotView.Balance(n(Msg.POT_IS_OWED, eur(2100)), PotView.Tone.OWED), listOf(Piece.Said(n(Msg.POT_PAID_CONSUMED, eur(4200), eur(2100)))))),
             settleUp = listOf(PotView.ShownSettle(PotView.SettleRow("Ben", "Anna", 2100, "p2", "p1"), n(Msg.POT_PAYS, "Ben", "Anna"))),
             canRecordAll = false,
