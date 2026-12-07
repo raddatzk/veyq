@@ -35,7 +35,7 @@ const day = (d: Date) => new Intl.DateTimeFormat(locale.value === 'de' ? 'de-DE'
 function windowLine(r: PotTrashRow): string {
   const parts: string[] = []
   if (r.deletedAt) parts.push(t('expenses.trash.deletedOn', { date: day(r.deletedAt) }))
-  if (r.expired) parts.push(t('expenses.trash.expired'))
+  if (r.expired) parts.push(t('words.entry_not_restorable'))
   else if (r.purgeAfter) parts.push(t('expenses.trash.until', { date: day(r.purgeAfter) }))
   return parts.join(' · ')
 }
@@ -71,7 +71,6 @@ function refusalText(e: unknown): string | null {
     <div class="veyq-section-header">
       <h2>{{ t('expenses.tabs.trash') }}</h2>
     </div>
-    <p class="veyq-form-copy" data-trash-hint>{{ t(canWrite ? 'expenses.trash.hint' : 'expenses.trash.hintReader') }}</p>
     <VeyqMessage v-if="error" tone="error">{{ error }}</VeyqMessage>
     <p v-if="!rows.length" class="veyq-empty veyq-empty-inline">{{ t('expenses.trash.empty') }}</p>
     <ul v-else class="veyq-list">

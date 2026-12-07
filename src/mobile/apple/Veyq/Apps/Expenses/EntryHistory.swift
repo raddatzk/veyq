@@ -42,10 +42,9 @@ struct DeletedEntrySheet: View {
             Form {
                 Section {
                     if let amount = row.amount { Text(money(amount.int64Value, view.currency, view.minorUnits)).fontWeight(.semibold) }
-                    // its restore sentence only where Restore is offered: a reader, or past the window, reads none (ADR 0163 decision 4)
-                    Text(say(restorable ? .entryDeletedHint : .entryDeletedHintReader))
+                    Text(say(.entryDeletedHint))
                     if let purge {
-                        // a reader is told the window too, as the trash's row tells it: only past it can it no longer be restored
+                        // every reader is told the window, as the trash's row tells it (ADR 0163 decision 4)
                         if !expired {
                             Text(say(.entryRestorableUntil, shownMoment(purge)))
                         } else {

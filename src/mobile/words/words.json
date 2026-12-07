@@ -1360,8 +1360,8 @@
     "de": "Entfernen"
   },
   "people_remove_confirm": {
-    "en": "No entry names them, so they disappear from the Pot. This can’t be undone.",
-    "de": "Kein Eintrag nennt die Person, sie verschwindet also aus der Kasse. Das lässt sich nicht rückgängig machen."
+    "en": "No entry names them. This can’t be undone.",
+    "de": "Kein Eintrag nennt die Person. Das lässt sich nicht rückgängig machen."
   },
   "people_settle_first": {
     "en": "A person can be deactivated or deleted once their balance is settled.",
@@ -1422,8 +1422,8 @@
     "de": "Alle Salden sind in dieser Währung. Sie steht fest, sobald der erste Eintrag gespeichert ist."
   },
   "settings_categories_hint": {
-    "en": "Added here, they can be picked for every entry of this Pot. They can be renamed, not removed.",
-    "de": "Hier hinzugefügt, lassen sie sich für jeden Eintrag dieser Kasse wählen. Sie lassen sich umbenennen, nicht entfernen."
+    "en": "They can be renamed, not removed.",
+    "de": "Sie lassen sich umbenennen, nicht entfernen."
   },
   "settings_category_name": {
     "en": "Category name",
@@ -1483,8 +1483,8 @@
     "de": "Eintrag"
   },
   "ed_invalid": {
-    "en": "This entry does not add up, so it counts nowhere. Saving it corrected counts it again.",
-    "de": "Dieser Eintrag geht nicht auf und zählt deshalb nirgends. Korrigiert gespeichert zählt er wieder."
+    "en": "This entry does not add up, so it counts nowhere.",
+    "de": "Dieser Eintrag geht nicht auf und zählt deshalb nirgends."
   },
   "pot_no_entries_readonly": {
     "en": "No entries yet.",
@@ -1733,56 +1733,37 @@
     "de": "Löschen"
   },
   "entry_delete_confirm": {
-    "note": "The question before an entry is deleted: where it is restored from is the Pot's trash (ADR 0163 decision 4), never a number of days.",
-    "en": "Delete this entry? It then counts nowhere and can be restored from the Pot's trash.",
-    "de": "Diesen Eintrag löschen? Er zählt dann nirgends und lässt sich aus dem Papierkorb der Kasse wiederherstellen."
+    "note": "The question before an entry is deleted: it goes to the Pot's trash (ADR 0163 decision 4), never a number of days.",
+    "en": "This entry moves to the Pot's trash.",
+    "de": "Dieser Eintrag kommt in den Papierkorb der Kasse."
   },
   "entry_restore": {
     "en": "Restore",
     "de": "Wiederherstellen"
   },
   "entry_deleted_hint": {
-    "note": "A deleted entry opened from the Pot's trash, for a viewer offered Restore on it (a writer, within its window).",
-    "en": "This entry is deleted and counts nowhere. Restoring it counts it again.",
-    "de": "Dieser Eintrag ist gelöscht und zählt nirgends. Wiederhergestellt zählt er wieder."
-  },
-  "entry_deleted_hint_reader": {
-    "note": "A deleted entry opened from the Pot's trash, for a viewer offered no Restore on it (a READ reader, or past its window): entry_deleted_hint without its restore sentence, as pot_trash_hint_reader is (ADR 0163 decision 4).",
-    "en": "This entry is deleted and counts nowhere.",
-    "de": "Dieser Eintrag ist gelöscht und zählt nirgends."
+    "note": "A deleted entry opened from the Pot's trash, for every reader (ADR 0163 decision 4); whether it can still be restored is entry_restorable_until's or entry_not_restorable's line.",
+    "en": "This entry is deleted.",
+    "de": "Dieser Eintrag ist gelöscht."
   },
   "entry_restorable_until": {
-    "en": "It can be restored until {1}; then its receipts are erased.",
-    "de": "Er kann bis {1} wiederhergestellt werden; dann werden seine Belege gelöscht."
-  },
-  "pot_trash_hint": {
-    "note": "A Pot's trash (ADR 0163 decision 4): its line under the title. It erases nothing: no Delete forever.",
-    "en": "Deleted entries count nowhere. Restore one and it counts again.",
-    "de": "Gelöschte Einträge zählen nirgends. Stellst du einen wieder her, zählt er wieder."
-  },
-  "pot_trash_hint_reader": {
-    "note": "A Pot's trash for a reader who may not restore (a READ guest, the Pot read only): pot_trash_hint without its restore sentence (ADR 0163 decision 4).",
-    "en": "Deleted entries count nowhere.",
-    "de": "Gelöschte Einträge zählen nirgends."
+    "en": "Can be restored until {1}; then its receipts are erased.",
+    "de": "Wiederherstellbar bis {1}; danach werden seine Belege gelöscht."
   },
   "pot_trash_stale": {
     "note": "A row's Restore in a Pot's trash refused as stale (409 stale_revision): the Pot was read again, the trash with it (ADR 0163 decision 4).",
-    "en": "This entry changed meanwhile. The trash was read again.",
-    "de": "Dieser Eintrag wurde inzwischen geändert. Der Papierkorb wurde neu gelesen."
+    "en": "This entry changed meanwhile.",
+    "de": "Dieser Eintrag wurde inzwischen geändert."
   },
   "pot_trash_until": {
     "note": "A deleted entry's row in the Pot's trash: the day its restore ends (its tombstone's purgeAfter).",
     "en": "Can be restored until {1}",
     "de": "Wiederherstellbar bis {1}"
   },
-  "pot_trash_expired": {
-    "note": "A deleted entry's row in the Pot's trash past its window: it stays, without Restore.",
-    "en": "Can no longer be restored; its receipts are erased.",
-    "de": "Nicht mehr wiederherstellbar; seine Belege sind gelöscht."
-  },
   "entry_not_restorable": {
-    "en": "Its receipts are erased, so it can no longer be restored.",
-    "de": "Seine Belege sind gelöscht, darum kann er nicht mehr wiederhergestellt werden."
+    "en": "Can no longer be restored; its receipts are erased.",
+    "de": "Nicht mehr wiederherstellbar; seine Belege sind gelöscht.",
+    "note": "A deleted entry past its window: its row in the Pot's trash (the core's PotTrash.Row.window) and the entry opened from it, and the refusal of a restore past it."
   },
   "balances_record": {
     "en": "Record",
@@ -2016,10 +1997,6 @@
     "en": "Trash",
     "de": "Papierkorb"
   },
-  "trash_hint": {
-    "en": "Deleted items wait here — with everything inside them — until the date shown. Restore one and it comes back complete.",
-    "de": "Gelöschte Einträge warten hier — mit allem, was darin ist — bis zum angezeigten Datum. Stellst du etwas wieder her, kommt es vollständig zurück."
-  },
   "trash_empty": {
     "en": "The trash is empty.",
     "de": "Der Papierkorb ist leer."
@@ -2065,17 +2042,12 @@
     "de": "Endgültig löschen?"
   },
   "trash_purge_confirm": {
-    "en": "“{1}” and everything inside it will be permanently deleted now. This cannot be undone.",
-    "de": "„{1}“ wird mit allem, was darin ist, jetzt endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+    "en": "“{1}” and everything inside it will be deleted for good.",
+    "de": "„{1}“ wird mit allem, was darin ist, endgültig gelöscht."
   },
   "trash_purge_failed": {
     "en": "Could not delete this for good. Please try again.",
     "de": "Konnte nicht endgültig gelöscht werden. Bitte erneut versuchen."
-  },
-  "media_trash_hint": {
-    "note": "A Memory's or a chapter's media trash (ADR 0163): its line under the title. No number of days: the window is the server's, each tile says its own date.",
-    "en": "Deleted photos, videos and tracks wait here until the date shown. Restore one and it comes back where it was.",
-    "de": "Gelöschte Fotos, Videos und Tracks warten hier bis zum angezeigten Datum. Stellst du eines wieder her, kommt es dorthin zurück, wo es war."
   },
   "media_trash_until": {
     "note": "Under a trashed medium's tile: the day the retention erases it (the server's purgeAfter, ADR 0163 decision 5).",
@@ -2085,12 +2057,12 @@
   "media_trash_purge_confirm": {
     "note": "Delete forever's question in a Memory's media trash, under trash_purge_confirm_title: how many media go for good.",
     "en": {
-      "one": "This item will be permanently deleted now. This cannot be undone.",
-      "other": "These {1:int} items will be permanently deleted now. This cannot be undone."
+      "one": "This item will be deleted for good.",
+      "other": "These {1:int} items will be deleted for good."
     },
     "de": {
-      "one": "Dieses Objekt wird jetzt endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
-      "other": "Diese {1:int} Objekte werden jetzt endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+      "one": "Dieses Objekt wird endgültig gelöscht.",
+      "other": "Diese {1:int} Objekte werden endgültig gelöscht."
     }
   },
   "memory_purge_refused": {
@@ -2186,8 +2158,8 @@
     "de": "Dort gibt es bereits etwas mit diesem Namen. Benenne es zuerst um oder wähle einen anderen Ort."
   },
   "move_refused_illegal_structure": {
-    "en": "It can’t be placed there: that place doesn’t take this kind of item.",
-    "de": "Dort kann es nicht hin: Dieser Ort nimmt so etwas nicht auf."
+    "en": "That place doesn’t take this kind of item.",
+    "de": "Dieser Ort nimmt so etwas nicht auf."
   },
   "move_refused_stale_placement": {
     "en": "Someone else moved or renamed it at the same time. The view has been reloaded — please try again.",
@@ -2298,8 +2270,8 @@
     "apple_en": "Replace File"
   },
   "depot_replace_confirm": {
-    "en": "Replace “{1}”? A file with this name is already here: its content is replaced by the file you picked. The old content cannot be restored: there is no version history.",
-    "de": "„{1}“ ersetzen? Eine Datei mit diesem Namen liegt schon hier: Ihr Inhalt wird durch die gewählte Datei ersetzt. Der alte Inhalt lässt sich nicht wiederherstellen: Es gibt keinen Versionsverlauf."
+    "en": "Replace “{1}”? A file with this name is already here. The old content cannot be restored: there is no version history.",
+    "de": "„{1}“ ersetzen? Eine Datei mit diesem Namen liegt schon hier. Der alte Inhalt lässt sich nicht wiederherstellen: Es gibt keinen Versionsverlauf."
   },
   "depot_replace_anyway": {
     "en": "Replace anyway",
@@ -2342,8 +2314,8 @@
     "de": "Wer einen Link hat, kann Dateien einwerfen. Den Briefkasten und was andere eingeworfen haben, sieht damit niemand."
   },
   "dropbox_share_delete_confirm": {
-    "en": "Delete this link for good? Nobody can send files with it any more. What guests already sent stays in the drop box.",
-    "de": "Diesen Link endgültig löschen? Niemand kann damit noch Dateien einwerfen. Was Gäste schon eingeworfen haben, bleibt im Briefkasten."
+    "en": "Delete this link for good? What guests already sent stays in the drop box.",
+    "de": "Diesen Link endgültig löschen? Was Gäste schon eingeworfen haben, bleibt im Briefkasten."
   },
   "dropbox_link_failed": {
     "en": "The drop box is made, but its link was not. Open the drop box to make one.",
@@ -2387,8 +2359,8 @@
     "apple_en": "Delete Drop Box"
   },
   "dropbox_delete_confirm": {
-    "en": "“{1}” moves to the trash with every guest’s folder in it, and its links take no files while it is there. You can restore it from the trash until it is removed for good.",
-    "de": "„{1}“ kommt mit den Ordnern aller Gäste in den Papierkorb, und seine Links nehmen dort keine Dateien an. Dort lässt er sich wiederherstellen, bis er endgültig entfernt wird."
+    "en": "“{1}” moves to the trash with every guest’s folder in it; its links take no files while it is there.",
+    "de": "„{1}“ kommt mit den Ordnern aller Gäste in den Papierkorb; seine Links nehmen dort keine Dateien an."
   },
   "dropbox_move_folder": {
     "en": "Move {1} out…",
@@ -2399,8 +2371,8 @@
     "de": "{1} löschen"
   },
   "dropbox_delete_folder_confirm": {
-    "en": "“{1}” and everything in it move to the trash. You can restore it from there until it is removed for good.",
-    "de": "„{1}“ und alles darin kommen in den Papierkorb. Dort lässt sich alles wiederherstellen, bis es endgültig entfernt wird."
+    "en": "“{1}” and everything in it move to the trash.",
+    "de": "„{1}“ und alles darin kommen in den Papierkorb."
   },
   "dropbox_delete_folder_accept": {
     "en": "Delete",
@@ -2563,8 +2535,8 @@
     "de": "Wer den Link hat, kann diese Datei ansehen, herunterladen und ihren Inhalt ersetzen — der alte Inhalt lässt sich nicht wiederherstellen: Es gibt keinen Versionsverlauf."
   },
   "share_file_delete_confirm": {
-    "en": "Delete this link for good? It can never be switched on or renewed again. Content guests replaced stays in this file.",
-    "de": "Diesen Link endgültig löschen? Er lässt sich danach nie wieder einschalten oder erneuern. Inhalt, den Gäste ersetzt haben, bleibt in dieser Datei."
+    "en": "Delete this link for good? Content guests replaced stays in this file.",
+    "de": "Diesen Link endgültig löschen? Inhalt, den Gäste ersetzt haben, bleibt in dieser Datei."
   },
   "share_folder_title": {
     "en": "Share this folder",
@@ -2587,8 +2559,8 @@
     "de": "Wer den Link hat, kann ansehen, Ordner und Inhalte hinzufügen, darin verschieben und Dateien hochladen — auch über jede Datei, die schon darin liegt, deine eingeschlossen. Eine ersetzte Datei lässt sich nicht zurückholen: Es gibt keinen Versionsverlauf."
   },
   "share_folder_delete_confirm": {
-    "en": "Delete this link for good? It can never be switched on or renewed again. What guests added stays in this folder.",
-    "de": "Diesen Link endgültig löschen? Er lässt sich danach nie wieder einschalten oder erneuern. Was Gäste angelegt haben, bleibt in diesem Ordner."
+    "en": "Delete this link for good? What guests added stays in this folder.",
+    "de": "Diesen Link endgültig löschen? Was Gäste angelegt haben, bleibt in diesem Ordner."
   },
   "share_title": {
     "en": "Share this Pot",
@@ -2878,8 +2850,8 @@
     "de": "Link löschen"
   },
   "share_delete_confirm": {
-    "en": "Delete this link for good? It can never be switched on or renewed again. Entries guests wrote stay in the Pot.",
-    "de": "Diesen Link endgültig löschen? Er lässt sich danach nie wieder einschalten oder erneuern. Einträge, die Gäste geschrieben haben, bleiben in der Kasse."
+    "en": "Delete this link for good? Entries guests wrote stay in the Pot.",
+    "de": "Diesen Link endgültig löschen? Einträge, die Gäste geschrieben haben, bleiben in der Kasse."
   },
   "share_password_keep": {
     "en": "•••••••• (unchanged)",
@@ -3130,8 +3102,8 @@
     "apple_en": "Delete Chapter"
   },
   "memory_delete_confirm": {
-    "en": "“{1}” moves to the trash. You can restore it from there until it is removed for good.",
-    "de": "„{1}“ kommt in den Papierkorb. Dort lässt es sich wiederherstellen, bis es endgültig entfernt wird."
+    "en": "“{1}” moves to the trash.",
+    "de": "„{1}“ kommt in den Papierkorb."
   },
   "memory_items": {
     "en": {
@@ -3414,8 +3386,8 @@
     "de": "Bucket löschen?"
   },
   "memory_buckets_delete_bucket_copy": {
-    "en": "This deletes the bucket “{1}”. Its media move back to your main bucket — nothing is deleted. Type the name to confirm.",
-    "de": "Das löscht den Bucket „{1}“. Seine Medien wandern zurück in dein Haupt-Bucket — nichts wird gelöscht. Gib den Namen ein, um fortzufahren."
+    "en": "This deletes the bucket “{1}”. Its media move back to your main bucket. Type the name to confirm.",
+    "de": "Das löscht den Bucket „{1}“. Seine Medien wandern zurück in dein Haupt-Bucket. Gib den Namen ein, um fortzufahren."
   },
   "memory_buckets_delete_bucket_name_label": {
     "en": "Bucket name to confirm",
@@ -4392,12 +4364,12 @@
     "de": "Ein Briefkasten: Wer den Link hat, kann Fotos hinzufügen, aber dieses Kapitel und die Beiträge anderer NICHT sehen. Die eigenen Uploads sind nur bis zum nächsten Neuladen sichtbar."
   },
   "share_memory_delete_confirm": {
-    "en": "Delete this link for good? It can never be switched on or renewed again. Photos guests added stay in this Memory.",
-    "de": "Diesen Link endgültig löschen? Er lässt sich danach nie wieder einschalten oder erneuern. Fotos, die Gäste hinzugefügt haben, bleiben in dieser Erinnerung."
+    "en": "Delete this link for good? Photos guests added stay in this Memory.",
+    "de": "Diesen Link endgültig löschen? Fotos, die Gäste hinzugefügt haben, bleiben in dieser Erinnerung."
   },
   "share_chapter_delete_confirm": {
-    "en": "Delete this link for good? It can never be switched on or renewed again. Photos guests added stay in this chapter.",
-    "de": "Diesen Link endgültig löschen? Er lässt sich danach nie wieder einschalten oder erneuern. Fotos, die Gäste hinzugefügt haben, bleiben in diesem Kapitel."
+    "en": "Delete this link for good? Photos guests added stay in this chapter.",
+    "de": "Diesen Link endgültig löschen? Fotos, die Gäste hinzugefügt haben, bleiben in diesem Kapitel."
   },
   "upload_title": {
     "note": "the shell's uploads (core's upload queue, the web's `upload.*`)",
@@ -5021,8 +4993,8 @@
     "de": "Geräte und Sitzungen"
   },
   "account_settings_sessions_sub": {
-    "en": "Everywhere this account is signed in. End any of them from here.",
-    "de": "Überall, wo dieses Konto angemeldet ist. Beende jede Sitzung von hier aus."
+    "en": "Everywhere this account is signed in.",
+    "de": "Überall, wo dieses Konto angemeldet ist."
   },
   "account_settings_sessions_loading": {
     "en": "Loading your sessions…",
@@ -5058,8 +5030,8 @@
     "apple_en": "Sign This Device Out"
   },
   "account_settings_revoke_confirm": {
-    "en": "Sign this device out? It will have to sign in again — and if it was set to stay signed in, it loses its saved key at its next start and then needs your password AND your Secret Key.",
-    "de": "Dieses Gerät abmelden? Es muss sich danach neu anmelden — und wenn es angemeldet bleiben sollte, verliert es beim nächsten Start seinen gespeicherten Schlüssel und braucht dann dein Passwort UND deinen Secret Key."
+    "en": "Sign this device out? If it was set to stay signed in, it loses its saved key at its next start and then needs your password AND your Secret Key.",
+    "de": "Dieses Gerät abmelden? Wenn es angemeldet bleiben sollte, verliert es beim nächsten Start seinen gespeicherten Schlüssel und braucht dann dein Passwort UND deinen Secret Key."
   },
   "account_settings_revoke_self": {
     "en": "Sign out here",
@@ -5067,8 +5039,8 @@
     "apple_en": "Sign Out Here"
   },
   "account_settings_revoke_self_confirm": {
-    "en": "This is the device you are using. Signing it out takes you back to the sign-in screen.",
-    "de": "Das ist das Gerät, das du gerade benutzt. Beim Abmelden landest du wieder auf der Anmeldeseite."
+    "en": "This is the device you are using.",
+    "de": "Das ist das Gerät, das du gerade benutzt."
   },
   "account_settings_revoke_others": {
     "en": "Sign out everywhere else",
@@ -5122,8 +5094,8 @@
     "apple_en": "Remove Every Saved Key Except This Device’s"
   },
   "account_settings_remove_other_keys_confirm": {
-    "en": "Remove every saved key except this device’s? Every one of your other devices will need your password AND your Secret Key again — have your Emergency Kit ready. This device keeps its own saved key.",
-    "de": "Alle gespeicherten Schlüssel außer dem dieses Geräts entfernen? Jedes deiner anderen Geräte braucht danach wieder dein Passwort UND deinen Secret Key — halte dein Notfall-Kit bereit. Dieses Gerät behält seinen eigenen gespeicherten Schlüssel."
+    "en": "Remove every saved key except this device’s? Every one of your other devices will need your password AND your Secret Key again — have your Emergency Kit ready.",
+    "de": "Alle gespeicherten Schlüssel außer dem dieses Geräts entfernen? Jedes deiner anderen Geräte braucht danach wieder dein Passwort UND deinen Secret Key — halte dein Notfall-Kit bereit."
   },
   "account_settings_saved_keys_hint": {
     "en": "Removing a saved key takes away what the server was keeping for that device; it never reaches into the device itself.",
@@ -5267,16 +5239,16 @@
     "de": "Geantwortet hat etwas anderes als das Gerät, das diesen Code gescannt hat — es wurde nichts weitergegeben."
   },
   "link_answer_refused_hint": {
-    "en": "Nothing was granted and this code is finished. Start over and scan the new code with the device you want to add.",
-    "de": "Es wurde nichts freigegeben und dieser Code ist verbraucht. Fang neu an und scanne den neuen Code mit dem Gerät, das du hinzufügen möchtest."
+    "en": "This code is finished. Start over and scan the new code with the device you want to add.",
+    "de": "Dieser Code ist verbraucht. Fang neu an und scanne den neuen Code mit dem Gerät, das du hinzufügen möchtest."
   },
   "link_scan_refused": {
     "en": "That number came back wrong — nothing was given away.",
     "de": "Die Zahl kam falsch zurück — es wurde nichts weitergegeben."
   },
   "link_scan_refused_hint": {
-    "en": "Either it was mistyped, or something other than the device in front of you answered. Nothing was granted and this code is finished. Start again on the other device, then scan the new code.",
-    "de": "Entweder wurde sie vertippt, oder es hat etwas anderes geantwortet als das Gerät vor dir. Es wurde nichts freigegeben und dieser Code ist verbraucht. Fang am anderen Gerät neu an und scanne dann den neuen Code."
+    "en": "Either it was mistyped, or something other than the device in front of you answered. This code is finished. Start again on the other device, then scan the new code.",
+    "de": "Entweder wurde sie vertippt, oder es hat etwas anderes geantwortet als das Gerät vor dir. Dieser Code ist verbraucht. Fang am anderen Gerät neu an und scanne dann den neuen Code."
   },
   "link_grant_failed": {
     "en": "Access could not be given. No device was let in — start over.",
@@ -5460,8 +5432,8 @@
   },
   "account_settings_sign_out_hint": {
     "note": "under the account's Sign out: what it ends",
-    "en": "Signs this account out on this device. Your other devices stay signed in.",
-    "de": "Meldet dieses Konto auf diesem Gerät ab. Deine anderen Geräte bleiben angemeldet."
+    "en": "Your other devices stay signed in.",
+    "de": "Deine anderen Geräte bleiben angemeldet."
   },
   "offline_read_only": {
     "note": "a change refused while the app cannot reach the server: offline, everything is read-only (ADR 0140 decision 7)",
@@ -6841,10 +6813,6 @@
     "en": "This share is password-protected",
     "de": "Diese Freigabe ist passwortgeschützt"
   },
-  "share_password_intro": {
-    "en": "Enter the password to open it.",
-    "de": "Gib das Passwort ein, um sie zu öffnen."
-  },
   "share_password_label": {
     "en": "Password",
     "de": "Passwort"
@@ -7248,13 +7216,13 @@
   },
   "leave_sub": {
     "note": "the web's leave.sub",
-    "en": "You stop being a member here. Your account stays, and so do your other spaces.",
-    "de": "Du bist hier dann kein Mitglied mehr. Dein Konto bleibt, und deine anderen Bereiche auch."
+    "en": "Your account stays, and so do your other spaces.",
+    "de": "Dein Konto bleibt, und deine anderen Bereiche auch."
   },
   "leave_sub_group": {
     "note": "the web's leave.subGroup",
-    "en": "You stop being a member of this group. Your account stays, and so does the rest of this space.",
-    "de": "Du bist dann kein Mitglied dieser Gruppe mehr. Dein Konto bleibt, und der Rest dieses Bereichs auch."
+    "en": "Your account stays, and so does the rest of this space.",
+    "de": "Dein Konto bleibt, und der Rest dieses Bereichs auch."
   },
   "leave_confirm_title": {
     "note": "the web's leave.confirmTitle: the question's title",
@@ -7452,8 +7420,8 @@
   },
   "terms_remove_lang_ask": {
     "note": "{1} a language's own name",
-    "en": "Remove the {1} terms? Once you save they are gone from this space, and because the terms changed every member is asked to agree again.",
-    "de": "Die Bedingungen auf {1} entfernen? Mit dem Speichern sind sie aus diesem Bereich verschwunden, und weil sich die Bedingungen geändert haben, werden alle Mitglieder erneut um Zustimmung gebeten."
+    "en": "Remove the {1} terms? Once you save, every member is asked to agree again.",
+    "de": "Die Bedingungen auf {1} entfernen? Mit dem Speichern werden alle Mitglieder erneut um Zustimmung gebeten."
   },
   "terms_remove_lang": {
     "note": "{1} a language's own name",
@@ -7462,8 +7430,8 @@
   },
   "terms_blank_locale_warning": {
     "note": "{1} the blank languages' names, comma-separated",
-    "en": "No text yet: {1}. A language with nothing written in it is not saved — it will be gone when the page reloads.",
-    "de": "Noch ohne Text: {1}. Eine Sprache ohne Inhalt wird nicht gespeichert — nach dem Neuladen ist sie wieder weg."
+    "en": "No text yet: {1}. A language with nothing written in it is not saved.",
+    "de": "Noch ohne Text: {1}. Eine Sprache ohne Inhalt wird nicht gespeichert."
   },
   "terms_add_language": {
     "en": "Add language",
@@ -7716,8 +7684,8 @@
     "de": "Lesezeichen löschen"
   },
   "bookmark_delete_confirm": {
-    "en": "“{1}” moves to the trash. You can restore it from there until it is removed for good.",
-    "de": "„{1}“ kommt in den Papierkorb. Dort lässt es sich wiederherstellen, bis es endgültig entfernt wird."
+    "en": "“{1}” moves to the trash.",
+    "de": "„{1}“ kommt in den Papierkorb."
   },
   "import_title": {
     "note": "the web's export.importTitle (ADR 0152 decision 8)",
@@ -8100,12 +8068,12 @@
   },
   "delete_many_copy": {
     "en": {
-      "one": "{1:int} selected item moves to the trash, with everything inside it. The selection includes {2}. You can restore it from there until it is removed for good.",
-      "other": "{1:int} selected items move to the trash, with everything inside them. The selection includes {2}. You can restore them from there until they are removed for good."
+      "one": "{1:int} selected item moves to the trash, with everything inside it. The selection includes {2}.",
+      "other": "{1:int} selected items move to the trash, with everything inside them. The selection includes {2}."
     },
     "de": {
-      "one": "{1:int} ausgewählter Eintrag kommt mit allem, was darin liegt, in den Papierkorb. Die Auswahl umfasst {2}. Dort lässt sich der Eintrag wiederherstellen, bis er endgültig entfernt wird.",
-      "other": "{1:int} ausgewählte Einträge kommen mit allem, was darin liegt, in den Papierkorb. Die Auswahl umfasst {2}. Dort lässt sich alles wiederherstellen, bis es endgültig entfernt wird."
+      "one": "{1:int} ausgewählter Eintrag kommt mit allem, was darin liegt, in den Papierkorb. Die Auswahl umfasst {2}.",
+      "other": "{1:int} ausgewählte Einträge kommen mit allem, was darin liegt, in den Papierkorb. Die Auswahl umfasst {2}."
     }
   },
   "delete_many_moved": {
@@ -8264,8 +8232,8 @@
     "de": "Fertig. Melde dich mit deinem neuen Passwort an."
   },
   "recovery_link_spent": {
-    "en": "This link no longer works — it has expired, or it was already used. If you have just reset your password, simply sign in. Otherwise ask for a new link.",
-    "de": "Dieser Link funktioniert nicht mehr — er ist abgelaufen oder wurde schon benutzt. Hast du dein Passwort gerade zurückgesetzt, melde dich einfach an. Sonst fordere einen neuen Link an."
+    "en": "This link no longer works — it has expired, or it was already used. If you have just reset your password, sign in. Otherwise ask for a new link.",
+    "de": "Dieser Link funktioniert nicht mehr — er ist abgelaufen oder wurde schon benutzt. Hast du dein Passwort gerade zurückgesetzt, melde dich an. Sonst fordere einen neuen Link an."
   },
   "recovery_key_failed": {
     "en": "That Secret Key did not open your account. Check it and try again — the link still works.",
@@ -8627,10 +8595,6 @@
   "members_pending_title": {
     "en": "Pending invites",
     "de": "Ausstehende Einladungen"
-  },
-  "members_pending_sub": {
-    "en": "People you invited who have not joined yet. Send their invitation again or cancel it.",
-    "de": "Eingeladene Personen, die noch nicht beigetreten sind. Schicke die Einladung erneut oder zieh sie zurück."
   },
   "members_pending_link": {
     "en": "Link invitation",
@@ -9069,8 +9033,8 @@
     "de": "Deine Einladungen werden geladen…"
   },
   "invitations_sub": {
-    "en": "Groups you’ve been invited to join. Accept to get access, or decline — nothing reaches you until you accept.",
-    "de": "Gruppen, zu denen du eingeladen wurdest. Nimm an, um Zugang zu erhalten, oder lehne ab — nichts erreicht dich, bevor du annimmst."
+    "en": "Nothing reaches you from a group until you accept.",
+    "de": "Bis du annimmst, erreicht dich nichts aus einer Gruppe."
   },
   "invitations_title": {
     "en": "Group invitations",

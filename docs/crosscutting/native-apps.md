@@ -640,8 +640,8 @@ its upload); Apple built, not clicked (§ Open). The Use pages: [Share into veyq
 header's ⋯ *Trash* (`HeaderAction.TRASH`) opens a Memory's media trash — the core's `memories/MediaTrash`: the trashed
 listing newest deleted first, each tile's day from the server's `purgeAfter`, a track or a song by its glyph and name,
 the selection, Restore and a confirmed Delete forever, every refusal named with its reason and the trash read anew —
-and a Pot's — `expenses/PotTrash` over `PotView.deletedEntries`: newest deleted first, days, Restore on a writer's row,
-a reader's hint without a restore sentence; the live list lost its deleted section on every app. A Memory's trash opens
+and a Pot's — `expenses/PotTrash` over `PotView.deletedEntries`: newest deleted first, days, Restore on a writer's row;
+the live list lost its deleted section on every app. A Memory's trash opens
 online only, a Pot's offline too with Restore off; a TV's Pot offers none. Drawn by Android's `MediaTrashSheet.kt` and
 `PotTrashSheet.kt`, Apple's `MediaTrashSheet.swift` and `PotTrashSheet.swift`, Linux's `media_trash.rs` and
 `pot_trash.rs`, Windows' `MediaTrashDialog` and `PotTrashDialog` (with `MediaTrashText`, `PotTrashText`). Passed as

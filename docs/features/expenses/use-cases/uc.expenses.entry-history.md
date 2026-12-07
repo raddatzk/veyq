@@ -17,9 +17,7 @@
 3. The Pot's **Trash** lists its deleted entries — on the web a tab beside *Entries*, *Overview* and *Settings*, in every
    app the Trash among the Pot's header actions, opening a sheet ([ADR 0163](../../../decisions/0163-an-object-restores-what-it-deleted-from-a-trash-of-its-own-behind-one-door-on-every-ui.md)):
    the newest deleted first, each with the day it was deleted and the day it is restorable until (days, not moments),
-   open to the entry and its history. A writer reads under the title that a restore counts an entry again; a reader who
-   may not restore reads no restore sentence, and the deleted entry opened from a row says one only where it offers
-   *Restore*. The live list holds
+   open to the entry and its history; *Restore* only for a writer. The live list holds
    no deleted entry. In the apps the Pot's trash opens offline too, with *Restore* off.
 4. **Restore** (a writer), on the trash's row or in the history: a new revision with the entry's last content before
    its tombstone; it is live again. The Pot's trash has no *Delete forever*.

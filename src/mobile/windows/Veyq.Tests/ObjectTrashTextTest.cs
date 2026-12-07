@@ -33,7 +33,7 @@ public sealed class ObjectTrashTextTest
     {
         Assert.IsFalse(PotTrashText.Expired(Entry("pot_trash_until", restorable: false)), "a reader within the window: not expired, though it offers no Restore");
         Assert.IsFalse(PotTrashText.Expired(Entry("pot_trash_until", restorable: true)));
-        Assert.IsTrue(PotTrashText.Expired(Entry("pot_trash_expired", restorable: false)));
+        Assert.IsTrue(PotTrashText.Expired(Entry("entry_not_restorable", restorable: false)));
         Assert.IsFalse(PotTrashText.Expired(Entry(null, restorable: false)), "no time served: not expired");
     }
 

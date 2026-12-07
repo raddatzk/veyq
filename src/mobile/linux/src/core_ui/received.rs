@@ -709,7 +709,6 @@ impl Inner {
         entry.connect_entry_activated(move |_| send());
         let column = column();
         column.append(&heading(&words::share_password_title()));
-        column.append(&body(&words::share_password_intro()));
         column.append(&group);
         column.append(&wrong);
         column.append(&unlock);

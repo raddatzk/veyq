@@ -444,7 +444,8 @@ A Gradle build of its own, run through its own wrapper.
   `preGenCommand`; a key's `"apple_infoplist"` names its Info.plist key), `--metainfo` fills the Flatpak's metainfo
   template's summary and description in English and German (`run.py`'s `write_manifest`; a key's `"metainfo"`). The
   generator's own test is `words/generate_words_selftest.py` (checks.yml `guards`). A word is added there, never in a
-  platform; what the core raises is a `Notice` (`words/Notices.kt`). `apple_en` / `apple_de` give a key Apple's own form
+  platform, and says nothing the label or the action already says (`docs/crosscutting/ui-web-styleguide.md` § Words
+  don't explain the obvious); what the core raises is a `Notice` (`words/Notices.kt`). `apple_en` / `apple_de` give a key Apple's own form
   (Title Case on a button or menu entry). `scripts/validate_mobile_words.py` holds it; its docstring is the rule list
   (every source a platform shows text from, and the manifests) and its limits. The web's catalog is held to this one
   (ADR 0161 § The web's words): `words/web.json` pairs each meaning both say (`twins`, held equal; `apart` / `open` with

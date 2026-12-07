@@ -4197,7 +4197,7 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
         rows = s.rows?.map { r ->
             PotTrashShown.TrashedEntry(r.entry, r.deletedAt?.let(::dayOfMs), r.window, r.purgeAfter?.let(::dayOfMs), r.restorable)
         },
-        failed = s.failed, empty = s.empty, busy = s.busy, errorRow = s.errorRow, error = s.error, hint = s.hint,
+        failed = s.failed, empty = s.empty, busy = s.busy, errorRow = s.errorRow, error = s.error,
     )
 
     /** A moment (epoch ms) as the day the host shows. */

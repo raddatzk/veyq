@@ -16,11 +16,6 @@ struct SpaceTrashSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Text(say(.trashHint))
-                        .font(.subheadline).foregroundStyle(Role.muted)
-                        .listRowBackground(Color.clear)
-                }
                 if st.failed {
                     Text(say(.trashLoadFailed)).foregroundStyle(Role.danger)
                 } else if let rows = st.rows {

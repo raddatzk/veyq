@@ -253,7 +253,6 @@ internal fun PendingInvites(rows: List<TenantInvites.PendingInvite>, enabled: Bo
     var revoking by remember { mutableStateOf<TenantInvites.PendingInvite?>(null) }
     Column(Modifier.padding(top = 16.dp).testTag("members-pending"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Heading(stringResource(R.string.members_pending_title))
-        Body(stringResource(R.string.members_pending_sub), muted = true)
         rows.forEachIndexed { i, invite ->
             if (i > 0) HorizontalDivider()
             PendingRow(invite, enabled, onRename = { renaming = invite }, onReissue = { actions.reissue(invite) }, onRevoke = { revoking = invite })

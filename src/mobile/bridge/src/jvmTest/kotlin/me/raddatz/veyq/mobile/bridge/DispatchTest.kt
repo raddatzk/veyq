@@ -2530,7 +2530,7 @@ class DispatchTest {
         // past its window the row stays, says so and offers no restore; one asked sends nothing
         clock.set(pot.purgeAfter + 1)
         assertEquals(Answer.Done, b.ask(Call.PotRefresh(potId)))
-        val expired = w.until { u -> (u as Update.PotTrash).shown?.rows?.singleOrNull()?.takeIf { it.window == Msg.POT_TRASH_EXPIRED } }
+        val expired = w.until { u -> (u as Update.PotTrash).shown?.rows?.singleOrNull()?.takeIf { it.window == Msg.ENTRY_NOT_RESTORABLE } }
         assertTrue(!expired.restorable)
         val writes = pot.ops.size
         assertEquals(Answer.Done, b.ask(Call.PotTrashRestore(id, TAXI)))

@@ -106,7 +106,7 @@ internal sealed class PotTrashDialog
             _shown = t.shown;
             if (t.shown is { } s)
             {
-                Log.Write($"pot trash: {s.rows?.Count ?? -1} rows ({s.rows?.Count(r => r.restorable) ?? 0} restorable), busy {s.busy is not null}, error {s.error?.msg}, hint {s.hint}");
+                Log.Write($"pot trash: {s.rows?.Count ?? -1} rows ({s.rows?.Count(r => r.restorable) ?? 0} restorable), busy {s.busy is not null}, error {s.error?.msg}");
             }
             Draw();
         }, e => Log.Write($"a Pot trash update: {e.Message}"));
@@ -135,10 +135,6 @@ internal sealed class PotTrashDialog
             _rows.Children.Add(Note(Words.TrashEmpty(), "pot-trash-empty"));
             return;
         }
-        // a writer's says a restore makes an entry count again, a reader's not
-        var hint = Note(Said.Key(s.hint), "pot-trash-hint");
-        hint.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
-        _rows.Children.Add(hint);
         foreach (var row in rows) _rows.Children.Add(Row(row, s, trash));
     }
 

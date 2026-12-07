@@ -573,7 +573,6 @@ internal sealed class ReceivedView : IDisposable
     {
         var column = Column();
         column.Children.Add(Heading(Words.SharePasswordTitle()));
-        column.Children.Add(Body(Words.SharePasswordIntro(), "received-password-intro"));
         var box = new PasswordBox { Header = Words.SharePasswordLabel() };
         AutomationProperties.SetAutomationId(box, "received-password");
         column.Children.Add(box);

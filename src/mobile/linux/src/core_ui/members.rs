@@ -123,7 +123,7 @@ fn draw(p: &Rc<Page>, read: Option<Roster>) {
     p.column.append(&list);
     // the owners' pending invites (only an owner's roster carries them); none: no group
     if roster.owner && !roster.invites.is_empty() {
-        let group = adw::PreferencesGroup::builder().title(words::members_pending_title()).description(words::members_pending_sub()).build();
+        let group = adw::PreferencesGroup::builder().title(words::members_pending_title()).build();
         group.set_widget_name("members-pending");
         for invite in &roster.invites {
             group.add(&invite_row(p, invite));

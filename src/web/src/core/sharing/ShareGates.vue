@@ -52,7 +52,6 @@ const g = props.gates
     <form class="veyq-surface share-name-card" @submit.prevent="g.submitPassword">
       <VeyqIcon name="lock" class="share-password-icon" />
       <component :is="heading">{{ t('share.passwordTitle') }}</component>
-      <p class="share-name-intro">{{ t('share.passwordIntro') }}</p>
       <label for="share-password-input">{{ t('share.passwordLabel') }}</label>
       <VeyqInput v-bind="NOT_A_LOGIN"
         id="share-password-input"

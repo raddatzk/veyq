@@ -38,11 +38,10 @@ internal static class EntryHistoryDialog
             if (amount is not null) column.Children.Add(Text(amount, "history-amount", "BodyStrongTextBlockStyle"));
             if (h.deleted)
             {
-                // its restore sentence only where Restore is offered: a reader, or past the window, reads none (ADR 0163 decision 4)
-                column.Children.Add(Text(h.restorable ? Words.EntryDeletedHint() : Words.EntryDeletedHintReader(), "history-deleted", "BodyTextBlockStyle"));
+                column.Children.Add(Text(Words.EntryDeletedHint(), "history-deleted", "BodyTextBlockStyle"));
                 if (h.untilText is { } until)
                 {
-                    // a reader is told the window too, as the trash's row tells it: only past it can it no longer be restored
+                    // every reader is told the window, as the trash's row tells it (ADR 0163 decision 4)
                     column.Children.Add(Text(!expired ? Words.EntryRestorableUntil(until) : Words.EntryNotRestorable(), "history-until", "BodyTextBlockStyle"));
                 }
             }

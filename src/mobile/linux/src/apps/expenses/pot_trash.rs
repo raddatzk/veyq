@@ -75,8 +75,8 @@ async fn follow(weak: Weak<Inner>, updates: async_channel::Receiver<Result<Updat
         match update {
             Ok(Update::PotTrash { shown, .. }) => {
                 if let Some(s) = &shown {
-                    eprintln!("veyq: pot trash: {} rows ({} restorable), busy {}, error {:?}, hint {}", s.rows.as_ref().map_or(-1, |r| r.len() as i64),
-                        s.rows.as_ref().map_or(0, |r| r.iter().filter(|e| e.restorable).count()), s.busy.is_some(), s.error.as_ref().map(|n| &n.msg), s.hint);
+                    eprintln!("veyq: pot trash: {} rows ({} restorable), busy {}, error {:?}", s.rows.as_ref().map_or(-1, |r| r.len() as i64),
+                        s.rows.as_ref().map_or(0, |r| r.iter().filter(|e| e.restorable).count()), s.busy.is_some(), s.error.as_ref().map(|n| &n.msg));
                 }
                 inner.draw(shown.as_ref());
             }
@@ -109,10 +109,6 @@ impl Inner {
             self.body.append(&status(words::trash_empty()));
             return;
         }
-        // a writer's says a restore makes an entry count again, a reader's not (ADR 0163 decision 4)
-        let hint = gtk::Label::builder().label(said::key(&s.hint)).wrap(true).xalign(0.0).build();
-        hint.add_css_class("dim-label");
-        self.body.append(&hint);
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
         list.add_css_class("boxed-list");
         let Some(trash) = self.id.get() else { return };
@@ -171,7 +167,7 @@ impl Inner {
     }
 }
 
-/// The core's word of a row's window ([TrashedEntry::window]: `pot_trash_until` with its day, or `pot_trash_expired`); none
+/// The core's word of a row's window ([TrashedEntry::window]: `pot_trash_until` with its day, or `entry_not_restorable`); none
 /// where no time was served.
 fn window_said(r: &TrashedEntry) -> Option<String> {
     let msg = r.window.clone()?;
@@ -179,14 +175,14 @@ fn window_said(r: &TrashedEntry) -> Option<String> {
     Some(said::notice(&Notice { msg, args, kind: NoticeKind::Held }))
 }
 
-/// Whether the row's window has passed: the core said so (`pot_trash_expired`), so its entry says it can no longer be
+/// Whether the row's window has passed: the core said so (`entry_not_restorable`), so its entry says it can no longer be
 /// restored — whoever looks, a reader too; within it a `READ` guest is told until when, without *Restore*.
 fn expired(r: &TrashedEntry) -> bool {
     r.window.as_deref() == Some(EXPIRED)
 }
 
 /// The core's word for a row past its window (`PotTrash.Row.window`).
-const EXPIRED: &str = "pot_trash_expired";
+const EXPIRED: &str = "entry_not_restorable";
 
 #[cfg(test)]
 mod tests {

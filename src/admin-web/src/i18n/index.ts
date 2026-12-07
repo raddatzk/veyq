@@ -33,7 +33,7 @@ const en = {
     "ownerEmailNew": "Who should own this tenant? (email)",
     "domainTaken": "That domain is already in use by another tenant.",
     "createFailed": "Could not create the tenant. Please try again.",
-    "storeNotReady": "A tenant stores media, so it needs an object store that is set and has passed its check. Open the object store, save it and run its check first.",
+    "storeNotReady": "A tenant needs an object store that is set and has passed its check. Open the object store, save it and run its check first.",
     "openStore": "Open the object store",
     "created": "Tenant created.",
     "inviteReissued": "Invite re-issued.",
@@ -62,7 +62,7 @@ const en = {
     "suspendedHint": "This tenant is offline. Every request to its address is refused until you bring it back; its content and members are untouched.",
     "changeDomainTitle": "Move this tenant to a different address",
     "changeDomainSubmit": "Move",
-    "changeDomainHint": "The tenant answers on the new address and stops answering on the old one. Members have to use the new address from then on.",
+    "changeDomainHint": "The tenant answers on the new address and stops answering on the old one.",
     "changeDomainConfirm": "Move this tenant to {domain}? The old address stops working straight away.",
     "changeDomainConfirmTitle": "Move this tenant to a new address",
     "domainChanged": "Tenant moved to its new address.",
@@ -166,7 +166,7 @@ const en = {
     "username": "Username",
     "password": "Password",
     "passwordHint": "Not shown again once saved.",
-    "passwordSetHint": "A password is saved — leave blank to keep it, or type a new one to replace it.",
+    "passwordSetHint": "A password is saved — leave blank to keep it.",
     "passwordKeep": "•••••••• (unchanged)",
     "tls": "Use STARTTLS",
     "saveHint": "Saving sends a test mail with a code to your address, and asks for the code again — also when the settings were confirmed before.",
@@ -331,7 +331,7 @@ const en = {
     "addressUnconfirmed": "Address not confirmed yet",
     "remove": "Remove",
     "removeTitle": "Remove {address}?",
-    "removeBody": "This removes the moderator: their role and their copies of the key go at once. If they held the key, it is then rotated for the remaining moderators, so reports from now on are sealed to a key they never had.",
+    "removeBody": "Their role and their copies of the key go at once. If they held the key, it is then rotated for the remaining moderators, so reports from now on are sealed to a key they never had.",
     "appointTitle": "Appoint a moderator",
     "address": "Account address",
     "appointHint": "An existing account on this server. The appointment stays pending until they accept it in the web client’s moderation page (/moderation); a moderator who holds the key then passes it on.",
@@ -428,7 +428,7 @@ const en = {
     "sourceBundled": "Use the bundled store",
     "sourceS3": "S3-compatible store",
     "sourceGarage": "Garage",
-    "bundledNote": "The store this deployment brings. Its connection and credentials come from the deployment itself, so there is nothing to enter: the server sets it and checks it on its own after it starts. Check store runs the check again.",
+    "bundledNote": "The store this deployment brings. Its connection and credentials come from the deployment itself: the server sets it and checks it on its own after it starts.",
     "endpoint": "Endpoint",
     "endpointHint": "The address this server reaches the store at, e.g. https://s3.eu-central-1.example.com.",
     "publicEndpoint": "Public endpoint",
@@ -493,9 +493,9 @@ const en = {
     "loadFailed": "Couldn’t read the object store's state.",
     "notOwner": "Only the Server Owner can see the state of this server's object store.",
     "stateLabel": "Reported state",
-    "notAttempted": "This server does not set its object store up, and is not meant to. The store is configured as one you brought yourself, so its bucket, key and CORS rule are yours to manage — nothing is missing here.",
+    "notAttempted": "This server does not set its object store up, and is not meant to: the store is configured as one you brought yourself, so its bucket, key and CORS rule are yours to manage.",
     "inProgress": "Setting the object store up. This normally takes a few seconds after a start; uploads may fail until it finishes. Reload to see where it got to.",
-    "provisioned": "The object store is ready. Its bucket, access key and browser rule are in place, so media can be uploaded and shown.",
+    "provisioned": "The object store is ready: its bucket, access key and browser rule are in place.",
     "failed": "The object store could not be set up, and this server has stopped trying. Media will not work until the store is reachable again and its check passes — the check sets it up again — or this server is restarted. The server log names the step that failed."
   },
   "reconcile": {
@@ -545,7 +545,7 @@ const en = {
   },
   "configSecret": {
     "navTitle": "Config-secret key",
-    "sub": "Secrets the server needs itself, such as a tenant’s SMTP password, are sealed under a config key it creates on first start. If the key is lost, you have to enter all of them again; until then, media on a store of your own are unreachable too. This shows whether the key is present and is the one they were sealed with.",
+    "sub": "Secrets the server needs itself, such as a tenant’s SMTP password, are sealed under a config key it creates on first start. If the key is lost, you have to enter all of them again; until then, media on a store of your own are unreachable too.",
     "loading": "Reading the config-secret key's state…",
     "loadFailed": "Couldn’t read the config-secret key's state.",
     "notOwner": "Only the Server Owner can see the state of this server's config-secret key.",
@@ -575,7 +575,7 @@ const en = {
     "switchOff": "Switch off",
     "switchOn": "Switch on",
     "confirmTitle": "Switch off “{title}”?",
-    "notFound": "This server no longer knows “{title}”. Reload the page to see its capabilities as they are now.",
+    "notFound": "This server no longer knows “{title}”. Reload the page.",
     "switchFailed": "Couldn’t switch “{title}”. Please try again."
   },
   "services": {
@@ -617,7 +617,7 @@ const en = {
   "members": {
     "copied": "Copied",
     "copyLink": "Copy link",
-    "copyLinkIntro": "A tenant has no email set up until its owner configures it, so this first invitation is yours to pass on. Copy the link and send it to them."
+    "copyLinkIntro": "A tenant has no email set up until its owner configures it, so this first invitation is yours to pass on."
   },
   "kit": {
     "download": "Download Emergency Kit (PDF)",
@@ -739,7 +739,7 @@ const de: typeof en = {
     "ownerEmailNew": "Wem soll der Tenant gehören? (E-Mail)",
     "domainTaken": "Diese Domain wird bereits von einem anderen Tenant verwendet.",
     "createFailed": "Tenant konnte nicht angelegt werden. Bitte erneut versuchen.",
-    "storeNotReady": "Ein Tenant speichert Medien, deshalb braucht er einen Objektspeicher, der gesetzt ist und seine Prüfung bestanden hat. Öffne den Objektspeicher, speichere ihn und führe zuerst seine Prüfung aus.",
+    "storeNotReady": "Ein Tenant braucht einen Objektspeicher, der gesetzt ist und seine Prüfung bestanden hat. Öffne den Objektspeicher, speichere ihn und führe zuerst seine Prüfung aus.",
     "openStore": "Objektspeicher öffnen",
     "created": "Tenant angelegt.",
     "inviteReissued": "Einladung neu ausgestellt.",
@@ -768,7 +768,7 @@ const de: typeof en = {
     "suspendedHint": "Dieser Tenant ist offline. Jede Anfrage an seine Adresse wird abgewiesen, bis du ihn wieder online nimmst; Inhalte und Mitglieder bleiben unberührt.",
     "changeDomainTitle": "Diesen Tenant auf eine andere Adresse umziehen",
     "changeDomainSubmit": "Umziehen",
-    "changeDomainHint": "Der Tenant ist danach unter der neuen Adresse erreichbar und unter der alten nicht mehr. Mitglieder müssen ab dann die neue Adresse verwenden.",
+    "changeDomainHint": "Der Tenant ist danach unter der neuen Adresse erreichbar und unter der alten nicht mehr.",
     "changeDomainConfirm": "Diesen Tenant auf {domain} umziehen? Die alte Adresse funktioniert sofort nicht mehr.",
     "changeDomainConfirmTitle": "Diesen Tenant auf eine neue Adresse umziehen",
     "domainChanged": "Tenant ist umgezogen.",
@@ -872,7 +872,7 @@ const de: typeof en = {
     "username": "Benutzername",
     "password": "Passwort",
     "passwordHint": "Wird nach dem Speichern nicht wieder angezeigt.",
-    "passwordSetHint": "Ein Passwort ist gespeichert — leer lassen, um es zu behalten, oder ein neues eingeben, um es zu ersetzen.",
+    "passwordSetHint": "Ein Passwort ist gespeichert — leer lassen, um es zu behalten.",
     "passwordKeep": "•••••••• (unverändert)",
     "tls": "STARTTLS verwenden",
     "saveHint": "Speichern schickt eine Test-Mail mit einem Code an deine Adresse und fragt den Code erneut ab — auch wenn die Einstellungen vorher bestätigt waren.",
@@ -1037,7 +1037,7 @@ const de: typeof en = {
     "addressUnconfirmed": "Adresse noch nicht bestätigt",
     "remove": "Entfernen",
     "removeTitle": "{address} entfernen?",
-    "removeBody": "Damit endet die Moderation für diese Person: Die Rolle und ihre Kopien des Schlüssels sind sofort weg. Hielt sie den Schlüssel, wird er danach für alle anderen in der Moderation rotiert, sodass Meldungen ab dann an einen Schlüssel gehen, den diese Person nie hatte.",
+    "removeBody": "Die Rolle und die Kopien des Schlüssels dieser Person sind sofort weg. Hielt sie den Schlüssel, wird er danach für alle anderen in der Moderation rotiert, sodass Meldungen ab dann an einen Schlüssel gehen, den sie nie hatte.",
     "appointTitle": "Für die Moderation ernennen",
     "address": "Adresse des Kontos",
     "appointHint": "Ein bestehendes Konto auf diesem Server. Die Ernennung bleibt offen, bis die Person sie auf der Moderationsseite des Web-Clients (/moderation) annimmt; wer den Schlüssel hält, gibt ihn dann weiter.",
@@ -1134,7 +1134,7 @@ const de: typeof en = {
     "sourceBundled": "Mitgelieferten Speicher verwenden",
     "sourceS3": "S3-kompatibler Speicher",
     "sourceGarage": "Garage",
-    "bundledNote": "Der Speicher, den dieses Deployment mitbringt. Verbindung und Zugangsdaten kommen vom Deployment selbst, du musst nichts eingeben: Der Server setzt ihn nach seinem Start selbst und prüft ihn. „Speicher prüfen“ führt die Prüfung erneut aus.",
+    "bundledNote": "Der Speicher, den dieses Deployment mitbringt. Verbindung und Zugangsdaten kommen vom Deployment selbst: Der Server setzt ihn nach seinem Start selbst und prüft ihn.",
     "endpoint": "Endpunkt",
     "endpointHint": "Die Adresse, unter der dieser Server den Speicher erreicht, z. B. https://s3.eu-central-1.example.com.",
     "publicEndpoint": "Öffentlicher Endpunkt",
@@ -1199,9 +1199,9 @@ const de: typeof en = {
     "loadFailed": "Der Zustand des Objektspeichers konnte nicht gelesen werden.",
     "notOwner": "Nur wer den Server besitzt, sieht den Zustand des Objektspeichers dieses Servers.",
     "stateLabel": "Gemeldeter Zustand",
-    "notAttempted": "Dieser Server richtet seinen Objektspeicher nicht ein und soll das auch nicht. Der Speicher ist als einer konfiguriert, den du selbst mitbringst — Bucket, Zugriffsschlüssel und Browser-Regel liegen bei dir. Hier fehlt nichts.",
+    "notAttempted": "Dieser Server richtet seinen Objektspeicher nicht ein und soll das auch nicht: Der Speicher ist als einer konfiguriert, den du selbst mitbringst — Bucket, Zugriffsschlüssel und Browser-Regel liegen bei dir.",
     "inProgress": "Der Objektspeicher wird eingerichtet. Das dauert nach einem Start normalerweise ein paar Sekunden; bis dahin können Uploads fehlschlagen. Lade neu, um den Stand zu sehen.",
-    "provisioned": "Der Objektspeicher ist bereit. Bucket, Zugriffsschlüssel und Browser-Regel sind vorhanden, Medien lassen sich hochladen und anzeigen.",
+    "provisioned": "Der Objektspeicher ist bereit: Bucket, Zugriffsschlüssel und Browser-Regel sind vorhanden.",
     "failed": "Der Objektspeicher konnte nicht eingerichtet werden, und dieser Server hat es aufgegeben. Medien funktionieren erst wieder, wenn der Speicher erreichbar ist und seine Prüfung besteht — die Prüfung richtet ihn neu ein — oder dieser Server neu gestartet wurde. Das Server-Log nennt den fehlgeschlagenen Schritt."
   },
   "reconcile": {
@@ -1251,7 +1251,7 @@ const de: typeof en = {
   },
   "configSecret": {
     "navTitle": "Konfigurationsschlüssel",
-    "sub": "Geheimnisse, die der Server selbst braucht, etwa das SMTP-Passwort eines Tenants, versiegelt er unter einem Konfigurationsschlüssel, den er beim ersten Start erzeugt. Geht der Schlüssel verloren, musst du sie alle neu eingeben; bis dahin sind auch Medien auf einem eigenen Speicher nicht erreichbar. Diese Anzeige sagt, ob er noch da ist und ob er der richtige ist.",
+    "sub": "Geheimnisse, die der Server selbst braucht, etwa das SMTP-Passwort eines Tenants, versiegelt er unter einem Konfigurationsschlüssel, den er beim ersten Start erzeugt. Geht der Schlüssel verloren, musst du sie alle neu eingeben; bis dahin sind auch Medien auf einem eigenen Speicher nicht erreichbar.",
     "loading": "Zustand des Konfigurationsschlüssels wird gelesen…",
     "loadFailed": "Der Zustand des Konfigurationsschlüssels konnte nicht gelesen werden.",
     "notOwner": "Nur wer den Server besitzt, sieht den Zustand des Konfigurationsschlüssels dieses Servers.",
@@ -1281,7 +1281,7 @@ const de: typeof en = {
     "switchOff": "Abschalten",
     "switchOn": "Einschalten",
     "confirmTitle": "„{title}“ abschalten?",
-    "notFound": "Dieser Server kennt „{title}“ nicht mehr. Lade die Seite neu, um seine Funktionen im aktuellen Stand zu sehen.",
+    "notFound": "Dieser Server kennt „{title}“ nicht mehr. Lade die Seite neu.",
     "switchFailed": "„{title}“ konnte nicht geschaltet werden. Bitte erneut versuchen."
   },
   "services": {
@@ -1323,7 +1323,7 @@ const de: typeof en = {
   "members": {
     "copied": "Kopiert",
     "copyLink": "Link kopieren",
-    "copyLinkIntro": "Ein Bereich hat noch keine E-Mail eingerichtet, solange die Person, die ihn besitzt, das nicht getan hat — diese erste Einladung gibst du deshalb selbst weiter. Kopiere den Link und schick ihn."
+    "copyLinkIntro": "Ein Bereich hat noch keine E-Mail eingerichtet, solange die Person, die ihn besitzt, das nicht getan hat — diese erste Einladung gibst du deshalb selbst weiter."
   },
   "kit": {
     "download": "Notfall-Kit herunterladen (PDF)",

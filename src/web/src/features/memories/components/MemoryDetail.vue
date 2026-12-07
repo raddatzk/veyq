@@ -1221,7 +1221,6 @@ watch(
           <p v-else-if="trashedItems.length === 0" class="veyq-empty">{{ t('memory.trash.empty') }}</p>
           <template v-else>
             <div class="memory-trash-toolbar">
-              <span class="memory-trash-hint">{{ t('memory.trash.hint') }}</span>
               <!-- Selection bar — always visible; actions enable with a selection (cr-0152, the Beiträge mechanic). -->
               <div class="memory-trash-batch">
                 <span class="memory-trash-batch-count">{{ selectedTrashLabel }}</span>
@@ -1505,10 +1504,6 @@ watch(
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-bottom: 0.75rem;
-}
-.memory-trash-hint {
-  color: var(--app-muted);
-  font-size: 0.85rem;
 }
 /* The selection bar mirrors the Beiträge .bucket-selection-bar exactly (cr-0152): muted un-bolded count,
    the stock .veyq-text-button select-all toggle, and the shared .bucket-action-button actions (memories.css). */

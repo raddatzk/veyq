@@ -391,7 +391,7 @@ function restore() {
     <form class="veyq-form" @submit.prevent="save">
       <VeyqMessage v-if="stale" tone="warn">{{ t('words.ed_stale') }}</VeyqMessage>
       <VeyqMessage v-if="deleted" tone="info">
-        {{ t(canWrite && restorable ? 'expenses.entry.deletedHint' : 'expenses.entry.deletedHintReader') }}
+        {{ t('expenses.entry.deletedHint') }}
         <template v-if="purgeAfter && restorable">{{ t('expenses.entry.restorableUntil', { date: purgeDate }) }}</template>
         <template v-else-if="purgeAfter">{{ t('words.entry_not_restorable') }}</template>
       </VeyqMessage>

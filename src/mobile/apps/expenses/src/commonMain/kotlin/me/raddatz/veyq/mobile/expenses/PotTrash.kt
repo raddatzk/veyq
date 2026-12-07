@@ -41,7 +41,7 @@ class PotTrash internal constructor(
         /** What the row says of its window, its day the host's [purgeAfter]: until when it can be restored, or that it can no longer be; null where no time was served. */
         val window: Msg? get() = when {
             purgeAfter == null -> null
-            expired -> Msg.POT_TRASH_EXPIRED
+            expired -> Msg.ENTRY_NOT_RESTORABLE
             else -> Msg.POT_TRASH_UNTIL
         }
     }
@@ -56,11 +56,6 @@ class PotTrash internal constructor(
         /** The row an error stands under, and the error (the Pot's refusal: past its window, stale, offline, …). */
         val errorRow: String? = null,
         val error: Notice? = null,
-        /**
-         * The line under its title: what a deleted entry is, and for a writer that a restore makes it count again; a
-         * reader who may not restore is told no restore sentence (ADR 0163 decision 4).
-         */
-        val hint: Msg = Msg.POT_TRASH_HINT_READER,
     ) {
         /** The Pot read and has no deleted entry: the empty state. */
         val empty: Boolean get() = rows?.isEmpty() == true
@@ -77,8 +72,7 @@ class PotTrash internal constructor(
             val purgeAfter = view.purgeAfter(e.row.id)
             Row(e, view.deletedAt(e.row.id), purgeAfter, purgeAfter != null && purgeAfter <= at, view.restorable(e.row.id, at))
         }?.sortedByDescending { it.deletedAt ?: Long.MIN_VALUE } // stable: a tie keeps PotView's order
-        val hint = if (view?.canWrite == true) Msg.POT_TRASH_HINT else Msg.POT_TRASH_HINT_READER
-        return State(rows, failed = p?.failed == true, busy = l.busy, errorRow = l.errorRow, error = l.error, hint = hint)
+        return State(rows, failed = p?.failed == true, busy = l.busy, errorRow = l.errorRow, error = l.error)
     }
 
     /** The trash now, computed from the Pot's state on the core's clock. */

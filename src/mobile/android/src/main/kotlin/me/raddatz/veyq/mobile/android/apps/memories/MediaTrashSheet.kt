@@ -84,8 +84,6 @@ internal fun MediaTrashSheet(trash: MediaTrash, model: AppModel, onClose: () -> 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp).testTag("media-trash")) {
             Text(stringResource(R.string.trash_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.padding(4.dp))
-            Text(stringResource(R.string.media_trash_hint), style = MaterialTheme.typography.bodyMedium, color = role(palette.muted))
             Spacer(Modifier.padding(6.dp))
             // what the last restore or purge refused, one line per reason (core's `said`)
             for (line in st.said) Text(say(line), style = MaterialTheme.typography.bodySmall, color = role(palette.danger), modifier = Modifier.padding(bottom = 6.dp))

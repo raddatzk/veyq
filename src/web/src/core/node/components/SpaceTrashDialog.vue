@@ -154,8 +154,6 @@ onMounted(() => void load())
     :keep-on-outside="busy !== null"
     @update:visible="emit('close')"
   >
-    <p class="dialog-copy">{{ t('node.trash.hint') }}</p>
-
     <div v-if="loading" class="trash-state"><VeyqSpinner /></div>
     <VeyqMessage v-else-if="loadFailed" tone="error">{{ t('node.trash.loadFailed') }}</VeyqMessage>
     <p v-else-if="rows.length === 0" class="trash-state">{{ t('node.trash.empty') }}</p>

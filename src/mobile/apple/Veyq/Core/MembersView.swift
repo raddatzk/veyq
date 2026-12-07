@@ -90,8 +90,6 @@ struct MembersView: View {
                     }
                 } header: {
                     Text(say(.membersPendingTitle))
-                } footer: {
-                    Text(say(.membersPendingSub))
                 }
             }
             if let roster, roster.ownerActs {

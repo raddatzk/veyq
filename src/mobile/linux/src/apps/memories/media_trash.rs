@@ -233,9 +233,6 @@ impl Inner {
             }
             Some(rows) => rows,
         };
-        let hint = gtk::Label::builder().label(words::media_trash_hint()).wrap(true).xalign(0.0).build();
-        hint.add_css_class("dim-label");
-        self.body.append(&hint);
         let grid = gtk::FlowBox::builder()
             .selection_mode(gtk::SelectionMode::None)
             .homogeneous(true)

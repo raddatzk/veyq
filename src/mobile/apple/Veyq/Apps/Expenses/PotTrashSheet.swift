@@ -40,9 +40,6 @@ struct PotTrashSheet: View {
         let view = model.expenses.pot?.view
         NavigationStack {
             List {
-                Section {
-                    Text(say(st.hint)).font(.subheadline).foregroundStyle(Role.muted).listRowBackground(Color.clear)
-                }
                 if st.failed {
                     Text(say(.trashLoadFailed)).foregroundStyle(Role.danger)
                 } else if let rows = st.rows, let view {

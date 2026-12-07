@@ -70,10 +70,9 @@ internal fun DeletedEntrySheet(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(row.title ?: stringResource(R.string.pot_transfer), style = MaterialTheme.typography.titleLarge)
             row.amount?.let { Text(money(it, view.currency, view.minorUnits), fontWeight = FontWeight.SemiBold) }
-            // its restore sentence only where Restore is offered: a reader, or past the window, reads none (ADR 0163 decision 4)
-            Text(stringResource(if (restorable) R.string.entry_deleted_hint else R.string.entry_deleted_hint_reader))
+            Text(stringResource(R.string.entry_deleted_hint))
             when {
-                // a reader is told the window too, as the trash's row tells it: only past it can it no longer be restored
+                // every reader is told the window, as the trash's row tells it (ADR 0163 decision 4)
                 purge != null && !expired -> Text(stringResource(R.string.entry_restorable_until, moment(purge)))
                 purge != null -> Text(stringResource(R.string.entry_not_restorable))
             }

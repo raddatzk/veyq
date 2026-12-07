@@ -84,15 +84,11 @@ const en = {
     // first, each with the day it was deleted and the day its restore ends (its tombstone's `purgeAfter`, the server's
     // window — never a number of days in the words). It erases nothing: no Delete forever.
     trash: {
-      hint: 'Deleted entries count nowhere. Restore one and it counts again.',
-      // a reader who may not restore: the hint without its restore sentence (ADR 0163 decision 4)
-      hintReader: 'Deleted entries count nowhere.',
       // a row's Restore refused as stale: the Pot, and the trash with it, read anew
-      stale: 'This entry changed meanwhile. The trash was read again.',
+      stale: 'This entry changed meanwhile.',
       empty: 'The trash is empty.',
       deletedOn: 'Deleted {date}',
       until: 'Can be restored until {date}',
-      expired: 'Can no longer be restored; its receipts are erased.',
     },
     entry: {
       newTitle: 'Add entry',
@@ -137,11 +133,9 @@ const en = {
       amountsTotal: 'The amounts add up to {total}, not {amount}.',
       delete: 'Delete',
       restore: 'Restore',
-      deletedHint: 'This entry is deleted and counts nowhere. Restoring it counts it again.',
-      // a viewer offered no Restore (a reader, or past the window): the hint without its restore sentence, as trash.hintReader
-      deletedHintReader: 'This entry is deleted and counts nowhere.',
-      restorableUntil: 'It can be restored until {date}; then its receipts are erased.',
-      invalid: 'This entry does not add up, so it counts nowhere. Saving it corrected counts it again.',
+      deletedHint: 'This entry is deleted.',
+      restorableUntil: 'Can be restored until {date}; then its receipts are erased.',
+      invalid: 'This entry does not add up, so it counts nowhere.',
       problem: {
         notAParticipant: 'This person is not in the Pot.',
         notSettled: 'Only a settled person can be deactivated or deleted.',
@@ -222,7 +216,7 @@ const en = {
       deleteConfirm: 'Their name is erased. Entries show them as “deleted people”. This can’t be undone.',
       remove: 'Remove {name}',
       removeAccept: 'Remove',
-      removeConfirm: 'No entry names them, so they disappear from the Pot. This can’t be undone.',
+      removeConfirm: 'No entry names them. This can’t be undone.',
       deletedPeople: 'deleted people',
       deletedSummary: 'One deleted person. | {n} deleted people.',
       chooseMember: 'A member of this space',
@@ -234,7 +228,7 @@ const en = {
     settings: {
       currencyFixed: 'Fixed: the Pot holds entries.',
       categories: 'Own categories',
-      categoriesHint: 'Added here, they can be picked for every entry of this Pot. They can be renamed, not removed.',
+      categoriesHint: 'They can be renamed, not removed.',
       categoryName: 'Category name',
       addCategory: 'Add category',
       renameCategory: 'Rename {name}',
@@ -249,7 +243,7 @@ const en = {
       roleContributor: 'View + contribute',
       roleViewerHint: 'Anyone with the link sees the entries, balances and overview, read-only.',
       roleContributorHint: 'Anyone with the link can also add, change and delete entries, and add and rename people.',
-      deleteConfirm: 'Delete this link for good? It can never be switched on or renewed again. Entries guests wrote stay in the Pot.',
+      deleteConfirm: 'Delete this link for good? Entries guests wrote stay in the Pot.',
       reissueWarning: 'This makes a new link and deletes the old one. Hand out the new link.',
     },
     review: {
@@ -330,13 +324,10 @@ const de: typeof en = {
       unreadableBadge: 'unlesbar',
     },
     trash: {
-      hint: 'Gelöschte Einträge zählen nirgends. Stellst du einen wieder her, zählt er wieder.',
-      hintReader: 'Gelöschte Einträge zählen nirgends.',
-      stale: 'Dieser Eintrag wurde inzwischen geändert. Der Papierkorb wurde neu gelesen.',
+      stale: 'Dieser Eintrag wurde inzwischen geändert.',
       empty: 'Der Papierkorb ist leer.',
       deletedOn: 'Gelöscht am {date}',
       until: 'Wiederherstellbar bis {date}',
-      expired: 'Nicht mehr wiederherstellbar; seine Belege sind gelöscht.',
     },
     entry: {
       newTitle: 'Eintrag hinzufügen',
@@ -381,10 +372,9 @@ const de: typeof en = {
       amountsTotal: 'Die Beträge ergeben {total} statt {amount}.',
       delete: 'Löschen',
       restore: 'Wiederherstellen',
-      deletedHint: 'Dieser Eintrag ist gelöscht und zählt nirgends. Wiederhergestellt zählt er wieder.',
-      deletedHintReader: 'Dieser Eintrag ist gelöscht und zählt nirgends.',
-      restorableUntil: 'Er kann bis {date} wiederhergestellt werden; dann werden seine Belege gelöscht.',
-      invalid: 'Dieser Eintrag geht nicht auf und zählt deshalb nirgends. Korrigiert gespeichert zählt er wieder.',
+      deletedHint: 'Dieser Eintrag ist gelöscht.',
+      restorableUntil: 'Wiederherstellbar bis {date}; danach werden seine Belege gelöscht.',
+      invalid: 'Dieser Eintrag geht nicht auf und zählt deshalb nirgends.',
       problem: {
         notAParticipant: 'Diese Person ist nicht in der Kasse.',
         notSettled: 'Nur eine ausgeglichene Person lässt sich deaktivieren oder löschen.',
@@ -464,7 +454,7 @@ const de: typeof en = {
       deleteConfirm: 'Der Name wird gelöscht. Einträge zeigen die Person als „gelöschte Personen“. Das lässt sich nicht rückgängig machen.',
       remove: '{name} entfernen',
       removeAccept: 'Entfernen',
-      removeConfirm: 'Kein Eintrag nennt die Person, sie verschwindet also aus der Kasse. Das lässt sich nicht rückgängig machen.',
+      removeConfirm: 'Kein Eintrag nennt die Person. Das lässt sich nicht rückgängig machen.',
       deletedPeople: 'gelöschte Personen',
       deletedSummary: 'Eine gelöschte Person. | {n} gelöschte Personen.',
       chooseMember: 'Ein Mitglied dieses Bereichs',
@@ -476,7 +466,7 @@ const de: typeof en = {
     settings: {
       currencyFixed: 'Steht fest: Die Kasse hat Einträge.',
       categories: 'Eigene Kategorien',
-      categoriesHint: 'Hier hinzugefügt, lassen sie sich für jeden Eintrag dieser Kasse wählen. Sie lassen sich umbenennen, nicht entfernen.',
+      categoriesHint: 'Sie lassen sich umbenennen, nicht entfernen.',
       categoryName: 'Name der Kategorie',
       addCategory: 'Kategorie hinzufügen',
       renameCategory: '{name} umbenennen',
@@ -490,7 +480,7 @@ const de: typeof en = {
       roleViewerHint: 'Wer den Link hat, sieht die Einträge, Salden und den Überblick — schreibgeschützt.',
       roleContributor: 'Ansehen + mitwirken',
       roleContributorHint: 'Wer den Link hat, kann außerdem Einträge hinzufügen, ändern und löschen sowie Personen hinzufügen und umbenennen.',
-      deleteConfirm: 'Diesen Link endgültig löschen? Er lässt sich danach nie wieder einschalten oder erneuern. Einträge, die Gäste geschrieben haben, bleiben in der Kasse.',
+      deleteConfirm: 'Diesen Link endgültig löschen? Einträge, die Gäste geschrieben haben, bleiben in der Kasse.',
       reissueWarning: 'Dadurch entsteht ein neuer Link, und der alte wird gelöscht. Gib den neuen Link weiter.',
     },
     review: {

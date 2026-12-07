@@ -223,8 +223,7 @@ describe('a Pot under its own link', () => {
   }
 
   it('READ: the Pot’s trash lists a deleted entry without Restore, and erases nothing', async () => {
-    const { page, row } = await trashRow(ShareRole.Read)
-    expect(page.find('[data-trash-hint]').text()).toBe(t('expenses.trash.hintReader'))
+    const { row } = await trashRow(ShareRole.Read)
     expect(buttonIn(row, t('expenses.entry.restore'))).toBeUndefined()
     expect(row.querySelectorAll('button')).toHaveLength(1) // only the row's own, which opens the entry
     expect(vi.mocked(appendPotWrites)).not.toHaveBeenCalled()
@@ -233,7 +232,6 @@ describe('a Pot under its own link', () => {
 
   it('READ_WRITE: the same row is restored from the trash (control for READ)', async () => {
     const { page, row } = await trashRow(ShareRole.ReadWrite)
-    expect(page.find('[data-trash-hint]').text()).toBe(t('expenses.trash.hint'))
     buttonIn(row, t('expenses.entry.restore'))!.click()
     await flushPromises()
     expect(vi.mocked(appendPotWrites)).toHaveBeenCalledTimes(1)

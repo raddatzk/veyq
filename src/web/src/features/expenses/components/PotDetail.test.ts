@@ -458,7 +458,6 @@ describe('PotDetail for a member', () => {
     const w = mountPot()
     await flushPromises()
     await openTab(w, t('expenses.tabs.trash'))
-    expect(w.find('[data-trash-hint]').text()).toBe(t('expenses.trash.hint'))
     // Ben restored it elsewhere, after this trash was read: the row's write lands stale
     server.current.append([{ entryId: DINNER, content: expense('Dinner', 9000, ANNA, [ANNA, BEN, CLEO]) }], 'user:u-ben')
     const row = w.find(`[data-trash-entry="${DINNER}"]`)
@@ -476,7 +475,7 @@ describe('PotDetail for a member', () => {
     await flushPromises()
     await openTab(w, t('expenses.tabs.trash'))
     const row = w.find(`[data-trash-entry="${DINNER}"]`)
-    expect(row.find('[data-trash-window]').text()).toContain(t('expenses.trash.expired'))
+    expect(row.find('[data-trash-window]').text()).toContain(t('words.entry_not_restorable'))
     expect(buttonIn(row.element, t('expenses.entry.restore'))).toBeUndefined()
     w.unmount()
     document.body.innerHTML = ''
@@ -485,16 +484,13 @@ describe('PotDetail for a member', () => {
     const reader = mountPot(memberAccessOf({ scopeId: SCOPE, epochs: epochsOf(new Uint8Array(32).fill(4)), applicationsOff: new Set([EXPENSES]) }))
     await flushPromises()
     await openTab(reader, t('expenses.tabs.trash'))
-    expect(reader.find('[data-trash-hint]').text()).toBe(t('expenses.trash.hintReader')) // no restore sentence for a reader
     const kept = reader.find(`[data-trash-entry="${DINNER}"]`)
     expect(kept.find('[data-trash-window]').text()).toContain(t('expenses.trash.until', { date: new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(server.current.rows.at(-1)!.purgeAfter!) }))
     expect(buttonIn(kept.element, t('expenses.entry.restore'))).toBeUndefined()
-    // the deleted entry opened from its row: its hint carries no restore sentence for a reader either (control: the
-    // writer's dialog above says deletedHint)
+    // the deleted entry opened from its row: deleted, without Restore for a reader
     await reader.find(`[data-entry="${DINNER}"]`).trigger('click')
     await flushPromises()
-    expect(dialog()!.textContent).toContain(t('expenses.entry.deletedHintReader'))
-    expect(dialog()!.textContent).not.toContain(t('expenses.entry.deletedHint'))
+    expect(dialog()!.textContent).toContain(t('expenses.entry.deletedHint'))
     expect(buttonIn(dialog()!, t('expenses.entry.restore'))).toBeUndefined()
   })
 

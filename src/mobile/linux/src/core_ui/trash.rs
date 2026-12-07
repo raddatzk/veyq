@@ -114,9 +114,6 @@ impl Inner {
             self.body.append(&status(words::trash_empty()));
             return;
         }
-        let hint = gtk::Label::builder().label(words::trash_hint()).wrap(true).xalign(0.0).build();
-        hint.add_css_class("dim-label");
-        self.body.append(&hint);
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).build();
         list.add_css_class("boxed-list");
         let Some(trash) = self.id.get() else { return };

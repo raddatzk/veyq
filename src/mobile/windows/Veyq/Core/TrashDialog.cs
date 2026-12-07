@@ -112,9 +112,6 @@ internal sealed class TrashDialog
             _rows.Children.Add(Note(Words.TrashEmpty(), "trash-empty"));
             return;
         }
-        var hint = Note(Words.TrashHint(), "trash-hint");
-        hint.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
-        _rows.Children.Add(hint);
         foreach (var row in rows)
         {
             var busy = s.busy == row.id;

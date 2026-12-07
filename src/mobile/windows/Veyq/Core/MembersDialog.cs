@@ -203,7 +203,6 @@ internal static class MembersDialog
         var heading = new TextBlock { Text = Words.MembersPendingTitle(), Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] };
         AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         panel.Children.Add(heading);
-        panel.Children.Add(TermsText.Line(Words.MembersPendingSub(), true));
         foreach (var invite in invites) panel.Children.Add(InviteRow(invite, run, body));
         return panel;
     }

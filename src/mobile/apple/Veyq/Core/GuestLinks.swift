@@ -689,7 +689,6 @@ private struct PasswordGate: View {
     var body: some View {
         GateColumn {
             Text(say(.sharePasswordTitle)).font(.title2.bold())
-            Text(say(.sharePasswordIntro)).foregroundStyle(Role.muted)
             SecureField(say(.sharePasswordLabel), text: $password, prompt: Text(say(.sharePasswordLabel)))
                 .textContentType(.password)
                 .textFieldStyle(.roundedBorder)

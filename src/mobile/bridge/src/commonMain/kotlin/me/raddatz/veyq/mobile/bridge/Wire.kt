@@ -4721,8 +4721,7 @@ internal class MediaTrashShown(
 /**
  * A Pot's trash as the host draws it (`PotTrash.State`, ADR 0163 decision 4): its rows (null while the Pot is read),
  * whether the Pot did not open and the trash is empty, the row a restore runs on, the row an error stands under and the
- * error, and the line under its title ([hint]: a writer's says a restore makes an entry count again, a reader's not). It
- * erases nothing: no *Delete forever*.
+ * error. It erases nothing: no *Delete forever*.
  */
 @Serializable
 internal class PotTrashShown(
@@ -4732,11 +4731,10 @@ internal class PotTrashShown(
     val busy: String?,
     val errorRow: String?,
     val error: Notice?,
-    @Serializable(with = MsgKey::class) val hint: Msg,
 ) {
     /**
      * A deleted entry: its row as the Pot's list shows it ([entry]), when it was deleted ([deletedText], `trash_deleted_on`)
-     * and what it says of its window ([window]: `pot_trash_until` with [untilText], or `pot_trash_expired`; null where no
+     * and what it says of its window ([window]: `pot_trash_until` with [untilText], or `entry_not_restorable`; null where no
      * time was served), whether *Restore* is offered on it ([restorable]: a writer, within the window).
      */
     @Serializable

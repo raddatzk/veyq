@@ -641,7 +641,6 @@ async function revoke(invite: PendingMemberInvite) {
       <div class="settings-section-header">
         <div>
           <h2>{{ t('members.pendingTitle') }}</h2>
-          <p>{{ t('members.pendingSub') }}</p>
         </div>
       </div>
 

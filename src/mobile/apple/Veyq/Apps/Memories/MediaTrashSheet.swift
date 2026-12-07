@@ -19,7 +19,6 @@ struct MediaTrashSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(say(.mediaTrashHint)).font(.subheadline).foregroundStyle(Role.muted)
                     // what the last restore or purge refused, one line per reason (core's `said`)
                     ForEach(Array(st.said.enumerated()), id: \.offset) { _, line in
                         Text(say(notice: line)).font(.footnote).foregroundStyle(Role.danger)

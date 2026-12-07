@@ -60,8 +60,6 @@ internal fun PotTrashSheet(trash: PotTrash, view: PotView, pot: PotModel.State, 
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).testTag("pot-trash")) {
             Text(stringResource(R.string.trash_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.padding(4.dp))
-            Text(say(st.hint), style = MaterialTheme.typography.bodyMedium, color = role(palette.muted))
             Spacer(Modifier.padding(6.dp))
             val rows = st.rows
             when {

@@ -42,7 +42,9 @@ object, alike in every UI (2026-12-07).
      Android's bottom sheet, Apple's sheet, Linux's `AdwDialog`, Windows' `ContentDialog`. A Memory's trash is offered
      online only (its listing is never kept); a Pot's opens offline too, with *Restore* off. A TV's Pot offers none.
 
-   The door is offered wherever the reader may read the trash (decision 4). An empty trash says so.
+   The door is offered wherever the reader may read the trash (decision 4). An empty trash says so. A trash carries no
+   line explaining itself, nor does a delete's question say that the trash restores it: that is what a trash is (owner
+   2026-12-07, after the Mac pass — the words are not written for someone who does not know what deleting means).
 3. **A Memory's trash offers in every app what the web's offers:**
    - the trashed media as a grid of thumbnails, newest deleted first;
    - a selection over them;
@@ -63,10 +65,8 @@ object, alike in every UI (2026-12-07).
      the row still opens the entry's history.
    - **The Pot's trash has no *Delete forever*:** no guest action erases anything at once (ADR 0108 decision 6).
      Past the window a row stays and says it can no longer be restored, and its receipts are erased.
-   - **A `READ` guest sees the trash without *Restore*.** A reader who may not restore reads no restore sentence in
-     the trash's hint (owner 2026-12-07), and a deleted entry opened from its row says one only where it offers
-     *Restore* (not to a reader, not past the window).
-   - **A row's restore refused as stale** (`409 stale_revision`) says the entry changed meanwhile and the trash was
+   - **A `READ` guest sees the trash without *Restore*.**
+   - **A row's restore refused as stale** (`409 stale_revision`) says the entry changed meanwhile, and the trash is
      read again.
    - **The live list no longer carries a *Deleted entries* section.**
 5. **A trash says its window as the server counts it**, never as a number in its words. Each row carries when it will

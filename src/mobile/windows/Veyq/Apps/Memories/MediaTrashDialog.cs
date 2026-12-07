@@ -163,9 +163,6 @@ internal sealed class MediaTrashDialog
             _body.Children.Add(Note(Words.TrashEmpty(), "media-trash-empty"));
             return;
         }
-        var hint = Note(Words.MediaTrashHint(), "media-trash-hint");
-        hint.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
-        _body.Children.Add(hint);
         _body.Children.Add(Tiles(rows, s));
         _foot.Children.Add(s.purging is { } purging ? AskPurge(purging, s) : Bar(s));
     }

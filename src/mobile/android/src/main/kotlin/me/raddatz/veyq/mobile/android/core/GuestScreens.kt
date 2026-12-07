@@ -706,7 +706,6 @@ private fun PasswordGate(wrong: Boolean, busy: Boolean, onUnlock: (String) -> Un
     var password by remember { mutableStateOf("") }
     GateColumn {
         Text(stringResource(R.string.share_password_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.share_password_intro), color = role(LocalPalette.current.muted))
         OutlinedTextField(
             password, { password = it }, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("guest-password"),
             label = { Text(stringResource(R.string.share_password_label)) },
