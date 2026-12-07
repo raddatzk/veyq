@@ -215,6 +215,24 @@ of days for a trash.
   `tiles.rs`, not from another platform's look. Found for phase 8: `entry_delete_confirm` still says an entry "can be
   restored from the deleted entries" (the place is the trash now), and `entry_deleted_hint` tells a `READ` reader
   "Restoring it counts it again" in the deleted entry's dialog — decision 6c's question again (all four apps and the web's `EntryEditor.vue` name it, by `grep`).
+- **Phase 7 (2026-12-07):** Windows held to the plan, on `TrashDialog`'s shape: the header's More → *Trash* runs the
+  page's `PageHooks.Trash` (a Memory's `MediaTrashDialog`, a Pot's `PotTrashDialog`, both `ContentDialog`s through
+  `Dialogs.Show`); `NodeHeader.Facts` takes the Pot's id, so `HeaderFacts.pot` is sent. The media trash lays its tiles
+  on a `Canvas` at the core's `View.Tiles` frames (as `LevelTiles`), a tile the toggle with its `CheckBox` in the corner
+  and "Until {day}" under it, a context flyout for one, a `CommandBar` for the selection, Delete forever asked in place
+  (one `ContentDialog` at a time). The Pot's trash is a list of cards newest deleted first; a card's History steps the
+  trash aside for `EntryHistoryDialog` and reopens it after. A link's Pot offers *Trash* in the guest's bar's More beside
+  Report (`KindBody.GuestTrash`, once the Pot read). The live list lost its deleted section; `EntryHistoryDialog` says
+  the window by the trash row's `expired` (`PotTrashText.Expired`) — the `READ`-guest bug Linux had. Core: `Shown.deleted`
+  removed (Windows was its last reader, by `grep`), and `PotModel.headerActions` offers no `TRASH` on a TV
+  (`Opened.viewOnly`), each with its test. A throwaway pass clicked it all on the VM through `Veyq.Drive`. What bit: (1)
+  the purge question's buttons fell below a 720 px window — the grid's height is now the window's less the dialog's
+  chrome, clamped; (2) `Veyq.Tests` compiles only linked files, so the two testable rules moved into files of their own
+  (`MediaTrashText`, `PotTrashText`); (3) the tooling: `run.py drive` takes each step as one argument (a bare
+  `select x sleep 1500` ran nothing and printed nothing), a second `run --devlogin` meets the unlock (`--unlock`), and
+  Linux's rustc was SIGKILLed once again, green rerun unchanged. Root cause of (1): the grid's height was sized for a
+  big window and the pass's window is 720 px. **Next time:** a dialog's content is sized from the window it opens in
+  from the start, and the first pass runs at the harness's default size.
 - Left open for the owner by phase 2 (each built one way, a recommendation beside it in the hand-back): the header
   slot of `TRASH` (the menu); the media trash offered online only (its listing is never kept) while the Pot's opens
   offline too; the Pot trash's order (`deletedEntries`' by entry date, not newest deleted first); purge refusals named
