@@ -74,6 +74,7 @@ class MediaTrashTest {
                 trashed(item("untitled", type = "audio/mpeg", name = null), "2026-12-05T10:00:00Z"),
                 trashed(item("photo", name = null), "2026-12-04T10:00:00Z"),
                 trashed(item("clip", type = "video/mp4", name = "clip.mp4"), "2026-12-03T10:00:00Z"),
+                trashed(item("ride", type = "application/gpx+xml", name = "Evening ride.GPX"), "2026-12-02T10:00:00Z"),
             ),
         )
         val trash = MediaTrash(memory, door, scope = backgroundScope)
@@ -81,14 +82,15 @@ class MediaTrashTest {
         trash.load()
         val rows = trash.current.rows!!
         assertEquals(
-            listOf(MediaTrash.Kind.TRACK, MediaTrash.Kind.MUSIC, MediaTrash.Kind.MUSIC, MediaTrash.Kind.PHOTO, MediaTrash.Kind.VIDEO),
+            listOf(MediaTrash.Kind.TRACK, MediaTrash.Kind.MUSIC, MediaTrash.Kind.MUSIC, MediaTrash.Kind.PHOTO, MediaTrash.Kind.VIDEO, MediaTrash.Kind.TRACK),
             rows.map { it.kind },
         )
         assertEquals(Piece.Plain("Morning ride"), rows[0].title, "a track is not named by its own name")
+        assertEquals(Piece.Plain("Evening ride"), rows[5].title, "an unnamed track is not named by its file without .gpx, as the web's trash")
         assertEquals(Piece.Plain("Waves"), rows[1].title, "a music track is not named by its title")
         assertEquals(Piece.Said(Notice(Msg.MEMORY_KIND_MUSIC)), rows[2].title, "a nameless music track is not named by its kind")
         assertEquals(Piece.Said(Notice(Msg.MEMORY_UNNAMED, 4)), rows[3].title, "a nameless photo is not named by its place")
-        assertEquals(listOf(null, null, null, "t-photo", "t-clip"), rows.map { it.tile }, "a medium with no picture reads a tile")
+        assertEquals(listOf(null, null, null, "t-photo", "t-clip", null), rows.map { it.tile }, "a medium with no picture reads a tile")
         assertNull(trash.tile("gpx"), "a track's tile was read")
         assertContentEquals("t-photo".encodeToByteArray(), trash.tile("photo"))
         assertEquals("2026-12-07T10:00:00Z" to "2027-01-01T00:00:00Z", rows[0].deletedAt to rows[0].purgeAfter)

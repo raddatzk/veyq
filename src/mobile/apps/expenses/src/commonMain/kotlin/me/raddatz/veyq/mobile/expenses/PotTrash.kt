@@ -56,6 +56,11 @@ class PotTrash internal constructor(
         /** The row an error stands under, and the error (the Pot's refusal: past its window, stale, offline, …). */
         val errorRow: String? = null,
         val error: Notice? = null,
+        /**
+         * The line under its title: what a deleted entry is, and for a writer that a restore makes it count again; a
+         * reader who may not restore is told no restore sentence (cr-object-trash decision 6c).
+         */
+        val hint: Msg = Msg.POT_TRASH_HINT_READER,
     ) {
         /** The Pot read and has no deleted entry: the empty state. */
         val empty: Boolean get() = rows?.isEmpty() == true
@@ -72,7 +77,8 @@ class PotTrash internal constructor(
             val purgeAfter = view.purgeAfter(e.row.id)
             Row(e, view.deletedAt(e.row.id), purgeAfter, purgeAfter != null && purgeAfter <= at, view.restorable(e.row.id, at))
         }?.sortedByDescending { it.deletedAt ?: Long.MIN_VALUE } // stable: a tie keeps PotView's order
-        return State(rows, failed = p?.failed == true, busy = l.busy, errorRow = l.errorRow, error = l.error)
+        val hint = if (view?.canWrite == true) Msg.POT_TRASH_HINT else Msg.POT_TRASH_HINT_READER
+        return State(rows, failed = p?.failed == true, busy = l.busy, errorRow = l.errorRow, error = l.error, hint = hint)
     }
 
     /** The trash now, computed from the Pot's state on the core's clock. */
@@ -95,9 +101,16 @@ class PotTrash internal constructor(
         if (current.rows?.firstOrNull { it.id == entryId }?.restorable != true) return false
         local.update { Local(busy = entryId) }
         val stored = pot.restore(entryId)
-        local.update { if (stored) Local() else Local(errorRow = entryId, error = pot.refusal()) }
+        local.update { if (stored) Local() else Local(errorRow = entryId, error = refusal()) }
         return stored
     }
+
+    /**
+     * Why the last restore was not stored: a stale one (`409 stale_revision`) says the entry changed meanwhile and the
+     * trash was read again, as the Pot was (cr-object-trash decision 6c); any other the Pot's own refusal.
+     */
+    private fun refusal(): Notice =
+        if (pot.state.value?.message == PotSession.WriteOutcome.STALE.name) Notice(Msg.POT_TRASH_STALE) else pot.refusal()
 
     /** The row listed under [entryId], for a host that names rows by id (the bridge); null once it left the trash. */
     fun row(entryId: String): Row? = current.rows?.firstOrNull { it.id == entryId }

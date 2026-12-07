@@ -85,11 +85,12 @@ class MediaTrash(
         val hasPicture: Boolean get() = kind == Kind.PHOTO || kind == Kind.VIDEO
 
         /**
-         * Its sealed name: a GPX track's own name, else its file's; a music track's title (`MusicQueue.trackTitle`); a
-         * photo's or a video's file name. Null where none was sealed.
+         * Its sealed name: a GPX track's listed name, else its file's without `.gpx` (`Gpx.trackName`, as the Map view
+         * lists it and the web's trash names it); a music track's title (`MusicQueue.trackTitle`); a photo's or a video's
+         * file name. Null where none was sealed.
          */
         val name: String? = when (kind) {
-            Kind.TRACK -> (item.meta?.trackName ?: item.name)?.trim()?.takeIf { it.isNotEmpty() }
+            Kind.TRACK -> me.raddatz.veyq.mobile.memories.tracks.Gpx.trackName(item.meta?.trackName, item.name)
             Kind.MUSIC -> me.raddatz.veyq.mobile.memories.music.MusicQueue.trackTitle(item.meta?.trackName, item.name)
             Kind.PHOTO, Kind.VIDEO -> item.name?.trim()?.takeIf { it.isNotEmpty() }
         }

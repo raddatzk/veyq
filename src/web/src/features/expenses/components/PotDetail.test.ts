@@ -452,6 +452,23 @@ describe('PotDetail for a member', () => {
     expect(w.find(`[data-entry="${DINNER}"]`).exists()).toBe(true)
   })
 
+  it('a row’s Restore on an entry changed meanwhile says so, and the trash is read again', async () => {
+    server.current.append([{ entryId: DINNER, content: { kind: 'deleted' } }])
+    server.current.rows.at(-1)!.purgeAfter = new Date(Date.now() + 86_400_000)
+    const w = mountPot()
+    await flushPromises()
+    await openTab(w, t('expenses.tabs.trash'))
+    expect(w.find('[data-trash-hint]').text()).toBe(t('expenses.trash.hint'))
+    // Ben restored it elsewhere, after this trash was read: the row's write lands stale
+    server.current.append([{ entryId: DINNER, content: expense('Dinner', 9000, ANNA, [ANNA, BEN, CLEO]) }], 'user:u-ben')
+    const row = w.find(`[data-trash-entry="${DINNER}"]`)
+    await buttonIn(row.element, t('expenses.entry.restore'))!.click()
+    await flushPromises()
+    expect(server.appends).toHaveLength(0)
+    expect(w.text()).toContain(t('expenses.trash.stale'))
+    expect(w.find(`[data-trash-entry="${DINNER}"]`).exists()).toBe(false) // read again: Ben's restore took it out
+  })
+
   it('the Pot’s trash offers no Restore past its window, nor to whoever does not write (control: the writer within it above)', async () => {
     server.current.append([{ entryId: DINNER, content: { kind: 'deleted' } }])
     server.current.rows.at(-1)!.purgeAfter = new Date(Date.now() - 1000)
@@ -468,6 +485,7 @@ describe('PotDetail for a member', () => {
     const reader = mountPot(memberAccessOf({ scopeId: SCOPE, epochs: epochsOf(new Uint8Array(32).fill(4)), applicationsOff: new Set([EXPENSES]) }))
     await flushPromises()
     await openTab(reader, t('expenses.tabs.trash'))
+    expect(reader.find('[data-trash-hint]').text()).toBe(t('expenses.trash.hintReader')) // no restore sentence for a reader
     const kept = reader.find(`[data-trash-entry="${DINNER}"]`)
     expect(kept.find('[data-trash-window]').text()).toContain(t('expenses.trash.until', { date: new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(server.current.rows.at(-1)!.purgeAfter!) }))
     expect(buttonIn(kept.element, t('expenses.entry.restore'))).toBeUndefined()

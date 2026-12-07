@@ -101,6 +101,7 @@ class PotTrashTest {
         val m = model(pot)
         m.open(rome)
         val trash = m.trash()
+        assertEquals(Msg.POT_TRASH_HINT, trash.current.hint, "a writer is not told a restore makes an entry count again")
         assertTrue(trash.restore(dinner))
         assertEquals(listOf<PotModel.Op>(PotModel.Op.Restore(dinner, 2)), pot.ops)
         assertEquals(listOf(lunch), trash.current.rows!!.map { it.id }, "the restored entry stayed in the trash")
@@ -116,10 +117,14 @@ class PotTrashTest {
         val trash = m.trash()
         assertFalse(trash.restore(dinner))
         assertEquals(dinner, trash.current.errorRow)
-        assertEquals(Notice(Notices.potRefused("STALE")), trash.current.error)
+        assertEquals(Notice(Msg.POT_TRASH_STALE), trash.current.error, "a stale restore does not say the trash was read again")
         // past its window: not offered, nothing sent
         assertFalse(trash.restore(lunch))
         assertEquals(1, pot.ops.size, "a restore past its window was sent")
+        // control: any other refusal is the Pot's own
+        pot.outcome = PotSession.WriteOutcome.BLOCKED
+        assertFalse(trash.restore(dinner))
+        assertEquals(Notice(Notices.potRefused("BLOCKED")), trash.current.error)
     }
 
     @Test
@@ -131,6 +136,7 @@ class PotTrashTest {
         val rows = trash.current.rows!!
         assertEquals(2, rows.size)
         assertTrue(rows.none { it.restorable }, "a reader is offered Restore")
+        assertEquals(Msg.POT_TRASH_HINT_READER, trash.current.hint, "a reader is told of a restore it is not offered")
         assertEquals(Msg.POT_TRASH_UNTIL, rows.single { it.id == dinner }.window, "a reader is not told the window")
         assertEquals(listOf(HeaderAction.TRASH), m.headerActions, "a reader is not offered the trash")
         assertFalse(trash.restore(dinner))

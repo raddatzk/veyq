@@ -1761,6 +1761,16 @@
     "en": "Deleted entries count nowhere. Restore one and it counts again.",
     "de": "Gelöschte Einträge zählen nirgends. Stellst du einen wieder her, zählt er wieder."
   },
+  "pot_trash_hint_reader": {
+    "note": "A Pot's trash for a reader who may not restore (a READ guest, the Pot read only): pot_trash_hint without its restore sentence (cr-object-trash decision 6c).",
+    "en": "Deleted entries count nowhere.",
+    "de": "Gelöschte Einträge zählen nirgends."
+  },
+  "pot_trash_stale": {
+    "note": "A row's Restore in a Pot's trash refused as stale (409 stale_revision): the Pot was read again, the trash with it (cr-object-trash decision 6c).",
+    "en": "This entry changed meanwhile. The trash was read again.",
+    "de": "Dieser Eintrag wurde inzwischen geändert. Der Papierkorb wurde neu gelesen."
+  },
   "pot_trash_until": {
     "note": "A deleted entry's row in the Pot's trash: the day its restore ends (its tombstone's purgeAfter).",
     "en": "Can be restored until {1}",

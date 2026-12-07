@@ -58,7 +58,7 @@ async function restore(r: PotTrashRow) {
 
 /** Why a restore was not stored, as the entry dialog says it; null for a guest who declined to name themselves. */
 function refusalText(e: unknown): string | null {
-  if (e instanceof StaleRevisionError) return t('words.entry_stale')
+  if (e instanceof StaleRevisionError) return t('expenses.trash.stale') // the session read the Pot anew, so the trash too
   if (e instanceof PotWriteRefused) return t(problemTextKey(e.reason))
   if (httpStatus(e) === 451) return t('words.ed_blocked') // a moderator blocked the Pot or this entry since it was read
   if (e instanceof Error && e.name === 'GuestDeclinedError') return null
@@ -71,7 +71,7 @@ function refusalText(e: unknown): string | null {
     <div class="veyq-section-header">
       <h2>{{ t('expenses.tabs.trash') }}</h2>
     </div>
-    <p class="veyq-form-copy">{{ t('expenses.trash.hint') }}</p>
+    <p class="veyq-form-copy" data-trash-hint>{{ t(canWrite ? 'expenses.trash.hint' : 'expenses.trash.hintReader') }}</p>
     <VeyqMessage v-if="error" tone="error">{{ error }}</VeyqMessage>
     <p v-if="!rows.length" class="veyq-empty veyq-empty-inline">{{ t('expenses.trash.empty') }}</p>
     <ul v-else class="veyq-list">

@@ -382,9 +382,9 @@ class WireTest {
                     PotView.ShownEntry(PotView.EntryRow("e2", PotView.Kind.EXPENSE, "Dinner", "2026-11-09", "food", listOf("Anna"), 900, null, null, 2, Ledger.Status.DELETED, false), listOf(Piece.Plain("Anna")), null),
                     me.raddatz.veyq.mobile.words.ShownText.dayOf("2026-11-10T00:00:00Z"), Msg.POT_TRASH_UNTIL, me.raddatz.veyq.mobile.words.ShownText.dayOf("2026-12-10T00:00:00Z"), restorable = true,
                 )),
-                failed = false, empty = false, busy = "e2", errorRow = "e2", error = Notice(Msg.ENTRY_NOT_RESTORABLE),
+                failed = false, empty = false, busy = "e2", errorRow = "e2", error = Notice(Msg.ENTRY_NOT_RESTORABLE), hint = Msg.POT_TRASH_HINT,
             )),
-            Update.PotTrash(8, PotTrashShown(null, failed = true, empty = false, busy = null, errorRow = null, error = null)), Update.PotTrash(9, null),
+            Update.PotTrash(8, PotTrashShown(null, failed = true, empty = false, busy = null, errorRow = null, error = null, hint = Msg.POT_TRASH_HINT_READER)), Update.PotTrash(9, null),
             Update.Move(9, MoveShown(
                 node = me.raddatz.veyq.mobile.navigation.NodeAt("scope-1", "folder-1", "FOLDER", "Holidays"), copying = true,
                 title = Notice(Msg.COPY_TITLE, listOf("Holidays")), hint = Msg.COPY_HINT, submit = Msg.COPY_SUBMIT, loaded = true,

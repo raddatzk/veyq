@@ -85,6 +85,10 @@ const en = {
     // window — never a number of days in the words). It erases nothing: no Delete forever.
     trash: {
       hint: 'Deleted entries count nowhere. Restore one and it counts again.',
+      // a reader who may not restore: the hint without its restore sentence (cr-object-trash decision 6c)
+      hintReader: 'Deleted entries count nowhere.',
+      // a row's Restore refused as stale: the Pot, and the trash with it, read anew
+      stale: 'This entry changed meanwhile. The trash was read again.',
       empty: 'The trash is empty.',
       deletedOn: 'Deleted {date}',
       until: 'Can be restored until {date}',
@@ -325,6 +329,8 @@ const de: typeof en = {
     },
     trash: {
       hint: 'Gelöschte Einträge zählen nirgends. Stellst du einen wieder her, zählt er wieder.',
+      hintReader: 'Gelöschte Einträge zählen nirgends.',
+      stale: 'Dieser Eintrag wurde inzwischen geändert. Der Papierkorb wurde neu gelesen.',
       empty: 'Der Papierkorb ist leer.',
       deletedOn: 'Gelöscht am {date}',
       until: 'Wiederherstellbar bis {date}',
