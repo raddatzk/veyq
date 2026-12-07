@@ -489,6 +489,13 @@ describe('PotDetail for a member', () => {
     const kept = reader.find(`[data-trash-entry="${DINNER}"]`)
     expect(kept.find('[data-trash-window]').text()).toContain(t('expenses.trash.until', { date: new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(server.current.rows.at(-1)!.purgeAfter!) }))
     expect(buttonIn(kept.element, t('expenses.entry.restore'))).toBeUndefined()
+    // the deleted entry opened from its row: its hint carries no restore sentence for a reader either (control: the
+    // writer's dialog above says deletedHint)
+    await reader.find(`[data-entry="${DINNER}"]`).trigger('click')
+    await flushPromises()
+    expect(dialog()!.textContent).toContain(t('expenses.entry.deletedHintReader'))
+    expect(dialog()!.textContent).not.toContain(t('expenses.entry.deletedHint'))
+    expect(buttonIn(dialog()!, t('expenses.entry.restore'))).toBeUndefined()
   })
 
   it('removes a person no entry names, offers a named one delete only, and deactivates a settled one', async () => {

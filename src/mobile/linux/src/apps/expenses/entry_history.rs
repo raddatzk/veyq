@@ -104,7 +104,8 @@ impl Inner {
             self.content.remove(&child);
         }
         if deleted {
-            let mut lines = vec![words::entry_deleted_hint()];
+            // its restore sentence only where Restore is offered: a reader, or past the window, reads none (ADR 0163 decision 4)
+            let mut lines = vec![if restorable { words::entry_deleted_hint() } else { words::entry_deleted_hint_reader() }];
             match until {
                 // a reader is told the window too, as the trash's row tells it: only past it can it no longer be restored
                 Some(t) if !expired => lines.push(words::entry_restorable_until(&t)),

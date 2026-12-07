@@ -1741,16 +1741,23 @@
     "de": "Löschen"
   },
   "entry_delete_confirm": {
-    "en": "Delete this entry? It then counts nowhere and can be restored from the deleted entries.",
-    "de": "Diesen Eintrag löschen? Er zählt dann nirgends und lässt sich aus den gelöschten Einträgen wiederherstellen."
+    "note": "The question before an entry is deleted: where it is restored from is the Pot's trash (ADR 0163 decision 4), never a number of days.",
+    "en": "Delete this entry? It then counts nowhere and can be restored from the Pot's trash.",
+    "de": "Diesen Eintrag löschen? Er zählt dann nirgends und lässt sich aus dem Papierkorb der Kasse wiederherstellen."
   },
   "entry_restore": {
     "en": "Restore",
     "de": "Wiederherstellen"
   },
   "entry_deleted_hint": {
+    "note": "A deleted entry opened from the Pot's trash, for a viewer offered Restore on it (a writer, within its window).",
     "en": "This entry is deleted and counts nowhere. Restoring it counts it again.",
     "de": "Dieser Eintrag ist gelöscht und zählt nirgends. Wiederhergestellt zählt er wieder."
+  },
+  "entry_deleted_hint_reader": {
+    "note": "A deleted entry opened from the Pot's trash, for a viewer offered no Restore on it (a READ reader, or past its window): entry_deleted_hint without its restore sentence, as pot_trash_hint_reader is (ADR 0163 decision 4).",
+    "en": "This entry is deleted and counts nowhere.",
+    "de": "Dieser Eintrag ist gelöscht und zählt nirgends."
   },
   "entry_restorable_until": {
     "en": "It can be restored until {1}; then its receipts are erased.",

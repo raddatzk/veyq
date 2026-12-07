@@ -131,6 +131,7 @@
     "email_change_submit": ["emailChange.submit"],
     "email_change_unchanged": ["emailChange.unchanged"],
     "entry_deleted_hint": ["expenses.entry.deletedHint"],
+    "entry_deleted_hint_reader": ["expenses.entry.deletedHintReader"],
     "entry_restorable_until": ["expenses.entry.restorableUntil"],
     "erasure_action": ["erasure.action"],
     "erasure_choice_placeholder": ["erasure.choicePlaceholder"],

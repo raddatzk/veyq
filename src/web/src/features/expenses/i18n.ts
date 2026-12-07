@@ -138,6 +138,8 @@ const en = {
       delete: 'Delete',
       restore: 'Restore',
       deletedHint: 'This entry is deleted and counts nowhere. Restoring it counts it again.',
+      // a viewer offered no Restore (a reader, or past the window): the hint without its restore sentence, as trash.hintReader
+      deletedHintReader: 'This entry is deleted and counts nowhere.',
       restorableUntil: 'It can be restored until {date}; then its receipts are erased.',
       invalid: 'This entry does not add up, so it counts nowhere. Saving it corrected counts it again.',
       problem: {
@@ -380,6 +382,7 @@ const de: typeof en = {
       delete: 'Löschen',
       restore: 'Wiederherstellen',
       deletedHint: 'Dieser Eintrag ist gelöscht und zählt nirgends. Wiederhergestellt zählt er wieder.',
+      deletedHintReader: 'Dieser Eintrag ist gelöscht und zählt nirgends.',
       restorableUntil: 'Er kann bis {date} wiederhergestellt werden; dann werden seine Belege gelöscht.',
       invalid: 'Dieser Eintrag geht nicht auf und zählt deshalb nirgends. Korrigiert gespeichert zählt er wieder.',
       problem: {
