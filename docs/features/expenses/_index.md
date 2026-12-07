@@ -28,8 +28,8 @@ cr-expenses-exchange-rates (in the same pass).
 - [uc.expenses.record-entries](use-cases/uc.expenses.record-entries.md) — expenses, refunds and transfers, their
   allocation and rounding; editing and deleting.
 - [uc.expenses.attach-receipts](use-cases/uc.expenses.attach-receipts.md) — images and PDFs kept with an entry.
-- [uc.expenses.entry-history](use-cases/uc.expenses.entry-history.md) — what changed and when, the deleted entries and
-  their restore.
+- [uc.expenses.entry-history](use-cases/uc.expenses.entry-history.md) — what changed and when, the Pot's trash of deleted
+  entries and their restore.
 - [uc.expenses.verify-ledger](use-cases/uc.expenses.verify-ledger.md) — every read checks that no revision anybody
   built on is missing.
 - [uc.expenses.balances](use-cases/uc.expenses.balances.md) — balances, the settle-up suggestion and the overviews.

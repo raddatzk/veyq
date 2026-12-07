@@ -1,7 +1,10 @@
 # ADR 0163 — An object restores what it deleted from a trash of its own, behind one door on every UI
 
 - Status: Accepted
-- Built: no
+- Built: yes — the contract's `purgeAfter`, the backend, the core's `MediaTrash` and `PotTrash` with the header's
+  `TRASH`, the web, Android, Apple (iOS, macOS, tvOS's Pot without a trash), Linux and Windows, 2026-12-07; passed as
+  throwaways on the web, an API 37 Android emulator, an iOS 27.2 simulator, Linux (Broadway) and the Windows VM. The
+  Mac was built, not clicked (inbox #1445).
 - Date: 2026-12-07
 
 ## Context
@@ -34,8 +37,11 @@ object, alike in every UI (2026-12-07).
 2. **The door is named *Trash***, and it sits where the platform keeps the object's own views or actions:
    - **On the web, a tab.** A Memory keeps its *Trash* tab. A Pot gets one beside *Entries*, *Overview* and
      *Settings*.
-   - **In the apps, the trash among the object's header actions.** It opens a sheet, as the space's trash already
-     does on every app: Android's bottom sheet, Apple's sheet, Linux's `AdwDialog`, Windows' `ContentDialog`.
+   - **In the apps, the trash among the object's header actions**, an entry of the header's ⋯ menu (the core's
+     `HeaderAction.TRASH` in the plan's menu slot, [ADR 0110](0110-a-node-header-shows-its-actions-by-priority-as-many-as-fit.md);
+     a link's Pot offers it among the guest's actions). It opens a sheet, as the space's trash already does on every app:
+     Android's bottom sheet, Apple's sheet, Linux's `AdwDialog`, Windows' `ContentDialog`. A Memory's trash is offered
+     online only (its listing is never kept); a Pot's opens offline too, with *Restore* off. A TV's Pot offers none.
 
    The door is offered wherever the reader may read the trash (decision 4). An empty trash says so.
 3. **A Memory's trash offers in every app what the web's offers:**
@@ -43,16 +49,26 @@ object, alike in every UI (2026-12-07).
    - a selection over them;
    - *Restore* and *Delete forever* for one medium or for the selection, *Delete forever* behind a confirmation.
 
-   Each medium is one call, and a refusal does not stop the rest. Every refused medium is named with its reason, as
-   [uc.memory.delete-media](../features/memory/use-cases/uc.memory.delete-media.md) E7 holds for the web. The logic is
+   Each medium is one call, and a refusal does not stop the rest. Every refused medium, a restore's or a purge's, is
+   named with its reason and the trash read anew, as
+   [uc.memory.delete-media](../features/memory/use-cases/uc.memory.delete-media.md) E7 holds, on the web too. A
+   medium with no picture of its own (a GPX track, a music track) shows its kind's glyph and its sealed name, never
+   a placeholder. The logic is
    one model in the Kotlin core, and each app draws only its own UI
-   ([ADR 0161](0161-an-apps-logic-is-the-kotlin-cores-each-platform-draws-only-its-own-ui.md)).
-4. **A Pot's trash lists its deleted entries**, each with when it was deleted and until when it can be restored.
+   ([ADR 0161](0161-an-apps-logic-is-the-kotlin-cores-each-platform-draws-only-its-own-ui.md)). The web keeps its own
+   TypeScript for both trashes (`useMediaTrash`, `potTrash.ts` twinning the core's `PotTrash`) until it draws Memories'
+   media and the Pot from the core ([ADR 0155](0155-the-web-draws-over-the-kotlin-core-application-by-application-after-a-measured-pilot.md)).
+4. **A Pot's trash lists its deleted entries**, newest deleted first, each with the day it was deleted and the day it
+   can be restored until (days, not moments).
    - **Restore sits on the row**, for a writer (a member, or a `READ_WRITE` guest) while the window lasts. Tapping
      the row still opens the entry's history.
    - **The Pot's trash has no *Delete forever*:** no guest action erases anything at once (ADR 0108 decision 6).
      Past the window a row stays and says it can no longer be restored, and its receipts are erased.
-   - **A `READ` guest sees the trash without *Restore*.**
+   - **A `READ` guest sees the trash without *Restore*.** A reader who may not restore reads no restore sentence in
+     the trash's hint (owner 2026-12-07), and a deleted entry opened from its row says one only where it offers
+     *Restore* (not to a reader, not past the window).
+   - **A row's restore refused as stale** (`409 stale_revision`) says the entry changed meanwhile and the trash was
+     read again.
    - **The live list no longer carries a *Deleted entries* section.**
 5. **A trash says its window as the server counts it**, never as a number in its words. Each row carries when it will
    be erased:

@@ -48,7 +48,10 @@ delete *whose* — is deferred to a later groups/moderation refine.)
 4. The Memory's **Trash** — on the web its **"Trash" tab** (beside *Gallery* / *Chapters*), in every app the **Trash**
    among the Memory's header actions, opening a sheet ([ADR 0163](../../../decisions/0163-an-object-restores-what-it-deleted-from-a-trash-of-its-own-behind-one-door-on-every-ui.md))
    — lists trashed media newest deleted first in the **same grid** as the gallery (dimmed tiles), each saying when it
-   will be erased (its `purgeAfter`, the server's configured window — never a number in the words). Each tile has a **checkbox** (batch-select) and a **3-dot menu** — **Restore**
+   will be erased (its `purgeAfter`, the server's configured window — never a number in the words). A medium with no
+   picture of its own (a GPX track, a music track, whose type the server cannot see) shows its kind's glyph and its
+   sealed name — a GPX track without one by its file name less `.gpx` —, never a placeholder like "item 3". The apps
+   offer the trash online only (its listing is never kept offline). Each tile has a **checkbox** (batch-select) and a **3-dot menu** — **Restore**
    (clears `deleted_at`, bumps the revision, and the tile returns to the gallery in its date position) or
    **Delete forever** (the member-expedited purge, cr-0111; a confirm guards the irreversible hard-delete). A batch
    toolbar restores or purges the whole selection at once.
@@ -99,6 +102,11 @@ delete *whose* — is deferred to a later groups/moderation refine.)
   one error per reason, and the tab re-lists, so a medium still in the trash shows there again (as a refused purge
   re-lists it). What was restored leaves the tab and reappears in the gallery, as before; a restore where every
   medium went says nothing.
+  **And so does the trash's Delete forever** — a tile's (its one medium) and the selection's (one purge per medium; a
+  refusal does not stop the rest), on the web and in every app: every medium whose purge is refused is named the same
+  way with its reason — gone or no longer reachable (`404 media_not_found`), the space is being deleted
+  (`409 scope_deleting`), anything else (try again) — one error per reason, and the trash re-lists, so a medium still there shows again; a purge where
+  every medium went says nothing.
 
 ## Quality notes
 
@@ -122,8 +130,8 @@ delete *whose* — is deferred to a later groups/moderation refine.)
 
 ## User impact
 
-Removing a photo from a Memory is never a slip you cannot take back: it waits in that Memory's trash for 30 days,
-showing who removed it, before it is erased for good.
+Removing a photo from a Memory is never a slip you cannot take back: it waits in that Memory's trash, in the browser
+and in every app, until the day the trash shows, before it is erased for good.
 
 ## Related
 
@@ -138,7 +146,9 @@ showing who removed it, before it is erased for good.
   any-member audited trash vs. irreversible system purge) + the server-visible trash-state metadata
 - Decisions: [ADR 0013](../../../decisions/0013-blob-storage-presigned-direct-to-store.md) (blob store + purge),
   [ADR 0012](../../../decisions/0012-content-key-hierarchy.md) (`K_node` seals content),
-  [ADR 0033](../../../decisions/0033-live-media-updates-revision-polling.md) (the revision reconcile)
+  [ADR 0033](../../../decisions/0033-live-media-updates-revision-polling.md) (the revision reconcile),
+  [ADR 0163](../../../decisions/0163-an-object-restores-what-it-deleted-from-a-trash-of-its-own-behind-one-door-on-every-ui.md)
+  (the trash in every app, its window from the server)
 - Reference impl: the anonymous share *delete-own* (cr-0102) — the blob-reclaim + `NodeItemsRevisions.bump(deleted = true)` (core's item-list revision)
   path the purge parallels. Built: **cr-0110** (contracts → backend → web + the scheduled purge job) + **cr-0111**
   (the member-expedited `purgeMedia` + the Trash-tab redesign — the same `MediaGrid`, batch-select + a 3-dot

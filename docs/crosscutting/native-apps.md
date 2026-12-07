@@ -636,6 +636,21 @@ no known type into a folder and a space's top; a replace; a text; drops onto bot
 its upload); Apple built, not clicked (§ Open). The Use pages: [Share into veyq](../../site/src/content/docs/getting-started/share-into-veyq.mdx),
 [Upload files and folders](../../site/src/content/docs/depot/upload-files-and-folders.mdx).
 
+**A Memory's and a Pot's trash, on all four apps** ([ADR 0163](../decisions/0163-an-object-restores-what-it-deleted-from-a-trash-of-its-own-behind-one-door-on-every-ui.md), built 2026-12-07): the
+header's ⋯ *Trash* (`HeaderAction.TRASH`) opens a Memory's media trash — the core's `memories/MediaTrash`: the trashed
+listing newest deleted first, each tile's day from the server's `purgeAfter`, a track or a song by its glyph and name,
+the selection, Restore and a confirmed Delete forever, every refusal named with its reason and the trash read anew —
+and a Pot's — `expenses/PotTrash` over `PotView.deletedEntries`: newest deleted first, days, Restore on a writer's row,
+a reader's hint without a restore sentence; the live list lost its deleted section on every app. A Memory's trash opens
+online only, a Pot's offline too with Restore off; a TV's Pot offers none. Drawn by Android's `MediaTrashSheet.kt` and
+`PotTrashSheet.kt`, Apple's `MediaTrashSheet.swift` and `PotTrashSheet.swift`, Linux's `media_trash.rs` and
+`pot_trash.rs`, Windows' `MediaTrashDialog` and `PotTrashDialog` (with `MediaTrashText`, `PotTrashText`). Passed as
+throwaways on an API 37 Android emulator, an iOS 27.2 simulator, Linux (Broadway) and the Windows VM (2026-12-07): a photo
+deleted and its toast closed, restored from the trash, another purged; an entry deleted and restored from the Pot's
+trash; a `READ` guest's trash without Restore. The Mac was built, not clicked (§ Open). The Use pages:
+[Remove photos and bring them back](../../site/src/content/docs/memories/photo-trash.mdx),
+[Record an expense](../../site/src/content/docs/expenses/record-an-expense.mdx) § Change or delete an entry.
+
 ## Open
 
 **Platforms and form factors**
@@ -928,6 +943,7 @@ iPad and a Mac (#995); **Windows' UIA pass** (#1000, once the VM resolves a thro
 Apple's unclicked. A copy that a rotation interrupts fails (#988). The owner answered its four questions 2026-11-19 as built (ADR 0149's Consequences).
 A guest's gallery of a received link is ADR 0150's (built above). The web's own heart in its lightbox (#986) and its Contributions' "You" (#1003) are
 built (2026-11-19).
+A Memory's and a Pot's trash (built above): the Mac's click-through of both (#1445).
 A share into a Memory and into a folder (built above): Apple's passes — the iOS handoff, which types a Safari page and a
 Files share offer the extension, the iPad drop and the macOS drop onto a level (#1005); an iOS handoff for a space the app does not list
 (#1007).

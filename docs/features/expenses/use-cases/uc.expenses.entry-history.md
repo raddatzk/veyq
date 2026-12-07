@@ -16,8 +16,11 @@
    name, as the platform recorded it, not a participant.
 3. The Pot's **Trash** lists its deleted entries — on the web a tab beside *Entries*, *Overview* and *Settings*, in every
    app the Trash among the Pot's header actions, opening a sheet ([ADR 0163](../../../decisions/0163-an-object-restores-what-it-deleted-from-a-trash-of-its-own-behind-one-door-on-every-ui.md)):
-   each deleted entry with when it was deleted and until when it is restorable, open to its history. The live list
-   holds no deleted entry.
+   the newest deleted first, each with the day it was deleted and the day it is restorable until (days, not moments),
+   open to the entry and its history. A writer reads under the title that a restore counts an entry again; a reader who
+   may not restore reads no restore sentence, and the deleted entry opened from a row says one only where it offers
+   *Restore*. The live list holds
+   no deleted entry. In the apps the Pot's trash opens offline too, with *Restore* off.
 4. **Restore** (a writer), on the trash's row or in the history: a new revision with the entry's last content before
    its tombstone; it is live again. The Pot's trash has no *Delete forever*.
 
@@ -31,7 +34,8 @@
   its receipts are erased ([uc.expenses.attach-receipts](uc.expenses.attach-receipts.md)). The read of a deleted entry
   carries when that is (its tombstone's time plus the node trash retention), and until then the entry says until when it
   is restorable.
-- **E3 — a stale restore:** someone wrote the entry meanwhile; `409 stale_revision`, the list reloads.
+- **E3 — a stale restore:** someone wrote the entry meanwhile; `409 stale_revision`, the Pot is read anew, and a
+  restore from the trash's row says the entry changed meanwhile and the trash was read again.
 - **E4 — a participant was deleted:** an old revision that named them shows *deleted people*, as the current ones do.
 
 ## Quality notes
