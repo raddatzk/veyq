@@ -1037,15 +1037,15 @@
   },
   "offer_login_hint": {
     "note": "the line under the offer's \"Stay signed in\" (signin_remember; StaySignedIn LOGIN): the desktop sign-in is what opens it",
-    "en": "veyq asks nothing at the start. Anyone signed in to this computer can open your content.",
-    "de": "Beim Start fragt veyq nichts. Wer an diesem Computer angemeldet ist, kann deine Inhalte öffnen."
+    "en": "Anyone signed in to this computer can open your content.",
+    "de": "Wer an diesem Computer angemeldet ist, kann deine Inhalte öffnen."
   },
   "offer_login_hint_phone": {
     "note": "offer_login_hint on Android and Apple: unlocking the phone is what opens it",
-    "en": "veyq asks nothing at the start. Anyone who can unlock this phone can open your content.",
-    "de": "Beim Start fragt veyq nichts. Wer dieses Telefon entsperren kann, kann deine Inhalte öffnen.",
-    "apple_en": "veyq asks nothing at the start. Anyone who can unlock this device can open your content.",
-    "apple_de": "Beim Start fragt veyq nichts. Wer dieses Gerät entsperren kann, kann deine Inhalte öffnen."
+    "en": "Anyone who can unlock this phone can open your content.",
+    "de": "Wer dieses Telefon entsperren kann, kann deine Inhalte öffnen.",
+    "apple_en": "Anyone who can unlock this device can open your content.",
+    "apple_de": "Wer dieses Gerät entsperren kann, kann deine Inhalte öffnen."
   },
   "offer_not_now": {
     "note": "the offer's third answer: the password trust stays, the offer does not come back on this device",
