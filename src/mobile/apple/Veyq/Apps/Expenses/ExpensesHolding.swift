@@ -9,7 +9,7 @@ extension AppModel {
 
 /// What Expenses holds in the app's model for the open tenant (ADR 0154 decision 3, inbox #1066): the Pot open in the app
 /// (core's `PotModel`: its views, its live poll, its writes — a link's Pot held in the member's place while its page
-/// shows), its settings, "New pot" and the entry editor; a share's files taken into a new expense, and a held entry the
+/// shows), its trash, its settings, "New pot" and the entry editor; a share's files taken into a new expense, and a held entry the
 /// tray's *Open* asked for.
 @MainActor
 @Observable
@@ -21,6 +21,7 @@ final class ExpensesHolding: Holding {
     // MARK: The moments of the tenant's life and the flows core asks
 
     func shown(_ shell: ShellModel, _ tenant: TenantSession, switched: Bool) {
+        closeTrash()
         let pots = PotModel(tenant: tenant, now: { @Sendable in KotlinLong(value: Int64(Date().timeIntervalSince1970 * 1000)) })
         // a link's Pot shown in the member's place meanwhile: the member's goes with the tenant, the guest's with its page
         memberPot?.watch?.stop()
@@ -36,6 +37,7 @@ final class ExpensesHolding: Holding {
     /// An open Pot of the node trashed closes.
     func trashed(_ ref: NodeAt) {
         guard let open = pot?.ref, open.nodeId == ref.nodeId else { return }
+        closeTrash(forget: false)
         potModel?.close(ref: open)
         syncPot()
     }
@@ -132,6 +134,47 @@ final class ExpensesHolding: Holding {
         let done = (try? await pots.restore(entryId: entryId))?.boolValue ?? false
         syncPot()
         return done
+    }
+
+    // MARK: The Pot's trash (ADR 0163 decisions 3 and 4)
+
+    /// The Pot shown's own header actions (core's `PotModel.headerActions`: its trash, to every reader once it is read).
+    func headerActions() -> [HeaderAction] { potModel?.headerActions ?? [] }
+
+    /// An own header action's words (core's `PotModel.label`).
+    func label(_ id: HeaderAction) -> String? { potModel?.label(id: id).map { say($0) } }
+
+    /// The open Pot's trash while its sheet shows (core's `PotTrash`); the header's Trash, or a link's bar's, opens it.
+    var trash: PotTrashHeld?
+
+    /// The trash of the Pot shown, one per Pot model: it follows that model's state, so it is made once and kept.
+    @ObservationIgnored private var trashOf: (pots: PotModel, held: PotTrashHeld)?
+
+    /// The Pot shown's trash opened: its deleted entries, newest deleted first, Restore on a writer's row.
+    func openTrash() {
+        guard let pots = potModel, pots.current?.view != nil else { return }
+        if let kept = trashOf, kept.pots === pots {
+            trash = kept.held
+        } else {
+            trashOf?.held.close()
+            let held = PotTrashHeld(trash: pots.trash())
+            trashOf = (pots, held)
+            trash = held
+        }
+    }
+
+    /// The trash's sheet closed: the Pot's last refusal goes with it. `forget`: its Pot goes too (another tenant, a link's
+    /// page shown or gone), so the kept trash stops following it.
+    func closeTrash(forget: Bool = true) {
+        if trash != nil {
+            trash = nil
+            potModel?.clearMessage()
+            syncPot()
+        }
+        if forget {
+            trashOf?.held.close()
+            trashOf = nil
+        }
     }
 
     // MARK: The Pot's settings (core's PotSettings)
@@ -354,6 +397,7 @@ final class ExpensesHolding: Holding {
 
     func adopt(_ page: GuestPage) -> Bool {
         guard let p = page as? PotGuest.Pot else { return false }
+        closeTrash()
         if memberPot == nil { memberPot = (potModel, potWatch) } else { potWatch?.stop() }
         potModel = p.model
         potWatch = p.model.watch { @Sendable _ in
@@ -366,6 +410,7 @@ final class ExpensesHolding: Holding {
 
     func release(_ page: GuestPage) -> Bool {
         guard let p = page as? PotGuest.Pot else { return false }
+        closeTrash()
         if potModel === p.model, let member = memberPot {
             potWatch?.stop()
             potModel = member.model

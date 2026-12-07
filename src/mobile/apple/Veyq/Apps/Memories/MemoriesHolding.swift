@@ -277,6 +277,25 @@ final class MemoriesHolding: Holding {
     private func closeCuration() {
         closeParticipants()
         closeBanner()
+        closeMediaTrash()
+    }
+
+    // MARK: A Memory's media trash (ADR 0163 decisions 2 and 3)
+
+    /// The open gallery's media trash while its sheet shows (core's `MediaTrash`), the header's Trash opens it.
+    var mediaTrash: MediaTrashHeld?
+
+    /// `gallery`'s media trash opened and read, where the page offers it (core's `ShellModel.mediaTrash`: a member's, online).
+    func openMediaTrash(_ gallery: GalleryModel) {
+        guard openGallery?.model === gallery, let trash = model.shellModel?.mediaTrash(gallery: gallery) else { return }
+        mediaTrash?.close()
+        mediaTrash = MediaTrashHeld(trash: trash)
+    }
+
+    /// The media trash closed: what it said goes with it; a restore or a purge under way finishes.
+    func closeMediaTrash() {
+        mediaTrash?.close()
+        mediaTrash = nil
     }
 
     /// The picked file at `url` as an upload's source (`fromPhotos`: a copy the Photos picker made, whose date is no capture

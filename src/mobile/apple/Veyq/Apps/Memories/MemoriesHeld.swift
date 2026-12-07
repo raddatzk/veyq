@@ -31,6 +31,56 @@ final class ParticipantsEdit: Identifiable {
     func close() { state.stop() }
 }
 
+/// A Memory's or a chapter's media trash (core's `MediaTrash`, ADR 0163), held by the app's model while its sheet shows: its
+/// state followed on the main actor, read once at the open. Its writes run in tasks of their own, so a restore or a purge the
+/// person started finishes though the sheet closed meanwhile.
+@MainActor
+@Observable
+final class MediaTrashHeld: Identifiable {
+    let trash: MediaTrash
+    @ObservationIgnored let state: CoreState<MediaTrash.State>
+
+    init(trash: MediaTrash) {
+        self.trash = trash
+        state = CoreState({ trash.current }) { changed in ApplePlatform.shared.watch(flow: trash.state) { @Sendable _ in changed() } }
+        load()
+    }
+
+    /// The trash read (again).
+    func load() {
+        let trash = trash
+        Task { try? await trash.load() }
+    }
+
+    /// Media `ids` restored, one call each (core names what it refused).
+    func restore(_ ids: [String]) {
+        let trash = trash
+        Task { try? await trash.restore(mediaIds: ids) }
+    }
+
+    func restoreSelected() {
+        let trash = trash
+        Task { try? await trash.restoreSelected() }
+    }
+
+    /// Media `ids` erased for good: the ones the question named, handed in (its dismissal may clear it first, § Traps).
+    func purge(_ ids: [String]) {
+        let trash = trash
+        Task { try? await trash.purge(mediaIds: ids) }
+    }
+
+    /// A synchronous change of core's state (a selection, a question asked or cancelled), drawn at once.
+    func change(_ act: (MediaTrash) -> Void) {
+        act(trash)
+        state.refresh()
+    }
+
+    func close() {
+        trash.seen()
+        state.stop()
+    }
+}
+
 /// A banner's picture decoded once, with its surround: the same picture at most 32 px on its long edge (core's
 /// `BannerFrame.surround`), scaled down with smooth filtering — stretched back over the frame, it is the blur (the web's
 /// 32 px trick, no blur API).

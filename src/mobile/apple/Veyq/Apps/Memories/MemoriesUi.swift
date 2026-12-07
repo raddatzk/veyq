@@ -9,13 +9,14 @@ import VeyqCore
 @MainActor
 enum MemoriesUi {
     /// Memories' Memory and chapter: their gallery (`MemoryScreen`); their cover, copy and download are core's. Their
-    /// header plays or stops their music (core's `GalleryModel.headerActions`' MUSIC, ADR 0142 decision 6) and opens the banner's dialog where whoever
-    /// looks may set it, online (ADR 0144 decision 5; the web's header `banner`); its `upload` entry opens the page's pickers.
+    /// header plays or stops their music (core's `GalleryModel.headerActions`' MUSIC, ADR 0142 decision 6), opens the media
+    /// trash (ADR 0163) and the banner's dialog where whoever looks may set it, online (ADR 0144 decision 5; the web's header
+    /// `banner`); its `upload` entry opens the page's pickers.
     private static let memory = KindPage(header: { node, model in
         let download: (String) async -> [NodeExport.Skipped]? = { await model.downloadNode(node, to: $0) }
         guard let gallery = model.memories.galleryModel(node), let state = model.memories.galleryState(node) else { return HeaderContribution(download: download) }
         // the page's own entries of core's plan, whole (`GalleryModel.headerActions`: adding photos and videos, the music,
-        // the banner), each worded by the gallery
+        // the media trash, the banner), each worded by the gallery
         let actions: [OwnAction] = gallery.headerActions.compactMap { a in
             let label = gallery.label(id: a).map { say($0) } ?? a.name
             switch a.entry {
@@ -29,10 +30,9 @@ enum MemoriesUi {
                 return OwnAction(id: a, label: label, systemImage: state.musicHere ? "stop.fill" : "music.note") { gallery.toggleMusic() }
             case .banner:
                 return OwnAction(id: a, label: label, systemImage: "photo.artframe") { model.memories.openBanner(gallery) }
-            // the media trash (ADR 0163, core's `MediaTrash`): its sheet is not drawn here yet (cr-object-trash), so the
-            // page hands no entry and the header draws none
+            // the media trash (ADR 0163, core's `MediaTrash`): a sheet over the page (`MediaTrashSheet`), a member's, online
             case .trash:
-                return nil
+                return OwnAction(id: a, label: label, systemImage: "arrow.up.trash") { model.memories.openMediaTrash(gallery) }
             // core's own entries, never a gallery's
             case .favorite, .share, .rename, .move, .theCopy, .cover, .download, .offline, .report, .delete_, .replace, .send, .openOwnPage, .reportShared:
                 return nil

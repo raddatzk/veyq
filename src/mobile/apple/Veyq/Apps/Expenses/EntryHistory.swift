@@ -24,12 +24,14 @@ struct EntryHistory: View {
     }
 }
 
-/// A deleted entry (`EntryEditor.vue` on a tombstone): it counts nowhere; restorable until its receipts are erased, then
-/// a line in the history only.
+/// A deleted entry (`EntryEditor.vue` on a tombstone), opened from a row of the Pot's trash: it counts nowhere; restorable
+/// until its receipts are erased, then a line in the history only. Until when is the window's (`expired`, the trash row's
+/// on the core's clock), whoever looks; *Restore* is a writer's within it.
 struct DeletedEntrySheet: View {
     @Bindable var model: AppModel
     let view: PotView
     let row: PotView.EntryRow
+    let expired: Bool
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -42,7 +44,8 @@ struct DeletedEntrySheet: View {
                     if let amount = row.amount { Text(money(amount.int64Value, view.currency, view.minorUnits)).fontWeight(.semibold) }
                     Text(say(.entryDeletedHint))
                     if let purge {
-                        if restorable {
+                        // a reader is told the window too, as the trash's row tells it: only past it can it no longer be restored
+                        if !expired {
                             Text(say(.entryRestorableUntil, shownMoment(purge)))
                         } else {
                             Text(say(.entryNotRestorable))
@@ -71,5 +74,3 @@ struct DeletedEntrySheet: View {
         .sheetFrame(minWidth: 460, minHeight: 440)
     }
 }
-
-extension PotView.EntryRow: @retroactive Identifiable {}

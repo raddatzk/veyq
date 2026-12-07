@@ -391,6 +391,11 @@ struct MemoryScreen: View {
         .sheet(item: Binding(get: { model.memories.bannerEdit }, set: { if $0 == nil { model.memories.closeBanner() } })) { edit in
             BannerSheet(model: model, edit: edit)
         }
+        // the header's Trash: the page's media trash (ADR 0163), the app model's while it shows
+        .sheet(item: Binding(get: { model.memories.mediaTrash.flatMap { $0.trash.node == node ? $0 : nil } },
+                             set: { if $0 == nil { model.memories.closeMediaTrash() } })) { held in
+            MediaTrashSheet(model: model, held: held)
+        }
         #if os(iOS)
         .fullScreenCover(item: $open, onDismiss: { open = nil }) { start in
             Lightbox(model: model, gallery: start.gallery, box: start.box, mode: .cover) { open = nil }

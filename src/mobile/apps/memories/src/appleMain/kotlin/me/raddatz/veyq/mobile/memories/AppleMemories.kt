@@ -29,8 +29,8 @@ import platform.Foundation.create
 import platform.posix.memcpy
 
 /**
- * Memories for the Apple app, what Swift cannot do with core's types itself: a tile's and a lightbox picture's plaintext as
- * `NSData`, read off the main thread (`GalleryModel.tile`, `Lightbox.picture`); a range of an original for the player
+ * Memories for the Apple app, what Swift cannot do with core's types itself: a tile's, a trashed medium's tile's and a
+ * lightbox picture's plaintext as `NSData`, read off the main thread (`GalleryModel.tile`, `MediaTrash.tile`, `Lightbox.picture`); a range of an original for the player
  * (`RangeReader`); a picked file as an upload's source; an original saved where the person chose, by core's [FileSink]; a
  * Memory's curation (ADR 0144): the banner's pictures as `NSData`, the platform's banner decoder as core's
  * [BannerWrite.Pictures], the banner dialog's runs and a person's section read off the main thread, and any core state
@@ -44,6 +44,12 @@ object AppleMemories {
     @Throws(Exception::class)
     suspend fun tile(gallery: GalleryModel, mediaId: String): NSData? = withContext(Dispatchers.Default) {
         gallery.tile(mediaId)?.toNSData()
+    }
+
+    /** Trashed medium [mediaId]'s tile in [trash] (`MediaTrash.tile`, ADR 0163), whole; null where it shows a glyph or does not read. */
+    @Throws(Exception::class)
+    suspend fun trashTile(trash: MediaTrash, mediaId: String): NSData? = withContext(Dispatchers.Default) {
+        trash.tile(mediaId)?.toNSData()
     }
 
     /** Chapter [nodeId]'s cover picture as stored, for its row in [gallery] (`GalleryModel.chapterCover`); null where it has none. */

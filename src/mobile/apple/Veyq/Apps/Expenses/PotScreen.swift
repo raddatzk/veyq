@@ -18,7 +18,6 @@ struct PotScreen: View {
     @State private var editing: Editing?
     /// The editor shows what another app shared: its close ends the share.
     @State private var sharing = false
-    @State private var viewing: PotView.EntryRow?
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
@@ -36,7 +35,7 @@ struct PotScreen: View {
                             if model.expenses.openEditor(nil) { editing = Editing(entryId: nil) }
                         }, onOpen: { id in
                             if model.expenses.openEditor(id) { editing = Editing(entryId: id) }
-                        }, onOpenDeleted: { viewing = $0 })
+                        })
                         }
                     }
                 }
@@ -82,9 +81,17 @@ struct PotScreen: View {
                 EntryEditorSheet(model: model, view: view, entryId: e.entryId, onSaved: e.fromShare ? { sharing = false; model.shareSaved() } : nil)
             }
         }
-        .sheet(item: $viewing) { row in
-            if let view = model.expenses.pot?.view { DeletedEntrySheet(model: model, view: view, row: row) }
+        // the header's Trash (or a link's bar's): the Pot's deleted entries as a sheet over whichever place shows — presented
+        // by the place in front only, since an iPhone's tab view keeps the other places' pages alive
+        .sheet(item: Binding(get: { front && model.expenses.pot?.ref == ref ? model.expenses.trash : nil },
+                             set: { if $0 == nil, front { model.expenses.closeTrash(forget: false) } })) { held in
+            PotTrashSheet(model: model, held: held)
         }
+    }
+
+    /// This page is the place shown: a link's Pot (one page), or the shell's open Pot on its selected place.
+    private var front: Bool {
+        model.shell.openObject != ref || (model.shell.selectedTab.map { $0.key == tab } ?? true)
     }
 }
 
@@ -132,7 +139,6 @@ private struct EntriesList: View {
     let view: PotView
     let onAdd: () -> Void
     let onOpen: (String) -> Void
-    let onOpenDeleted: (PotView.EntryRow) -> Void
 
     var body: some View {
         List {
@@ -157,24 +163,7 @@ private struct EntriesList: View {
                 // Every viewer opens an entry: a writer to edit it, a reader to read it (one dialog, inbox #401).
                 .onTapGesture { onOpen(e.id) }
             }
-            if !view.deletedEntries.isEmpty {
-                Section {
-                    ForEach(view.deletedEntries, id: \.id) { e in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(e.title ?? say(.potTransfer))
-                                Text(say(.entriesDeletedBadge)).font(.caption2)
-                            }
-                            Spacer()
-                            if let amount = e.amount { Text(money(amount.int64Value, view.currency, view.minorUnits)) }
-                        }
-                        .foregroundStyle(Role.muted)
-                        .listRowBackground(Role.surface)
-                        .contentShape(Rectangle())
-                        .onTapGesture { onOpenDeleted(e) }
-                    }
-                } header: { SectionLabel(title: say(.entriesDeletedTitle)) }
-            }
+            // the deleted entries are the Pot's trash, a sheet of the header's Trash (ADR 0163 decision 4), never this list
         }
         .scrollContentBackground(.hidden)
         // beside the Pot's heart, share and menu

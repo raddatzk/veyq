@@ -6,20 +6,35 @@ import VeyqCore
 /// list of Pots and New pot.
 @MainActor
 enum ExpensesUi {
-    /// Expenses' Pot: its currency under its name, its cover and copy while Expenses is on, its ZIP.
+    /// Expenses' Pot: its currency under its name, its cover and copy while Expenses is on, its ZIP, and its trash (core's
+    /// `PotModel.headerActions`, ADR 0163 decision 3: to every reader once the Pot is read).
     private static let pot = KindPage(header: { node, model in
         guard let state = model.expenses.pot, state.ref.nodeId == node.nodeId, let view = state.view else { return nil }
         let ref = state.ref
+        // the Pot's own entries of core's plan, whole, each worded by the Pot
+        let actions: [OwnAction] = model.expenses.headerActions().compactMap { a in
+            let label = model.expenses.label(a) ?? a.name
+            switch a.entry {
+            case .trash:
+                return OwnAction(id: a, label: label, systemImage: "arrow.up.trash") { model.expenses.openTrash() }
+            // core's own entries, or another page's: never a Pot's (`PotModel.headerActions` holds none of these)
+            case .favorite, .share, .rename, .move, .theCopy, .cover, .download, .offline, .report, .delete_, .upload, .music, .banner,
+                 .replace, .send, .openOwnPage, .reportShared:
+                return nil
+            }
+        }
         return HeaderContribution(
             subtitle: view.subtitle.map { say(notice: $0) },
             // a cover and a copy write: core offers them where Expenses is on (the web's `canCopy`, `expensesRights`)
             facts: AppKinds.Facts(canWrite: view.canWrite, hasContent: true),
-            download: { await model.expenses.downloadPot(ref, to: $0) }
+            download: { await model.expenses.downloadPot(ref, to: $0) },
+            actions: actions
         )
     }, body: { ref, key, model in AnyView(PotScreen(model: model, ref: ref, tab: key)) }, guest: { page, _, model in
         guard page is PotGuest.Pot else { return AnyView(EmptyView()) }
         return AnyView(GuestPotView(model: model, ref: .guest(page.node, .expenses)))
-    })
+    // a link's Pot has no core header: its trash on the link's bar, to every reader (a READ guest's without Restore)
+    }, guestActions: { page, _, model in AnyView(GuestPotTrashAction(model: model, page: page)) })
 
     static func register(_ registry: Registry.Type) {
         registry.kind(pot, PotSession.companion.KIND)
@@ -75,6 +90,22 @@ private struct GuestPotView: View {
             .labelsHidden()
             .padding()
             PotScreen(model: model, ref: ref, tab: place)
+        }
+    }
+}
+
+/// A link's Pot's trash on the link's bar (core's `PotModel.headerActions`' TRASH), as the member's header offers it.
+private struct GuestPotTrashAction: View {
+    @Bindable var model: AppModel
+    let page: GuestPage
+
+    var body: some View {
+        // the Pot's state read here, so the action appears once the Pot is read
+        if let p = page as? PotGuest.Pot, model.expenses.pot?.view != nil, p.model.headerActions.contains(HeaderAction.trash) {
+            Button { model.expenses.openTrash() } label: {
+                Label(p.model.label(id: .trash).map { say($0) } ?? "", systemImage: "arrow.up.trash")
+            }
+            .accessibilityIdentifier("guest-pot-trash")
         }
     }
 }
