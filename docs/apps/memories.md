@@ -76,7 +76,7 @@ chapter through *Add here* on its page, and a drop onto its gallery uploads at o
 asked by core through `AppKinds.share`. The files go through the apps' one upload queue, as a pick's.
 
 **A Memory's trash in the apps** ([ADR 0163](../decisions/0163-an-object-restores-what-it-deleted-from-a-trash-of-its-own-behind-one-door-on-every-ui.md), built 2026-12-07 on every app; passed on Android, iOS,
-Linux and Windows, the Mac's click-through open, inbox #1445): the header's ⋯ *Trash* opens the web's Trash tab as a
+Linux, Windows and the Mac): the header's ⋯ *Trash* opens the web's Trash tab as a
 sheet — the trashed media newest deleted first, each tile's day from the server's `purgeAfter`, a track or a song by
 its glyph and name, a selection, *Restore* and a confirmed *Delete forever*, every refusal named with its reason — over
 the core's `memories/MediaTrash`, where `MemoryRights.mediaTrash` holds and the account is online. The contract gained

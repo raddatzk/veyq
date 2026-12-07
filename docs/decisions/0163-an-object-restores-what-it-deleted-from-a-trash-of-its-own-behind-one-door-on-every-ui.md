@@ -3,8 +3,7 @@
 - Status: Accepted
 - Built: yes — the contract's `purgeAfter`, the backend, the core's `MediaTrash` and `PotTrash` with the header's
   `TRASH`, the web, Android, Apple (iOS, macOS, tvOS's Pot without a trash), Linux and Windows, 2026-12-07; passed as
-  throwaways on the web, an API 37 Android emulator, an iOS 27.2 simulator, Linux (Broadway) and the Windows VM. The
-  Mac was built, not clicked (inbox #1445).
+  throwaways on the web, an API 37 Android emulator, an iOS 27.2 simulator, Linux (Broadway), the Windows VM and the Mac.
 - Date: 2026-12-07
 
 ## Context

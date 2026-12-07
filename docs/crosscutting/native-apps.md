@@ -645,9 +645,10 @@ a reader's hint without a restore sentence; the live list lost its deleted secti
 online only, a Pot's offline too with Restore off; a TV's Pot offers none. Drawn by Android's `MediaTrashSheet.kt` and
 `PotTrashSheet.kt`, Apple's `MediaTrashSheet.swift` and `PotTrashSheet.swift`, Linux's `media_trash.rs` and
 `pot_trash.rs`, Windows' `MediaTrashDialog` and `PotTrashDialog` (with `MediaTrashText`, `PotTrashText`). Passed as
-throwaways on an API 37 Android emulator, an iOS 27.2 simulator, Linux (Broadway) and the Windows VM (2026-12-07): a photo
-deleted and its toast closed, restored from the trash, another purged; an entry deleted and restored from the Pot's
-trash; a `READ` guest's trash without Restore. The Mac was built, not clicked (§ Open). The Use pages:
+throwaways on an API 37 Android emulator, an iOS 27.2 simulator, Linux (Broadway), the Windows VM and the Mac (2026-12-07):
+a photo deleted and its toast closed, restored from the trash (on the Mac from a click and from its context menu),
+another purged after its question; an entry deleted and restored from the Pot's trash; a `READ` guest's trash without
+Restore. The Use pages:
 [Remove photos and bring them back](../../site/src/content/docs/memories/photo-trash.mdx),
 [Record an expense](../../site/src/content/docs/expenses/record-an-expense.mdx) § Change or delete an entry.
 
@@ -943,7 +944,6 @@ iPad and a Mac (#995); **Windows' UIA pass** (#1000, once the VM resolves a thro
 Apple's unclicked. A copy that a rotation interrupts fails (#988). The owner answered its four questions 2026-11-19 as built (ADR 0149's Consequences).
 A guest's gallery of a received link is ADR 0150's (built above). The web's own heart in its lightbox (#986) and its Contributions' "You" (#1003) are
 built (2026-11-19).
-A Memory's and a Pot's trash (built above): the Mac's click-through of both (#1445).
 A share into a Memory and into a folder (built above): Apple's passes — the iOS handoff, which types a Safari page and a
 Files share offer the extension, the iPad drop and the macOS drop onto a level (#1005); an iOS handoff for a space the app does not list
 (#1007).
