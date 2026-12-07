@@ -269,6 +269,7 @@ class MemoriesDispatchTest {
     private fun bridge(
         played: PlayedMemory, host: PlayedHost,
         contributions: ((GalleryModel) -> me.raddatz.veyq.mobile.memories.Contributions)? = null,
+        mediaTrash: ((GalleryModel) -> me.raddatz.veyq.mobile.memories.MediaTrash?)? = null,
     ) = Bridge {
         val hidden = Hidden({}, emptySet())
         Composition(SessionModel(Door(), hidden), hidden, JvmFiles, tiers = HostTiers(host.host)) { _ ->
@@ -288,6 +289,7 @@ class MemoriesDispatchTest {
                     me.raddatz.veyq.mobile.session.NodeCover.row(cover, held) { played.rowCoverOpens++; "row-m".encodeToByteArray() }
                 },
                 contributions = contributions,
+                mediaTrash = mediaTrash,
                 createMemory = { scopeId, parentId, name, _, _ ->
                     MemoryCreate.check(MemoryCreate.MEMORY, parentId?.let { "FOLDER" }, name, emptyList())?.let { MemoryCreate.Made(null, it) }
                         ?: MemoryCreate.Made(NodeAt(scopeId, "m-new", MemoryCreate.MEMORY, name.trim()), null)
@@ -302,6 +304,90 @@ class MemoriesDispatchTest {
         assertEquals(Answer.Done, ask(Call.SessionSignIn("a.example", "p@a.example", "right", "A3-SECRET")))
         gate.until { (it as Update.Session).gate as? Gate.Signed }
         unwatch(gate.id)
+    }
+
+    /** A Memory's media trash the test plays: its rows, a refusal by medium, what each call asked. */
+    private class PlayedMediaTrash : me.raddatz.veyq.mobile.memories.MediaTrash.Door {
+        private fun blob(id: String) = MemoryMedia.Blob(id, 1, 29L + V1.FRAME_OVERHEAD, "", null)
+        private fun trashed(id: String, type: String, name: String?, at: String) = MemoryMedia.Trashed(
+            MemoryMedia.Item("s", "m", id, blob("o-$id"), blob("t-$id"), null, null, type, name, "user:u1", false, ByteArray(0)),
+            at, "2027-01-01T00:00:00Z",
+        )
+        val rows = CopyOnWriteArrayList(
+            listOf(
+                trashed("p1", "image/jpeg", "beach.jpg", "2026-12-07T10:00:02Z"),
+                trashed("p2", "image/jpeg", "dune.jpg", "2026-12-07T10:00:01Z"),
+                trashed("song", "audio/mpeg", "Waves.mp3", "2026-12-07T10:00:00Z"),
+            ),
+        )
+        val refused = ConcurrentHashMap<String, GalleryModel.Removal>()
+        val restores = CopyOnWriteArrayList<String>()
+        val purges = CopyOnWriteArrayList<String>()
+        override suspend fun list() = rows.toList()
+        private fun answer(id: String) = (refused[id] ?: GalleryModel.Removal.DONE).also { if (it == GalleryModel.Removal.DONE) rows.removeIf { r -> r.item.mediaId == id } }
+        override suspend fun restore(mediaId: String) = answer(mediaId).also { restores += mediaId }
+        override suspend fun purge(mediaId: String) = answer(mediaId).also { purges += mediaId }
+        override suspend fun read(item: MemoryMedia.Item, blob: MemoryMedia.Blob) = byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte()) + blob.blobId.encodeToByteArray()
+    }
+
+    @Test
+    fun aMemorysMediaTrashIsListedRestoredAndPurgedThroughCalls() = runBlocking {
+        val played = PlayedMemory()
+        val trashDoor = PlayedMediaTrash()
+        var offered = true
+        val b = bridge(played, PlayedHost(), mediaTrash = { g -> if (offered) me.raddatz.veyq.mobile.memories.MediaTrash(g.node, trashDoor, restored = { g.restored(it) }) else null })
+        b.signedIn()
+        assertEquals(Answer.Refused(Answer.Why.NO_SUCH_GALLERY), b.ask(Call.MediaTrashOpen(99)))
+        val g = (b.ask(Call.GalleryOpen(memory)) as Answer.GalleryOpened).gallery
+        val id = (b.ask(Call.MediaTrashOpen(g)) as Answer.TrashOpened).trash
+        val w = b.watching(Watched.MediaTrash(id))
+        val listed = w.until { u -> (u as Update.MediaTrash).shown?.rows }
+        assertEquals(listOf("p1", "p2", "song"), listed.map { it.mediaId }, "not newest deleted first")
+        assertEquals(listOf("t-p1", "t-p2", null), listed.map { it.tile })
+        val song = listed.last()
+        assertEquals(me.raddatz.veyq.mobile.memories.MediaTrash.Kind.MUSIC to Msg.MEMORY_KIND_MUSIC, song.kind to song.kindWord)
+        assertEquals(me.raddatz.veyq.mobile.words.Piece.Plain("Waves"), song.title)
+        assertNotNull(song.untilText, "a row does not say until when it is kept")
+
+        // a tile's bytes beside the answer; a glyph's none
+        val (tileAnswer, tile) = b.askWithPayload(Call.MediaTrashTile(id, "p1"))
+        assertEquals(Answer.Bytes("image/jpeg"), tileAnswer)
+        assertContentEquals(byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte()) + "t-p1".encodeToByteArray(), tile)
+        assertEquals(Answer.Refused(Answer.Why.NO_BYTES), b.ask(Call.MediaTrashTile(id, "song")))
+
+        // the selection, restored: what went leaves; a refusal is said, one line per reason
+        assertEquals(Answer.Done, b.ask(Call.MediaTrashToggleAll(id)))
+        val all = w.until { u -> (u as Update.MediaTrash).shown?.takeIf { it.allSelected } }
+        assertEquals(listOf("p1", "p2", "song"), all.selected)
+        assertEquals(Answer.Done, b.ask(Call.MediaTrashToggle(id, "song")))
+        val two = w.until { u -> (u as Update.MediaTrash).shown?.takeIf { it.selected.size == 2 } }
+        trashDoor.refused["p2"] = GalleryModel.Removal.GONE
+        assertEquals(Answer.Done, b.ask(Call.MediaTrashRestore(id, two.selected)))
+        // read anew after the refusal: the refused medium shows again, its refusal said
+        val after = w.until { u -> (u as Update.MediaTrash).shown?.takeIf { !it.busy && it.said.isNotEmpty() && it.rows?.size == 2 } }
+        assertEquals(listOf(Notice(Msg.MEMORY_RESTORE_REFUSED, me.raddatz.veyq.mobile.words.Joined(listOf("dune.jpg"), ", "), Notice(Msg.MEMORY_REFUSED_GONE))), after.said)
+        assertEquals(listOf("p2", "song"), after.rows!!.map { it.mediaId })
+        assertEquals(listOf("p1", "p2"), trashDoor.restores.sorted())
+        assertEquals(Answer.Done, b.ask(Call.MediaTrashSeen(id)))
+
+        // Delete forever: asked, then the confirmed media handed back
+        assertEquals(Answer.Done, b.ask(Call.MediaTrashAskPurge(id, listOf("song"))))
+        val asking = w.until { u -> (u as Update.MediaTrash).shown?.takeIf { it.purging != null } }
+        assertEquals(Notice(Msg.MEDIA_TRASH_PURGE_CONFIRM, 1), asking.purgeQuestion)
+        assertEquals(Answer.Done, b.ask(Call.MediaTrashCancelPurge(id)))
+        assertEquals(Answer.Done, b.ask(Call.MediaTrashPurge(id, listOf("song"))))
+        assertEquals(listOf("song"), trashDoor.purges)
+        w.until { u -> (u as Update.MediaTrash).shown?.rows?.takeIf { r -> r.map { it.mediaId } == listOf("p2") } }
+        assertEquals(Answer.Done, b.ask(Call.MediaTrashReload(id)))
+
+        // closed with its gallery; a page that offers none is refused
+        assertEquals(Answer.Done, b.ask(Call.GalleryClose(g)))
+        listOf(Call.MediaTrashToggle(id, "p2"), Call.MediaTrashRestore(id, listOf("p2")), Call.MediaTrashPurge(id, listOf("p2")), Call.MediaTrashTile(id, "p2"), Call.MediaTrashClose(id))
+            .forEach { assertEquals(Answer.Refused(Answer.Why.NO_SUCH_TRASH), b.ask(it), "$it") }
+        val again = (b.ask(Call.GalleryOpen(memory)) as Answer.GalleryOpened).gallery
+        offered = false
+        assertEquals(Answer.Refused(Answer.Why.NOT_OFFERED), b.ask(Call.MediaTrashOpen(again)))
+        b.shutdown()
     }
 
     @Test
@@ -407,6 +493,8 @@ class MemoriesDispatchTest {
             (u as Update.Header).shown?.plan?.takeIf { p -> (p.buttons + p.menu + p.last).any { it.id == me.raddatz.veyq.mobile.navigation.HeaderAction.UPLOAD } }
         }
         assertEquals(Msg.MEMORY_ADD, (plan.buttons + plan.menu + plan.last).single { it.id == me.raddatz.veyq.mobile.navigation.HeaderAction.UPLOAD }.word)
+        // and its trash (ADR 0163 decision 3): a member's, online, in the menu
+        assertEquals(Msg.TRASH_TITLE, plan.menu.single { it.id == me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH }.word)
 
         // added by path: each read at offsets a frame at a time, its tiers the host's (on the queue's thread, the core's spec)
         val dir = java.nio.file.Files.createTempDirectory("veyq-memory").toFile()
@@ -611,7 +699,7 @@ class MemoriesDispatchTest {
     fun theContributionsTheFilterAndTheTilesAnswerThroughCalls_andTheViewClosesWithItsTenant() = runBlocking {
         val played = PlayedMemory()
         val buckets = PlayedBuckets(played)
-        val b = bridge(played, PlayedHost()) { g -> me.raddatz.veyq.mobile.memories.Contributions(g, buckets) }
+        val b = bridge(played, PlayedHost(), contributions = { g -> me.raddatz.veyq.mobile.memories.Contributions(g, buckets) })
         b.signedIn()
         val g = (b.ask(Call.GalleryOpen(memory)) as Answer.GalleryOpened).gallery
         val page = b.watching(Watched.Gallery(g))

@@ -133,7 +133,7 @@ class FileModel(
             HeaderAction.SEND -> Msg.FILE_SEND
             HeaderAction.FAVORITE, HeaderAction.SHARE, HeaderAction.RENAME, HeaderAction.MOVE, HeaderAction.COPY, HeaderAction.COVER,
             HeaderAction.DOWNLOAD, HeaderAction.OFFLINE, HeaderAction.REPORT, HeaderAction.DELETE, HeaderAction.UPLOAD,
-            HeaderAction.MUSIC, HeaderAction.BANNER, HeaderAction.OPEN_OWN_PAGE, HeaderAction.REPORT_SHARED -> null
+            HeaderAction.MUSIC, HeaderAction.BANNER, HeaderAction.OPEN_OWN_PAGE, HeaderAction.REPORT_SHARED, HeaderAction.TRASH -> null
         }
     }
 

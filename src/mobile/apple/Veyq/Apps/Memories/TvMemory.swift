@@ -146,7 +146,7 @@ private struct TvMemoryPage: View {
             }
         // authoring and taking away: never in a TV's plan (ADR 0159 decision 2); core's own entries are never a gallery's
         case .upload, .banner, .favorite, .share, .rename, .move, .theCopy, .cover, .download, .offline, .report, .delete_,
-             .replace, .send, .openOwnPage, .reportShared:
+             .replace, .send, .openOwnPage, .reportShared, .trash:
             EmptyView()
         }
     }

@@ -479,16 +479,24 @@ class GalleryModel(
 
     /**
      * The page's own header actions, joining core's where the kind's order puts them (`AppKinds.headerOrder`): adding
-     * photos and videos where the rights let whoever looks upload, the music where it has some, the banner where it may be
-     * added or changed (the web's `MemoryDetail` header: `upload`, `music`, `banner`). Each is an entry of the header's
-     * plan every platform draws (ADR 0154 decision 2); none is the page body's.
+     * photos and videos where the rights let whoever looks upload, the music where it has some, the media trash where
+     * whoever looks may read it, online ([trashOffered]), the banner where it may be added or changed (the web's
+     * `MemoryDetail` header: `upload`, `music`, `banner`; its *Trash* tab). Each is an entry of the header's plan every
+     * platform draws (ADR 0154 decision 2); none is the page body's.
      */
     val headerActions: List<HeaderAction> get() = listOfNotNull(
         HeaderAction.UPLOAD.takeIf { rights.upload },
         // offline too: a pinned node's music plays (ADR 0142 decision 12)
         HeaderAction.MUSIC.takeIf { music != null && (current.hasMusic || current.musicHere) },
+        HeaderAction.TRASH.takeIf { trashOffered },
         HeaderAction.BANNER.takeIf { current.editsBanner },
     )
+
+    /**
+     * Whether the node's media trash is offered (ADR 0163 decisions 2 and 3, `ShellModel.mediaTrash`): the rights hold it
+     * — a member's, not a TV's —, online (the trash is read from the server alone, never kept).
+     */
+    val trashOffered: Boolean get() = rights.mediaTrash && current.offline == null
 
     /**
      * What a medium's tile offers beside opening it (ADR 0154 decision 2; the web's `MediaGrid` tile: open, the mark toggle
@@ -506,13 +514,14 @@ class GalleryModel(
     val creates: List<String> get() = MemoryCreate.offered(node.kind).filter { it == MemoryCreate.CHAPTER && rights.createChapter }
 
     /**
-     * An own header action's words ([headerActions]: adding photos and videos, the music's play or stop, the banner's add or
-     * change); null for one this page does not offer.
+     * An own header action's words ([headerActions]: adding photos and videos, the music's play or stop, the trash, the
+     * banner's add or change); null for one this page does not offer.
      */
     fun label(id: HeaderAction): Msg? = when (id) {
         HeaderAction.UPLOAD -> Msg.MEMORY_ADD
         HeaderAction.MUSIC -> if (current.musicHere) Msg.MUSIC_STOP else Msg.MUSIC_PLAY
         HeaderAction.BANNER -> if (current.banner != null) Msg.MEMORY_BANNER_CHANGE else Msg.MEMORY_BANNER_ADD
+        HeaderAction.TRASH -> Msg.TRASH_TITLE
         HeaderAction.FAVORITE, HeaderAction.SHARE, HeaderAction.RENAME, HeaderAction.MOVE, HeaderAction.COPY, HeaderAction.COVER,
         HeaderAction.DOWNLOAD, HeaderAction.OFFLINE, HeaderAction.REPORT, HeaderAction.DELETE, HeaderAction.REPLACE,
         HeaderAction.SEND, HeaderAction.OPEN_OWN_PAGE, HeaderAction.REPORT_SHARED -> null

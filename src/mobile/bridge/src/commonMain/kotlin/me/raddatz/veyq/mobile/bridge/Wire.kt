@@ -754,12 +754,15 @@ internal sealed class Call {
     /**
      * What the kind's page knows now (`NodeHeaderModel.update`) and, for a file's page, its id ([file]): the page's own
      * actions (`FileModel.Header.own`: Replace) join the plan, worded by the page; for a Memory's or a chapter's page, its
-     * gallery's id ([gallery]): its own (`GalleryModel.headerActions`: adding photos and videos) join it the same way.
+     * gallery's id ([gallery]): its own (`GalleryModel.headerActions`: adding photos and videos, its trash) join it the same
+     * way; for a Pot's page, its Pot's id ([pot]).
      */
     @Serializable @SerialName("Header.Facts") data class HeaderFacts(
         val header: Long, val facts: AppKinds.Facts?, val file: Long? = null, val gallery: Long? = null,
         /** The kept link's page ([Call.BookmarkOpen]) whose own entries join the plan (`BookmarkPage.headerActions`). */
         val bookmark: Long? = null,
+        /** The Pot's page ([Call.PotOpen]) whose own entries join the plan (`PotModel.headerActions`: its trash). */
+        val pot: Long? = null,
     ) : Call()
     @Serializable @SerialName("Header.Close") data class HeaderClose(val header: Long) : Call()
 
@@ -1102,6 +1105,62 @@ internal sealed class Call {
 
     /** "Delete forever" of the row the person confirmed (`TrashSheet.purge(row)`): the host asks first. */
     @Serializable @SerialName("Trash.Purge") data class TrashPurge(val trash: Long, val row: String) : Call()
+
+    // --- an object's own trash (ADR 0163): a Memory's or a chapter's media, a Pot's deleted entries ---
+
+    /**
+     * Gallery [gallery]'s media trash (`ShellModel.mediaTrash`, core's `MediaTrash`, read at once), answered with its id
+     * ([Answer.TrashOpened]) for [Watched.MediaTrash]; refused `NOT_OFFERED` where the page offers none (its header's plan
+     * holds no `trash`: not a member's, or offline). It stays until [MediaTrashClose], its gallery's close or the tenant's.
+     */
+    @Serializable @SerialName("MediaTrash.Open") data class MediaTrashOpen(val gallery: Long) : Call()
+    @Serializable @SerialName("MediaTrash.Close") data class MediaTrashClose(val trash: Long) : Call()
+
+    /** The trash read anew (`MediaTrash.load`): after a failed read, its Try again. */
+    @Serializable @SerialName("MediaTrash.Reload") data class MediaTrashReload(val trash: Long) : Call()
+
+    /** Medium [mediaId] selected or no longer (`toggle`); every listed one, or none where all are (`toggleAll`). */
+    @Serializable @SerialName("MediaTrash.Toggle") data class MediaTrashToggle(val trash: Long, val mediaId: String) : Call()
+    @Serializable @SerialName("MediaTrash.ToggleAll") data class MediaTrashToggleAll(val trash: Long) : Call()
+
+    /**
+     * Media [mediaIds] restored (`MediaTrash.restore`: one medium's own row, or the shown selection), answered [Answer.Done]
+     * once every call ended; what was refused is the state's `said`, one line per reason.
+     */
+    @Serializable @SerialName("MediaTrash.Restore") data class MediaTrashRestore(val trash: Long, val mediaIds: List<String>) : Call()
+
+    /** *Delete forever* of [mediaIds] asked first (`askPurge`): the state's `purging` and `purgeQuestion`; or not (`cancelPurge`). */
+    @Serializable @SerialName("MediaTrash.AskPurge") data class MediaTrashAskPurge(val trash: Long, val mediaIds: List<String>) : Call()
+    @Serializable @SerialName("MediaTrash.CancelPurge") data class MediaTrashCancelPurge(val trash: Long) : Call()
+
+    /**
+     * *Delete forever* of the media the person confirmed (`MediaTrash.purge(mediaIds)`: the state's `purging` as the
+     * question showed it, handed back), answered [Answer.Done] once every call ended.
+     */
+    @Serializable @SerialName("MediaTrash.Purge") data class MediaTrashPurge(val trash: Long, val mediaIds: List<String>) : Call()
+
+    /** What the state's `said` said was seen (`seen`). */
+    @Serializable @SerialName("MediaTrash.Seen") data class MediaTrashSeen(val trash: Long) : Call()
+
+    /**
+     * A trashed medium's tile ([Answer.Bytes]: the grid's tier, whole, which the host decodes and caches by the row's
+     * `tile`); refused `NO_BYTES` where the row draws its kind's glyph or it did not read.
+     */
+    @Serializable @SerialName("MediaTrash.Tile") data class MediaTrashTile(val trash: Long, val mediaId: String) : Call()
+
+    /**
+     * Pot [pot]'s trash (`PotModel.trash`, core's `PotTrash`), answered with its id ([Answer.TrashOpened]) for
+     * [Watched.PotTrash]: the Pot's deleted entries, following its state. It stays until [PotTrashClose], its Pot's close or
+     * the tenant's. A row opens its entry's history through [PotHistory].
+     */
+    @Serializable @SerialName("PotTrash.Open") data class PotTrashOpen(val pot: Long) : Call()
+    @Serializable @SerialName("PotTrash.Close") data class PotTrashClose(val trash: Long) : Call()
+
+    /**
+     * Restore of the row listed as [entry] (`PotTrash.restore`, where its row offers it): [Answer.Done] once the write ended;
+     * why not stands under the row (the state's `errorRow` and `error`).
+     */
+    @Serializable @SerialName("PotTrash.Restore") data class PotTrashRestore(val trash: Long, val entry: String) : Call()
 
     /**
      * The share sheet of [node] (`ShellModel.shareSheet`, core's `ShareSheet`, its links read at once), answered with its
@@ -2361,6 +2420,7 @@ internal sealed class Answer {
 
     /** The ask before a loss ([Call.QueuedAsk]); null: nothing waits, nothing to ask. */
     @Serializable @SerialName("QueuedAsked") data class QueuedAsked(val ask: me.raddatz.veyq.mobile.offline.QueuedAsk?) : Answer()
+    /** A trash opened: a space's ([Call.TrashOpen]), a gallery's media ([Call.MediaTrashOpen]) or a Pot's ([Call.PotTrashOpen]). */
     @Serializable @SerialName("TrashOpened") data class TrashOpened(val trash: Long) : Answer()
 
     /** What an action says: its notice, or null where it says nothing (it went through). */
@@ -2763,6 +2823,12 @@ internal sealed class Watched {
     /** A space's trash opened by [Call.TrashOpen]. */
     @Serializable @SerialName("Trash") data class Trash(val trash: Long) : Watched()
 
+    /** A Memory's or a chapter's media trash opened by [Call.MediaTrashOpen]. */
+    @Serializable @SerialName("MediaTrash") data class MediaTrash(val trash: Long) : Watched()
+
+    /** A Pot's trash opened by [Call.PotTrashOpen]. */
+    @Serializable @SerialName("PotTrash") data class PotTrash(val trash: Long) : Watched()
+
     /** A move or copy sheet opened by [Call.MoveOpen]. */
     @Serializable @SerialName("Move") data class Move(val move: Long) : Watched()
 
@@ -2943,6 +3009,12 @@ internal sealed class Update {
 
     /** A space's trash sheet; null once it was closed. */
     @Serializable @SerialName("Trash") data class Trash(val trash: Long, val shown: TrashShown?) : Update()
+
+    /** A Memory's or a chapter's media trash; null for an id the bridge does not hold. */
+    @Serializable @SerialName("MediaTrash") data class MediaTrash(val trash: Long, val shown: MediaTrashShown?) : Update()
+
+    /** A Pot's trash; null for an id the bridge does not hold. */
+    @Serializable @SerialName("PotTrash") data class PotTrash(val trash: Long, val shown: PotTrashShown?) : Update()
 
     /** A move or copy sheet; null once it was closed. */
     @Serializable @SerialName("Move") data class Move(val move: Long, val shown: MoveShown?) : Update()
@@ -4603,6 +4675,76 @@ internal class TrashShown(
         val deletedText: me.raddatz.veyq.mobile.words.ShownText = me.raddatz.veyq.mobile.words.ShownText.dayOf(deletedAt)
         val purgeText: me.raddatz.veyq.mobile.words.ShownText = me.raddatz.veyq.mobile.words.ShownText.dayOf(purgeAfter)
     }
+}
+
+/**
+ * A Memory's or a chapter's media trash as the host draws it (`MediaTrash.State`, ADR 0163 decision 3): its rows (null
+ * while the first read runs) newest deleted first, whether the last read failed and the trash is empty, the selection with
+ * its count and whether all are selected, whether a write runs, the media whose *Delete forever* is asked with its
+ * question (under `trash_purge_confirm_title`), and what the last write refused, one line per reason.
+ */
+@Serializable
+internal class MediaTrashShown(
+    val rows: List<TrashedMedium>?,
+    val failed: Boolean,
+    val empty: Boolean,
+    val selected: List<String>,
+    val selectedCount: Notice,
+    val allSelected: Boolean,
+    val busy: Boolean,
+    val purging: List<String>?,
+    val purgeQuestion: Notice?,
+    val said: List<Notice>,
+) {
+    /**
+     * A trashed medium: its [kind] (a photo's or a video's tile shows its picture, [tile] the blob id the host caches it by;
+     * a track's and a music track's the glyph of its kind, [tile] null), what it is called ([title]: its sealed name, else
+     * its place or its kind) and its kind's word ([kindWord]), its tile's [aspect], whether the operator [blocked] it and
+     * whether *Restore* is offered ([restorable]); when it was deleted and until when it is kept, as the host shows them
+     * (`media_trash_until`; null where the server served none).
+     */
+    @Serializable
+    class TrashedMedium(
+        val mediaId: String,
+        val kind: me.raddatz.veyq.mobile.memories.MediaTrash.Kind,
+        val title: Piece,
+        @Serializable(with = MsgKey::class) val kindWord: Msg,
+        val tile: String?,
+        val aspect: Double,
+        val blocked: Boolean,
+        val restorable: Boolean,
+        val deletedText: me.raddatz.veyq.mobile.words.ShownText?,
+        val untilText: me.raddatz.veyq.mobile.words.ShownText?,
+    )
+}
+
+/**
+ * A Pot's trash as the host draws it (`PotTrash.State`, ADR 0163 decision 4): its rows (null while the Pot is read),
+ * whether the Pot did not open and the trash is empty, the row a restore runs on, the row an error stands under and the
+ * error. It erases nothing: no *Delete forever*.
+ */
+@Serializable
+internal class PotTrashShown(
+    val rows: List<TrashedEntry>?,
+    val failed: Boolean,
+    val empty: Boolean,
+    val busy: String?,
+    val errorRow: String?,
+    val error: Notice?,
+) {
+    /**
+     * A deleted entry: its row as the Pot's list shows it ([entry]), when it was deleted ([deletedText], `trash_deleted_on`)
+     * and what it says of its window ([window]: `pot_trash_until` with [untilText], or `pot_trash_expired`; null where no
+     * time was served), whether *Restore* is offered on it ([restorable]: a writer, within the window).
+     */
+    @Serializable
+    class TrashedEntry(
+        val entry: PotView.ShownEntry,
+        val deletedText: me.raddatz.veyq.mobile.words.ShownText?,
+        @Serializable(with = MsgKey::class) val window: Msg?,
+        val untilText: me.raddatz.veyq.mobile.words.ShownText?,
+        val restorable: Boolean,
+    )
 }
 
 /**

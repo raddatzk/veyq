@@ -36,6 +36,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
@@ -2499,6 +2500,43 @@ class DispatchTest {
         pot.hold = false
         assertEquals(Answer.Done, b.ask(Call.PotClose(id)))
         assertEquals(Answer.Refused(Answer.Why.NO_SUCH_POT), b.ask(Call.PotRefresh(id)))
+        b.shutdown()
+    }
+
+    @Test
+    fun aPotsTrashListsItsDeletedEntryAndRestoresItThroughCalls() = runBlocking {
+        val noon = 1_794_484_800_000L // 2026-11-12T12:00:00Z
+        val clock = java.util.concurrent.atomic.AtomicLong(noon)
+        val pot = PlayedPot(purgeAfter = noon + 86_400_000)
+        val b = bridgeWithPot(pot, clock, kotlinx.coroutines.CompletableDeferred(Unit))
+        b.signedIn()
+        assertEquals(Answer.Refused(Answer.Why.NO_SUCH_POT), b.ask(Call.PotTrashOpen(99)))
+        val potId = (b.ask(Call.PotOpen(ObjectRef("s", "p", "EXPENSES_POT", ApplicationId.EXPENSES, "Trip"))) as Answer.PotOpened).pot
+        val id = (b.ask(Call.PotTrashOpen(potId)) as Answer.TrashOpened).trash
+        val w = b.watching(Watched.PotTrash(id))
+        val row = w.until { u -> (u as Update.PotTrash).shown?.rows?.singleOrNull() }
+        assertEquals(TAXI to Msg.POT_TRASH_UNTIL, row.entry.row.id to row.window)
+        assertTrue(row.restorable)
+        assertNotNull(row.untilText)
+        assertNotNull(row.deletedText)
+
+        // Restore on the row: the Pot's own restore on the entry's latest revision
+        assertEquals(Answer.Done, b.ask(Call.PotTrashRestore(id, TAXI)))
+        assertEquals(me.raddatz.veyq.mobile.expenses.PotModel.Op.Restore(TAXI, 2), pot.ops.last())
+        assertEquals(Answer.Refused(Answer.Why.NO_SUCH_ROW), b.ask(Call.PotTrashRestore(id, "none")))
+
+        // past its window the row stays, says so and offers no restore; one asked sends nothing
+        clock.set(pot.purgeAfter + 1)
+        assertEquals(Answer.Done, b.ask(Call.PotRefresh(potId)))
+        val expired = w.until { u -> (u as Update.PotTrash).shown?.rows?.singleOrNull()?.takeIf { it.window == Msg.POT_TRASH_EXPIRED } }
+        assertTrue(!expired.restorable)
+        val writes = pot.ops.size
+        assertEquals(Answer.Done, b.ask(Call.PotTrashRestore(id, TAXI)))
+        assertEquals(writes, pot.ops.size, "a restore past its window was sent")
+
+        // closed with its Pot
+        assertEquals(Answer.Done, b.ask(Call.PotClose(potId)))
+        listOf(Call.PotTrashRestore(id, TAXI), Call.PotTrashClose(id)).forEach { assertEquals(Answer.Refused(Answer.Why.NO_SUCH_TRASH), b.ask(it), "$it") }
         b.shutdown()
     }
 

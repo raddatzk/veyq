@@ -9,6 +9,7 @@ import me.raddatz.veyq.mobile.memories.contributions
 import me.raddatz.veyq.mobile.memories.createMemory
 import me.raddatz.veyq.mobile.memories.dateEditor
 import me.raddatz.veyq.mobile.memories.galleryModel
+import me.raddatz.veyq.mobile.memories.mediaTrash
 import me.raddatz.veyq.mobile.memories.mediaUploads
 import me.raddatz.veyq.mobile.memories.memoriesMap
 import me.raddatz.veyq.mobile.memories.memoryDates
@@ -392,6 +393,12 @@ internal class Tenant(
      */
     val mapServices: ((language: () -> String) -> me.raddatz.veyq.mobile.map.MapServices)? =
         shell?.let { s -> { language -> s.mapServices(TileRecipient.TILE_HOST, language) } },
+    /**
+     * A page's media trash (`ShellModel.mediaTrash`, ADR 0163): null where the page offers none. A test's tenant plays one
+     * over a door of its own.
+     */
+    val mediaTrash: ((gallery: me.raddatz.veyq.mobile.memories.GalleryModel) -> me.raddatz.veyq.mobile.memories.MediaTrash?)? =
+        shell?.let { s -> { g -> s.mediaTrash(g) } },
     /** A page's date editor (`ShellModel.dateEditor`): null where it is not offered. */
     val dateEditor: ((gallery: me.raddatz.veyq.mobile.memories.GalleryModel) -> me.raddatz.veyq.mobile.memories.place.DateEditor?)? =
         shell?.let { s -> { g -> s.dateEditor(g) } },
@@ -517,7 +524,16 @@ internal class HeldHeader(val model: NodeHeaderModel, val maxButtons: Int) {
 
     /** The kept link's page whose own entries join the plan ([Call.HeaderFacts]' `bookmark`: open on its own page, report). */
     val bookmark = MutableStateFlow<Long?>(null)
+
+    /** The Pot's page whose own entries join the plan ([Call.HeaderFacts]' `pot`: its trash). */
+    val pot = MutableStateFlow<Long?>(null)
 }
+
+/** A media trash the host opened ([Call.MediaTrashOpen]) over gallery [gallery]: closed with it. */
+internal class HeldMediaTrash(val gallery: Long, val model: me.raddatz.veyq.mobile.memories.MediaTrash)
+
+/** A Pot's trash the host opened ([Call.PotTrashOpen]) over Pot [pot]: closed with it. */
+internal class HeldPotTrash(val pot: Long, val model: me.raddatz.veyq.mobile.expenses.PotTrash)
 
 /** A drop box's page the host opened, and the header its last delete trashed through (its undo, [Call.DropBoxUndo]). */
 internal class HeldDropBox(val page: me.raddatz.veyq.mobile.depot.DropBoxPage) {
@@ -675,6 +691,8 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
     private val watches = Registry<Job>()
     private val headers = Registry<HeldHeader>()
     private val trashes = Registry<TrashSheet>()
+    private val mediaTrashes = Registry<HeldMediaTrash>()
+    private val potTrashes = Registry<HeldPotTrash>()
     private val moves = Registry<MoveSheet>()
     private val shares = Registry<ShareSheet>()
     private val dropBoxes = Registry<HeldDropBox>()
@@ -1163,6 +1181,7 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
                 h.file.value = call.file
                 h.gallery.value = call.gallery
                 h.bookmark.value = call.bookmark
+                h.pot.value = call.pot
                 h.model.update(call.facts)
                 Answer.Done
             } ?: noHeader
@@ -1258,6 +1277,10 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
             is Call.TrashPurge -> onRow(call.trash, call.row) { sheet, row -> sheet.purge(row) }
             is Call.TrashType -> trashes[call.trash]?.type(call.name).done(Answer.Why.NO_SUCH_TRASH)
             is Call.TrashCancelRename -> trashes[call.trash]?.cancelRename().done(Answer.Why.NO_SUCH_TRASH)
+            is Call.MediaTrashOpen, is Call.MediaTrashClose, is Call.MediaTrashReload, is Call.MediaTrashToggle, is Call.MediaTrashToggleAll,
+            is Call.MediaTrashRestore, is Call.MediaTrashAskPurge, is Call.MediaTrashCancelPurge, is Call.MediaTrashPurge,
+            is Call.MediaTrashSeen, is Call.MediaTrashTile, is Call.PotTrashOpen, is Call.PotTrashClose, is Call.PotTrashRestore,
+            -> objectTrash(call, payload)
             is Call.ShareOpen -> tenant.value?.models?.share?.let { make ->
                 val id = ids.incrementAndFetch()
                 val sheet = make(call.node)
@@ -1434,6 +1457,7 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
                 closeCurationOf(call.gallery)
                 musics.removeIf { it.gallery == call.gallery }.forEach { it.model.close() }
                 buckets.removeIf { it.gallery == call.gallery }.forEach { it.close() }
+                mediaTrashes.removeIf { it.gallery == call.gallery }
                 g.close()
                 Answer.Done
             } ?: noGallery
@@ -1939,6 +1963,7 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
             is Call.PotClose -> pots.remove(call.pot)?.close().also {
                 editors.removeIf { it.pot == call.pot }.forEach { it.model.close() }
                 settings.removeIf { it.pot == call.pot }
+                potTrashes.removeIf { it.pot == call.pot }
             }.done(Answer.Why.NO_SUCH_POT)
             is Call.PotSettingsOpen -> pots[call.pot]?.settings()?.let { model ->
                 val id = ids.incrementAndFetch()
@@ -3020,6 +3045,47 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
         }
     }
 
+    /**
+     * An object's own trash (ADR 0163): a gallery's media ([Call.MediaTrashOpen] and the rest) and a Pot's deleted entries
+     * ([Call.PotTrashOpen] and the rest) — their own method, so `dispatch` stays under the JVM's 64 KB per method.
+     */
+    private suspend fun objectTrash(call: Call, payload: (ByteArray) -> Unit): Answer = when (call) {
+        is Call.MediaTrashOpen -> tenant.value?.models?.mediaTrash?.let { make ->
+            val gallery = galleries[call.gallery] ?: return noGallery
+            val model = make(gallery) ?: return Answer.Refused(Answer.Why.NOT_OFFERED)
+            val id = ids.incrementAndFetch()
+            mediaTrashes.put(id, HeldMediaTrash(call.gallery, model))
+            scope.launch { model.load() }
+            Answer.TrashOpened(id)
+        } ?: noTenant
+        is Call.MediaTrashClose -> mediaTrashes.remove(call.trash)?.let { Answer.Done } ?: noTrash
+        is Call.MediaTrashReload -> mediaTrashes[call.trash]?.let { it.model.load(); Answer.Done } ?: noTrash
+        is Call.MediaTrashToggle -> mediaTrashes[call.trash]?.model?.toggle(call.mediaId).done(Answer.Why.NO_SUCH_TRASH)
+        is Call.MediaTrashToggleAll -> mediaTrashes[call.trash]?.model?.toggleAll().done(Answer.Why.NO_SUCH_TRASH)
+        is Call.MediaTrashRestore -> mediaTrashes[call.trash]?.let { it.model.restore(call.mediaIds); Answer.Done } ?: noTrash
+        is Call.MediaTrashAskPurge -> mediaTrashes[call.trash]?.model?.askPurge(call.mediaIds).done(Answer.Why.NO_SUCH_TRASH)
+        is Call.MediaTrashCancelPurge -> mediaTrashes[call.trash]?.model?.cancelPurge().done(Answer.Why.NO_SUCH_TRASH)
+        is Call.MediaTrashPurge -> mediaTrashes[call.trash]?.let { it.model.purge(call.mediaIds); Answer.Done } ?: noTrash
+        is Call.MediaTrashSeen -> mediaTrashes[call.trash]?.model?.seen().done(Answer.Why.NO_SUCH_TRASH)
+        is Call.MediaTrashTile -> mediaTrashes[call.trash]?.let { held ->
+            val bytes = held.model.tile(call.mediaId) ?: return Answer.Refused(Answer.Why.NO_BYTES)
+            payload(bytes)
+            Answer.Bytes(Sniff.image(bytes)?.mime)
+        } ?: noTrash
+        is Call.PotTrashOpen -> pots[call.pot]?.let { pot ->
+            val id = ids.incrementAndFetch()
+            potTrashes.put(id, HeldPotTrash(call.pot, pot.trash()))
+            Answer.TrashOpened(id)
+        } ?: noPot
+        is Call.PotTrashClose -> potTrashes.remove(call.trash)?.let { Answer.Done } ?: noTrash
+        is Call.PotTrashRestore -> potTrashes[call.trash]?.let { held ->
+            if (held.model.row(call.entry) == null) return Answer.Refused(Answer.Why.NO_SUCH_ROW)
+            held.model.restore(call.entry)
+            Answer.Done
+        } ?: noTrash
+        else -> Answer.Refused(Answer.Why.NOT_A_CALL)
+    }
+
     private suspend fun selecting(call: Call): Answer = when (call) {
         is Call.SelectStart -> tenant.value?.models?.shell?.let { it.selectStart(); Answer.Done } ?: noTenant
         is Call.SelectCancel -> tenant.value?.models?.shell?.let { it.selectCancel(); Answer.Done } ?: noTenant
@@ -3202,6 +3268,8 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
         pageReaders.removeAll()
         headers.removeAll()
         trashes.removeAll()
+        mediaTrashes.removeAll()
+        potTrashes.removeAll()
         moves.removeAll()
         shares.removeAll()
         dropBoxes.removeAll().forEach { it.page.close() }
@@ -3262,7 +3330,8 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
             val page = h.file.flatMapLatest { f -> f?.let { filePages[it]?.state } ?: flowOf(null) }
             val gallery = h.gallery.flatMapLatest { g -> g?.let { galleries[it]?.state } ?: flowOf(null) }
             val bookmark = h.bookmark.flatMapLatest { b -> b?.let { bookmarks[it]?.page?.state } ?: flowOf(null) }
-            combine(h.model.state, page, gallery, bookmark) { _, _, _, _ -> Update.Header(w.header, shownHeader(h)) }
+            val pot = h.pot.flatMapLatest { p -> p?.let { pots[it]?.state } ?: flowOf(null) }
+            combine(h.model.state, page, gallery, bookmark, pot) { _, _, _, _, _ -> Update.Header(w.header, shownHeader(h)) }
         } ?: flowOf(Update.Header(w.header, null))
         is Watched.Gallery -> galleries[w.gallery]?.let { g -> g.state.map { Update.Gallery(w.gallery, shownGallery(g, it)) } }
             ?: flowOf(Update.Gallery(w.gallery, null))
@@ -3371,6 +3440,10 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
         } ?: flowOf(Update.Search(w.search, null))
         is Watched.Trash -> trashes[w.trash]?.let { t -> t.state.map { Update.Trash(w.trash, shownTrash(t, it)) } }
             ?: flowOf(Update.Trash(w.trash, null))
+        is Watched.MediaTrash -> mediaTrashes[w.trash]?.let { t -> t.model.state.map { Update.MediaTrash(w.trash, shownMediaTrash(it)) } }
+            ?: flowOf(Update.MediaTrash(w.trash, null))
+        is Watched.PotTrash -> potTrashes[w.trash]?.let { t -> t.model.state.map { Update.PotTrash(w.trash, shownPotTrash(it)) } }
+            ?: flowOf(Update.PotTrash(w.trash, null))
         is Watched.Move -> moves[w.move]?.let { m -> m.state.map { Update.Move(w.move, shownMove(m, it)) } }
             ?: flowOf(Update.Move(w.move, null))
         is Watched.Share -> shares[w.share]?.let { sh -> sh.state.map { Update.Share(w.share, shownShare(sh, it)) } }
@@ -3623,10 +3696,12 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
         val page = h.file.value?.let { filePages[it] }?.current?.header
         val gallery = h.gallery.value?.let { galleries[it] }
         val bookmark = h.bookmark.value?.let { bookmarks[it] }?.page
-        fun word(id: me.raddatz.veyq.mobile.navigation.HeaderAction) = page?.label(id) ?: gallery?.label(id) ?: bookmark?.label(id) ?: m.label(id, hasCover = s.cover != null)
+        val pot = h.pot.value?.let { pots[it] }
+        fun word(id: me.raddatz.veyq.mobile.navigation.HeaderAction) =
+            page?.label(id) ?: gallery?.label(id) ?: bookmark?.label(id) ?: pot?.label(id) ?: m.label(id, hasCover = s.cover != null)
         fun actions(ids: List<me.raddatz.veyq.mobile.navigation.HeaderAction>) = ids.map { HeaderShown.PlanAction(it, word(it)) }
-        // the kind's page's own entries (ADR 0154 decision 2): a file's, a gallery's or a kept link's
-        val own = page?.own ?: gallery?.headerActions ?: bookmark?.headerActions().orEmpty()
+        // the kind's page's own entries (ADR 0154 decision 2): a file's, a gallery's, a kept link's or a Pot's
+        val own = page?.own ?: gallery?.headerActions ?: bookmark?.headerActions() ?: pot?.headerActions.orEmpty()
         return HeaderShown(
             node = m.node,
             pinned = s.pinned,
@@ -4103,6 +4178,30 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
         editing = s.editing, submit = sh.submit(s), saving = s.saving, problem = s.problem, freshAddress = s.fresh,
         renewing = s.renewing, deleting = s.deleting, renewQuestion = Msg.SHARE_RENEW_CONFIRM, deleteQuestion = sh.words.deleteConfirm,
     )
+
+    /** A media trash as the host draws it ([MediaTrashShown]), each field the model's own answer. */
+    private fun shownMediaTrash(s: me.raddatz.veyq.mobile.memories.MediaTrash.State) = MediaTrashShown(
+        rows = s.rows?.map { r ->
+            MediaTrashShown.TrashedMedium(
+                r.mediaId, r.kind, r.title, r.kind.word, r.tile, r.aspect, r.blocked, r.restorable,
+                r.deletedAt?.let { me.raddatz.veyq.mobile.words.ShownText.dayOf(it) }, r.purgeAfter?.let { me.raddatz.veyq.mobile.words.ShownText.dayOf(it) },
+            )
+        },
+        failed = s.failed, empty = s.empty,
+        selected = s.rows.orEmpty().filter { it.mediaId in s.selected }.map { it.mediaId }, selectedCount = s.selectedCount, allSelected = s.allSelected,
+        busy = s.busy, purging = s.purging, purgeQuestion = s.purgeQuestion, said = s.said,
+    )
+
+    /** A Pot's trash as the host draws it ([PotTrashShown]), each field the model's own answer. */
+    private fun shownPotTrash(s: me.raddatz.veyq.mobile.expenses.PotTrash.State) = PotTrashShown(
+        rows = s.rows?.map { r ->
+            PotTrashShown.TrashedEntry(r.entry, r.deletedAt?.let(::dayOfMs), r.window, r.purgeAfter?.let(::dayOfMs), r.restorable)
+        },
+        failed = s.failed, empty = s.empty, busy = s.busy, errorRow = s.errorRow, error = s.error,
+    )
+
+    /** A moment (epoch ms) as the day the host shows. */
+    private fun dayOfMs(ms: Long) = me.raddatz.veyq.mobile.words.ShownText.dayOf(kotlin.time.Instant.fromEpochMilliseconds(ms).toString())
 
     /** A trash sheet as the host draws it ([TrashShown]), each field the sheet's own answer. */
     private fun shownTrash(sheet: TrashSheet, s: TrashSheet.State): TrashShown = TrashShown(

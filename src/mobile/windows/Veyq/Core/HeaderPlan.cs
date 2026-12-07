@@ -32,6 +32,7 @@ internal static class HeaderPlan
         HeaderAction.Send => "send",
         HeaderAction.OpenOwnPage => "open-own-page",
         HeaderAction.ReportShared => "report-shared",
+        HeaderAction.Trash => "trash",
     };
 
     /// <summary>Whether a node of <paramref name="kind"/> downloads through its page where it shows one: a Pot's

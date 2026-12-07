@@ -11,9 +11,9 @@ import kotlinx.serialization.SerialName
  * ([NodeHeader.Slot.ANY]), the menu ([NodeHeader.Slot.MENU]) or the menu's last group ([NodeHeader.Slot.LAST]).
  *
  * Who offers which: core's header the first ten ([NodeHeader.plan], under [NodeHeader.Rights]); a Memory's or chapter's
- * page [UPLOAD], [MUSIC] and [BANNER] (`GalleryModel.headerActions`); a file's page [REPLACE] and [SEND] (`FileModel`'s
- * header); a kept link's page [OPEN_OWN_PAGE] and [REPORT_SHARED] (`BookmarkPage.headerActions`). A platform adds none of
- * its own.
+ * page [UPLOAD], [MUSIC], [TRASH] and [BANNER] (`GalleryModel.headerActions`); a Pot's page [TRASH]
+ * (`PotModel.headerActions`); a file's page [REPLACE] and [SEND] (`FileModel`'s header); a kept link's page [OPEN_OWN_PAGE]
+ * and [REPORT_SHARED] (`BookmarkPage.headerActions`). A platform adds none of its own.
  */
 @Plan
 enum class HeaderAction(val slot: NodeHeader.Slot) {
@@ -48,4 +48,10 @@ enum class HeaderAction(val slot: NodeHeader.Slot) {
     @SerialName("open-own-page") OPEN_OWN_PAGE(NodeHeader.Slot.ANY),
     /** A kept link's content reported to the share's own operator (ADR 0150 decision 6, the web's bookmark `report`). */
     @SerialName("report-shared") REPORT_SHARED(NodeHeader.Slot.LAST),
+    /**
+     * The object's own trash opened (ADR 0163 decisions 2 and 3): a Memory's or a chapter's media (`MediaTrash`), a Pot's
+     * deleted entries (`PotTrash`) — the web's *Trash* tab, a sheet in every app. A menu entry: never the page's first
+     * action, and never in the last group, which holds what moves or removes the object itself.
+     */
+    @SerialName("trash") TRASH(NodeHeader.Slot.MENU),
 }

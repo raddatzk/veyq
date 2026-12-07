@@ -178,6 +178,10 @@ class PotView(session: Source) {
     fun purgeAfter(entryId: String): Long? =
         heldById[entryId]?.maxByOrNull { it.revision }?.takeIf { it.body?.content == Deleted }?.purgeAfter
 
+    /** When deleted entry [entryId] was deleted (its tombstone's server-stored time, epoch ms), or null: a live entry. */
+    fun deletedAt(entryId: String): Long? =
+        heldById[entryId]?.maxByOrNull { it.revision }?.takeIf { it.body?.content == Deleted }?.createdAt
+
     /** Whether deleted entry [entryId] is still offered a restore at [nowMs]: until its tombstone's `purgeAfter`, then it
      *  stays a line in the history (uc.expenses.entry-history E2). No time served: offered. */
     fun restorable(entryId: String, nowMs: Long): Boolean =
@@ -584,7 +588,7 @@ class PotView(session: Source) {
     fun shown(): Shown = Shown(
         name, subtitle, currency, minorUnits, ready, canWrite,
         entries.map { ShownEntry(it, line(it), badge(it), unsentMark(it), amountText(it.amount)) },
-        deletedEntries.map { ShownEntry(it, line(it), null, amountText = amountText(it.amount)) },
+        deletedShown(),
         balances.map { ShownBalance(it, person(it.name), balance(it), balanceFacts(it)) },
         settleUp.map { ShownSettle(it, pays(it), amountText(it.amount)) },
         canRecordAll,
@@ -598,6 +602,9 @@ class PotView(session: Source) {
         offersEntries,
         canRecord,
     )
+
+    /** The deleted entries ([deletedEntries]) as their rows show them: each with its line and amount, no badge. */
+    fun deletedShown(): List<ShownEntry> = deletedEntries.map { ShownEntry(it, line(it), null, amountText = amountText(it.amount)) }
 
     /** A view on the wire: its [Shown], under the view's own name; there is no view to read back from it. */
     object AsShown : KSerializer<PotView> {

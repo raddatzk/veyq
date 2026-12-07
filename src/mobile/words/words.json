@@ -1756,6 +1756,21 @@
     "en": "It can be restored until {1}; then its receipts are erased.",
     "de": "Er kann bis {1} wiederhergestellt werden; dann werden seine Belege gelöscht."
   },
+  "pot_trash_hint": {
+    "note": "A Pot's trash (ADR 0163 decision 4): its line under the title. It erases nothing: no Delete forever.",
+    "en": "Deleted entries count nowhere. Restore one and it counts again.",
+    "de": "Gelöschte Einträge zählen nirgends. Stellst du einen wieder her, zählt er wieder."
+  },
+  "pot_trash_until": {
+    "note": "A deleted entry's row in the Pot's trash: the day its restore ends (its tombstone's purgeAfter).",
+    "en": "Can be restored until {1}",
+    "de": "Wiederherstellbar bis {1}"
+  },
+  "pot_trash_expired": {
+    "note": "A deleted entry's row in the Pot's trash past its window: it stays, without Restore.",
+    "en": "Can no longer be restored; its receipts are erased.",
+    "de": "Nicht mehr wiederherstellbar; seine Belege sind gelöscht."
+  },
   "entry_not_restorable": {
     "en": "Its receipts are erased, so it can no longer be restored.",
     "de": "Seine Belege sind gelöscht, darum kann er nicht mehr wiederhergestellt werden."
@@ -2047,6 +2062,42 @@
   "trash_purge_failed": {
     "en": "Could not delete this for good. Please try again.",
     "de": "Konnte nicht endgültig gelöscht werden. Bitte erneut versuchen."
+  },
+  "media_trash_hint": {
+    "note": "A Memory's or a chapter's media trash (ADR 0163): its line under the title. No number of days: the window is the server's, each tile says its own date.",
+    "en": "Deleted photos, videos and tracks wait here until the date shown. Restore one and it comes back where it was.",
+    "de": "Gelöschte Fotos, Videos und Tracks warten hier bis zum angezeigten Datum. Stellst du eines wieder her, kommt es dorthin zurück, wo es war."
+  },
+  "media_trash_until": {
+    "note": "Under a trashed medium's tile: the day the retention erases it (the server's purgeAfter, ADR 0163 decision 5).",
+    "en": "Until {1}",
+    "de": "Bis {1}"
+  },
+  "media_trash_purge_confirm": {
+    "note": "Delete forever's question in a Memory's media trash, under trash_purge_confirm_title: how many media go for good.",
+    "en": {
+      "one": "This item will be permanently deleted now. This cannot be undone.",
+      "other": "These {1:int} items will be permanently deleted now. This cannot be undone."
+    },
+    "de": {
+      "one": "Dieses Objekt wird jetzt endgültig gelöscht. Das lässt sich nicht rückgängig machen.",
+      "other": "Diese {1:int} Objekte werden jetzt endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+    }
+  },
+  "memory_purge_refused": {
+    "note": "A media trash's Delete forever that the server refused: the media named, then why (a memory_refused_* word), one line per reason.",
+    "en": "Not deleted for good: {1}. {2}",
+    "de": "Nicht endgültig gelöscht: {1}. {2}"
+  },
+  "memory_kind_track": {
+    "note": "A trashed GPX track's kind, beside its glyph where it has no picture (ADR 0163), and its name where none was sealed.",
+    "en": "GPX track",
+    "de": "GPX-Track"
+  },
+  "memory_kind_music": {
+    "note": "A trashed music track's kind, beside its glyph where it has no picture (ADR 0163), and its name where none was sealed.",
+    "en": "Music track",
+    "de": "Musiktitel"
   },
   "node_move": {
     "note": "A move (the web's node.move).",

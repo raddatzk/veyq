@@ -262,6 +262,25 @@ fun ShellModel.galleryModel(
     }, access = memoryAccess(ref), now = now, music = music,
         search = me.raddatz.veyq.mobile.memories.GalleryModel.Search(openRequests, searchContributions), calendar = calendar)
 
+/**
+ * Memory or chapter [gallery]'s media trash over this tenant ([MediaTrash], ADR 0163 decisions 2 and 3), where the page
+ * offers it ([GalleryModel.trashOffered]: a member's, online); null otherwise. It reads its listing at [MediaTrash.load]; a
+ * restored medium shows in [gallery] again on its next read, which a restore starts.
+ */
+fun ShellModel.mediaTrash(gallery: GalleryModel): MediaTrash? {
+    if (!gallery.trashOffered) return null
+    val ref = gallery.node
+    return MediaTrash(ref, object : MediaTrash.Door {
+        override suspend fun list() = MemoryMedia.trashed(tenant, ref.scopeId, ref.nodeId)
+        override suspend fun restore(mediaId: String) = MemoryMedia.restore(tenant, ref.scopeId, mediaId)
+        override suspend fun purge(mediaId: String) = MemoryMedia.purge(tenant, ref.scopeId, mediaId)
+        override suspend fun read(item: MemoryMedia.Item, blob: MemoryMedia.Blob) = MemoryMedia.read(tenant, item, blob)
+    }, restored = { ids ->
+        gallery.restored(ids)
+        gallery.reload()
+    })
+}
+
 /** Who looks at Memory or chapter [ref] from this shell: a member, as the tenant's switches and the folder say. */
 private fun ShellModel.memoryAccess(ref: NodeAt) = me.raddatz.veyq.mobile.memories.MemoryRights.Access.Member(
     memoriesOn = "memories" !in tenant.applicationsOff(), inIdentityFolder = inIdentityFolder(ref), viewOnly = viewOnly,

@@ -134,8 +134,8 @@ class GalleryActionsTest {
     fun theRightsDecideWhatThePageOffersOneViewForAMemberAndAGuest() = runTest {
         val member = open(Door(three()))
         assertEquals(
-            listOf(me.raddatz.veyq.mobile.navigation.HeaderAction.UPLOAD, me.raddatz.veyq.mobile.navigation.HeaderAction.BANNER), member.headerActions,
-            "a member adds photos and sets the banner from the header",
+            listOf(me.raddatz.veyq.mobile.navigation.HeaderAction.UPLOAD, me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH, me.raddatz.veyq.mobile.navigation.HeaderAction.BANNER), member.headerActions,
+            "a member adds photos, opens the media trash and sets the banner from the header",
         )
         assertEquals(Msg.MEMORY_BANNER_ADD, member.label(me.raddatz.veyq.mobile.navigation.HeaderAction.BANNER))
         assertEquals(listOf(MemoryCreate.CHAPTER), member.creates)

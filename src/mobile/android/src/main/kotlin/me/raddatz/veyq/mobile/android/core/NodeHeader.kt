@@ -199,7 +199,7 @@ private fun nodeActions(
             // core's dialogs, drawn below
             Plan.SHARE, Plan.RENAME, Plan.MOVE, Plan.COPY, Plan.COVER, Plan.REPORT, Plan.DELETE -> dialog = id
             // the page's own: what it handed with the entry (`HeaderContribution.actions`)
-            Plan.UPLOAD, Plan.MUSIC, Plan.BANNER, Plan.REPLACE, Plan.SEND, Plan.OPEN_OWN_PAGE, Plan.REPORT_SHARED ->
+            Plan.UPLOAD, Plan.MUSIC, Plan.BANNER, Plan.REPLACE, Plan.SEND, Plan.OPEN_OWN_PAGE, Plan.REPORT_SHARED, Plan.TRASH ->
                 own[id]?.onClick?.invoke() ?: error("the page handed no ${id.name}")
         }
     }
@@ -256,7 +256,7 @@ private fun nodeActions(
         )
         // no dialog of core's: these run at once ([run])
         null, Plan.FAVORITE, Plan.DOWNLOAD, Plan.OFFLINE, Plan.UPLOAD, Plan.MUSIC, Plan.BANNER, Plan.REPLACE, Plan.SEND, Plan.OPEN_OWN_PAGE,
-        Plan.REPORT_SHARED -> {}
+        Plan.REPORT_SHARED, Plan.TRASH -> {}
     }
     return run
 }
@@ -365,7 +365,7 @@ private fun iconOf(id: Plan, own: Map<Plan, OwnAction>): ImageVector = when (id)
     Plan.OFFLINE -> Icons.Outlined.OfflinePin
     Plan.REPORT -> Icons.Outlined.Flag
     Plan.DELETE -> Icons.Outlined.Delete
-    Plan.UPLOAD, Plan.MUSIC, Plan.BANNER, Plan.REPLACE, Plan.SEND, Plan.OPEN_OWN_PAGE, Plan.REPORT_SHARED ->
+    Plan.UPLOAD, Plan.MUSIC, Plan.BANNER, Plan.REPLACE, Plan.SEND, Plan.OPEN_OWN_PAGE, Plan.REPORT_SHARED, Plan.TRASH ->
         own[id]?.icon ?: error("the page handed no ${id.name}")
 }
 

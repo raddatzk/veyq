@@ -79,7 +79,7 @@ class BookmarkPage(val node: NodeAt, private val door: Door) {
         HeaderAction.REPORT_SHARED -> me.raddatz.veyq.mobile.words.Msg.BOOKMARK_REPORT_SHARE
         HeaderAction.FAVORITE, HeaderAction.SHARE, HeaderAction.RENAME, HeaderAction.MOVE, HeaderAction.COPY, HeaderAction.COVER,
         HeaderAction.DOWNLOAD, HeaderAction.OFFLINE, HeaderAction.REPORT, HeaderAction.DELETE, HeaderAction.UPLOAD,
-        HeaderAction.MUSIC, HeaderAction.BANNER, HeaderAction.REPLACE, HeaderAction.SEND -> null
+        HeaderAction.MUSIC, HeaderAction.BANNER, HeaderAction.REPLACE, HeaderAction.SEND, HeaderAction.TRASH -> null
     }
 
     /** *Open on its own page* (the header's `open-own-page`): the link's screen above the shell, its password handed. */

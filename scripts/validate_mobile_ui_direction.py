@@ -258,8 +258,9 @@ WIRE = MOBILE / "bridge/src/commonMain/kotlin/me/raddatz/veyq/mobile/bridge/Wire
 # prefix the core's own models answer is the platform's. A prefix in neither is red: the table is read whole, never guessed.
 WIRE_APPLICATIONS: dict[str, tuple[str, ...]] = {
     "memories": ("Gallery", "Lightbox", "Tracks", "Track", "Banner", "Music", "Buckets", "Bucket", "Participants", "Participant",
-                 "Date", "Place", "CaptureTime", "Filter", "Chip", "Marks", "Mark", "Memory", "Memories", "Medium", "Grid"),
-    "expenses": ("Pot", "PotSettings", "PotCreate", "Editor", "Receipt", "Entry"),
+                 "Date", "Place", "CaptureTime", "Filter", "Chip", "Marks", "Mark", "Memory", "Memories", "Medium", "Grid",
+                 "MediaTrash"),
+    "expenses": ("Pot", "PotSettings", "PotCreate", "PotTrash", "Editor", "Receipt", "Entry"),
     "depot": ("File", "DropBox"),
 }
 WIRE_PLATFORM = (

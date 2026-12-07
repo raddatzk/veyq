@@ -226,7 +226,7 @@ internal sealed class NodeHeader : IDisposable
 
     private void SendFacts()
     {
-        if (_id is { } header) Act.Send(new Call.HeaderFacts { header = header, facts = _facts, file = _file, gallery = _gallery, bookmark = _bookmark });
+        if (_id is { } header) Act.Send(new Call.HeaderFacts { header = header, facts = _facts, file = _file, gallery = _gallery, bookmark = _bookmark, pot = null });
         else _factsPending = true;
     }
 
@@ -254,7 +254,7 @@ internal sealed class NodeHeader : IDisposable
         HeaderAction.Favorite or HeaderAction.Share or HeaderAction.Rename or HeaderAction.Move or HeaderAction.Copy
             or HeaderAction.Cover or HeaderAction.Download or HeaderAction.Report or HeaderAction.Delete or HeaderAction.Upload
             or HeaderAction.Music or HeaderAction.Banner or HeaderAction.Replace or HeaderAction.Send or HeaderAction.OpenOwnPage
-            or HeaderAction.ReportShared => [Command(a, s, page)],
+            or HeaderAction.ReportShared or HeaderAction.Trash => [Command(a, s, page)],
     };
 
     /// <summary>"Available offline": a toggle checked as the core holds it — a click asks the core, whose state redraws it
@@ -345,6 +345,7 @@ internal sealed class NodeHeader : IDisposable
         HeaderAction.Banner => new FontIcon { Glyph = "\uE91B" },
         HeaderAction.Send => new SymbolIcon(Symbol.Send),
         HeaderAction.OpenOwnPage => new SymbolIcon(Symbol.NewWindow),
+        HeaderAction.Trash => new SymbolIcon(Symbol.Delete),
     };
 
     /// <summary>Does entry <paramref name="id"/> for this header's node: core's through its calls and sheets, a page's own
@@ -372,6 +373,8 @@ internal sealed class NodeHeader : IDisposable
             HeaderAction.Send => ByPage(null, id),
             HeaderAction.OpenOwnPage => ByPage(page.OwnPage, id),
             HeaderAction.ReportShared => ByPage(page.ReportShared, id),
+            // the object's own trash (ADR 0163): its sheet is not drawn here yet, so no page does it
+            HeaderAction.Trash => ByPage(null, id),
         };
         act();
     }

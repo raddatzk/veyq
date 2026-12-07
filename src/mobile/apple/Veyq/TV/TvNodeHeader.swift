@@ -41,7 +41,7 @@ struct TvNodeHeader: View {
         // a TV's plan never holds these (core's `NodeHeader.viewOnly` takes every write and every way off the device): a
         // view-only device has no dialog behind them, so one that came would show, not run
         case .favorite, .share, .rename, .move, .theCopy, .cover, .download, .offline, .delete_,
-             .upload, .music, .banner, .replace, .send, .openOwnPage, .reportShared:
+             .upload, .music, .banner, .replace, .send, .openOwnPage, .reportShared, .trash:
             Button(word(id)) {}.disabled(true)
         }
     }

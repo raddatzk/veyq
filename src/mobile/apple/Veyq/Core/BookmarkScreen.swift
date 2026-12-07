@@ -50,7 +50,7 @@ extension KindPage {
             case .openOwnPage: return OwnAction(id: a, label: label, systemImage: "arrow.up.forward.square") { model.bookmarkOwnPage(page) }
             case .reportShared: return OwnAction(id: a, label: label, systemImage: "flag") { model.bookmarkReportShared(page) }
             // core's own entries and other pages', never a kept link's
-            case .favorite, .share, .rename, .move, .theCopy, .cover, .download, .offline, .report, .delete_, .upload, .music, .banner, .replace, .send:
+            case .favorite, .share, .rename, .move, .theCopy, .cover, .download, .offline, .report, .delete_, .upload, .music, .banner, .replace, .send, .trash:
                 return nil
             }
         })

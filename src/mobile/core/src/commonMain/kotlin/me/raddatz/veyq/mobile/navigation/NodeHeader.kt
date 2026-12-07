@@ -125,7 +125,7 @@ object NodeHeader {
         // a kept link's row offers it with no page to word it (`ShellModel.rowPlan`): the page's word (`BookmarkPage.label`)
         HeaderAction.REPORT_SHARED -> me.raddatz.veyq.mobile.words.Msg.BOOKMARK_REPORT_SHARE
         HeaderAction.DELETE, HeaderAction.UPLOAD, HeaderAction.MUSIC, HeaderAction.BANNER, HeaderAction.REPLACE, HeaderAction.SEND,
-        HeaderAction.OPEN_OWN_PAGE -> null
+        HeaderAction.OPEN_OWN_PAGE, HeaderAction.TRASH -> null
     }
 
     /**
@@ -191,7 +191,7 @@ object NodeHeader {
         HeaderAction.DELETE -> r.delete
         HeaderAction.OFFLINE -> r.offline
         HeaderAction.UPLOAD, HeaderAction.MUSIC, HeaderAction.BANNER, HeaderAction.REPLACE, HeaderAction.SEND,
-        HeaderAction.OPEN_OWN_PAGE, HeaderAction.REPORT_SHARED -> false
+        HeaderAction.OPEN_OWN_PAGE, HeaderAction.REPORT_SHARED, HeaderAction.TRASH -> false
     }
 
     /** The entries a [Rights] grants, one per right; every other entry is a page's own. */

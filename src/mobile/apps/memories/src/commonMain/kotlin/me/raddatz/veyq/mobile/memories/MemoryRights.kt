@@ -12,7 +12,8 @@ import me.raddatz.veyq.mobile.session.ShareLinks
  *
  * The node-generic rights — share, rename, move, delete of the node on screen, its cover — are core's header's
  * (`NodeHeader.rights`), not here. The fields no app draws a control for yet (date and place, the banner, marks, the
- * filter, participants, the media trash, the organizer) are ported now, so the CRs that draw them add no rule.
+ * filter, participants, the organizer) are ported now, so the CRs that draw them add no rule; the media trash is the
+ * header's door to `MediaTrash` (`GalleryModel.trashOffered`).
  */
 object MemoryRights {
     /** Who looks at a Memories page. */

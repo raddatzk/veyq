@@ -29,6 +29,10 @@ enum MemoriesUi {
                 return OwnAction(id: a, label: label, systemImage: state.musicHere ? "stop.fill" : "music.note") { gallery.toggleMusic() }
             case .banner:
                 return OwnAction(id: a, label: label, systemImage: "photo.artframe") { model.memories.openBanner(gallery) }
+            // the media trash (ADR 0163, core's `MediaTrash`): its sheet is not drawn here yet (cr-object-trash), so the
+            // page hands no entry and the header draws none
+            case .trash:
+                return nil
             // core's own entries, never a gallery's
             case .favorite, .share, .rename, .move, .theCopy, .cover, .download, .offline, .report, .delete_, .replace, .send, .openOwnPage, .reportShared:
                 return nil

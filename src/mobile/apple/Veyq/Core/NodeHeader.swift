@@ -179,7 +179,7 @@ struct NodeActionWords {
         case .report: Button { run(id) } label: { Label(word(id), systemImage: "flag") }
         case .delete_: Button(role: .destructive) { run(id) } label: { Label(word(id), systemImage: "trash") }
         // the page's own entries (ADR 0154 decision 2: the core's plan holds them; the page words and runs them)
-        case .upload, .music, .banner, .replace, .send, .openOwnPage, .reportShared:
+        case .upload, .music, .banner, .replace, .send, .openOwnPage, .reportShared, .trash:
             if let action = own.first(where: { $0.id == id }) {
                 if action.choices.isEmpty {
                     Button { run(id) } label: { Label(action.label, systemImage: action.systemImage) }
@@ -329,7 +329,7 @@ struct NodeActionDialogs: ViewModifier {
         case .share, .report, .cover, .move, .theCopy:
             dialog = id
         // the page's own entries run as the page handed them
-        case .upload, .music, .banner, .replace, .send, .openOwnPage, .reportShared:
+        case .upload, .music, .banner, .replace, .send, .openOwnPage, .reportShared, .trash:
             contribution.actions.first(where: { $0.id == id })?.run()
         }
     }

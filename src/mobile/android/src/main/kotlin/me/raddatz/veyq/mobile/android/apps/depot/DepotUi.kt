@@ -90,7 +90,7 @@ private fun fileHeader(node: NodeAt, model: AppModel): HeaderContribution? {
                 me.raddatz.veyq.mobile.navigation.HeaderAction.REPORT, me.raddatz.veyq.mobile.navigation.HeaderAction.DELETE,
                 me.raddatz.veyq.mobile.navigation.HeaderAction.UPLOAD, me.raddatz.veyq.mobile.navigation.HeaderAction.MUSIC,
                 me.raddatz.veyq.mobile.navigation.HeaderAction.BANNER, me.raddatz.veyq.mobile.navigation.HeaderAction.OPEN_OWN_PAGE,
-                me.raddatz.veyq.mobile.navigation.HeaderAction.REPORT_SHARED,
+                me.raddatz.veyq.mobile.navigation.HeaderAction.REPORT_SHARED, me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH,
                 -> error("a file offers no own ${a.name}")
             }
         },

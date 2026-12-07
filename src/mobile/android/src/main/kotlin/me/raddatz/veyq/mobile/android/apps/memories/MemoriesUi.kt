@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.MusicOff
 import androidx.compose.material.icons.outlined.Panorama
@@ -94,6 +95,8 @@ private fun memoryHeader(node: NodeAt, model: AppModel): HeaderContribution {
             ) { gallery.toggleMusic() }
             // the banner's dialog where whoever looks may set it, online (the web's header `banner`)
             me.raddatz.veyq.mobile.navigation.HeaderAction.BANNER -> OwnAction(a, label, androidx.compose.material.icons.Icons.Outlined.Panorama) { model.memories.openBanner(gallery) }
+            // the media trash (ADR 0163, core's `MediaTrash`): its sheet is not drawn here yet (cr-object-trash), so it does nothing
+            me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH -> OwnAction(a, label, androidx.compose.material.icons.Icons.Outlined.Delete) {}
             // core's own, or another page's: never a gallery's (`GalleryModel.headerActions` holds none of these)
             me.raddatz.veyq.mobile.navigation.HeaderAction.FAVORITE, me.raddatz.veyq.mobile.navigation.HeaderAction.SHARE,
             me.raddatz.veyq.mobile.navigation.HeaderAction.RENAME, me.raddatz.veyq.mobile.navigation.HeaderAction.MOVE,

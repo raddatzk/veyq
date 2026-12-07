@@ -25,7 +25,7 @@ enum DepotUi {
                         if file.chooseReplace() { model.depot.replacing = file }
                     }
                 // core's own entries and other pages', never a file's
-                case .favorite, .share, .rename, .move, .theCopy, .cover, .download, .offline, .report, .delete_, .upload, .music, .banner, .openOwnPage, .reportShared:
+                case .favorite, .share, .rename, .move, .theCopy, .cover, .download, .offline, .report, .delete_, .upload, .music, .banner, .openOwnPage, .reportShared, .trash:
                     return nil
                 }
             }

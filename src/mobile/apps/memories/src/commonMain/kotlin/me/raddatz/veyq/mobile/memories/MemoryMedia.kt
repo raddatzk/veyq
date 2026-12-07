@@ -124,7 +124,6 @@ object MemoryMedia {
     @Throws(Exception::class)
     suspend fun list(tenant: TenantSession, scopeId: String, nodeId: String): Gallery? {
         val node = tenant.node(scopeId, nodeId) ?: return null
-        val suite = tenant.account.suite
         val api = MediaApi(tenant.base, tenant.account.http)
         val read = try {
             tenant.account.kept(MemoriesKept.NODE_MEDIA, tenant.tenant.tenantId, scopeId, nodeId, conditional = true) { tag -> pages(tenant, api, scopeId, nodeId, tag) }
@@ -150,21 +149,35 @@ object MemoryMedia {
             page.sealedDropPrivateKey?.let { sealedDrop = it }
             page.uploaderKeys.orEmpty().forEach { wrappedIdentities[it.identityId] = it.wrappedIdentityKey }
         }
+        val items = opened(tenant, node.key, scopeId, nodeId, rows, sealedDrop, wrappedIdentities).map { it.second }
+        return Gallery(order(items), mediaRevision, deleteRevision, read.offline)
+    }
+
+    /**
+     * [rows] of [nodeId] opened, each under the key its origin fixes: the node's [nodeKey], or — for a row a `WRITE_ONLY`
+     * guest added — the guest's `K_up`, opened through the node's drop key ([sealedDrop]) and the identity's wrap
+     * ([wrappedIdentities]). A row whose key does not open is left out. Each with the row it came from.
+     */
+    private fun opened(
+        tenant: TenantSession, nodeKey: ByteArray, scopeId: String, nodeId: String, rows: List<MediaSummary>, sealedDrop: String?,
+        wrappedIdentities: Map<String, String>,
+    ): List<Pair<MediaSummary, Item>> {
+        val suite = tenant.account.suite
         // K_up per guest identity, opened once: an X-Wing decapsulation each
         val upKeys = HashMap<String, ByteArray?>()
         fun keyOf(row: MediaSummary): ByteArray? {
             val owner = row.ownerKey
-            if (owner == null || !owner.startsWith("share:") || sealedDrop == null) return node.key
+            if (owner == null || !owner.startsWith("share:") || sealedDrop == null) return nodeKey
             val identity = owner.removePrefix("share:")
-            val wrapped = wrappedIdentities[identity] ?: return node.key
+            val wrapped = wrappedIdentities[identity] ?: return nodeKey
             return upKeys.getOrPut(identity) {
                 runCatching {
-                    val seed = suite.deserializeDropKey(suite.open(Context("drop-private-key", "scopeId" to scopeId, "nodeId" to nodeId), node.key, unb64(sealedDrop!!)))
+                    val seed = suite.deserializeDropKey(suite.open(Context("drop-private-key", "scopeId" to scopeId, "nodeId" to nodeId), nodeKey, unb64(sealedDrop)))
                     suite.openAs(Context("upload-identity-key", "scopeId" to scopeId, "nodeId" to nodeId, "identityId" to identity), suite.xwingKey(seed), unb64(wrapped))
                 }.getOrNull()
             }
         }
-        val items = rows.mapNotNull { row ->
+        return rows.mapNotNull { row ->
             val key = keyOf(row) ?: return@mapNotNull null
             val original = Blob(row.blobId, row.chunkCount, row.byteSize, row.wrappedBlobKey, row.wrappedBlobMeta)
             fun tier(kind: MediaDerivativeKind) = row.derivatives.orEmpty().firstOrNull { it.kind == kind }?.let {
@@ -177,9 +190,8 @@ object MemoryMedia {
                 scopeId, nodeId, row.mediaId, original, tier(MediaDerivativeKind.THUMBNAIL), tier(MediaDerivativeKind.PREVIEW),
                 openMeta(suite, scopeId, row.mediaId, key, row.wrappedMeta), opened?.type?.takeIf { it.isNotBlank() }, opened?.name,
                 row.ownerKey, row.blockedByOperator, key, row.metaRevision ?: 0, row.wrappedMeta, opened?.sha256, opened?.modifiedAt, row.bucketId,
-            )
+            ).let { row to it }
         }
-        return Gallery(order(items), mediaRevision, deleteRevision, read.offline)
     }
 
     /** Every page of [nodeId]'s media as the server sent them, the first conditional on [tag] (the kept `mediaRevision`). */
@@ -357,6 +369,54 @@ object MemoryMedia {
     suspend fun restore(tenant: TenantSession, scopeId: String, mediaId: String): GalleryModel.Removal = removal {
         tenant.account.respond { MediaApi(tenant.base, tenant.account.http).restoreMedia(scopeId, mediaId) }.status
     }
+
+    /** Trashed medium [mediaId] of [scopeId] erased for good now (`purgeMedia`, irreversible; a live one answers `404`). */
+    suspend fun purge(tenant: TenantSession, scopeId: String, mediaId: String): GalleryModel.Removal = removal {
+        tenant.account.respond { MediaApi(tenant.base, tenant.account.http).purgeMedia(scopeId, mediaId) }.status
+    }
+
+    /**
+     * A medium in its node's trash: its [item] as the gallery opens it, when it was trashed ([deletedAt]) and when the
+     * retention erases it ([purgeAfter], the server's configured window, ADR 0163 decision 5) — the server's ISO instants.
+     */
+    class Trashed(val item: Item, val deletedAt: String?, val purgeAfter: String?)
+
+    /**
+     * Every trashed medium of [nodeId] of [scopeId] (`listNodeMedia` with `state=trashed`, every page; the web's
+     * `listTrash`), each opened as [list] opens a live one, newest deleted first (ties by id); null where the node is not
+     * opened here. Never kept: the trash is read online alone.
+     */
+    @Throws(Exception::class)
+    suspend fun trashed(tenant: TenantSession, scopeId: String, nodeId: String): List<Trashed>? {
+        val node = tenant.node(scopeId, nodeId) ?: return null
+        val api = MediaApi(tenant.base, tenant.account.http)
+        val rows = ArrayList<MediaSummary>()
+        var sealedDrop: String? = null
+        val wrappedIdentities = HashMap<String, String>()
+        var since: String? = null
+        while (true) {
+            val r = tenant.account.respond { api.listNodeMedia(scopeId, nodeId, since = since, state = TRASHED) }
+            if (!r.success) throw IllegalStateException("media trash ${r.status}")
+            val page = me.raddatz.veyq.mobile.session.VeyqAccount.KEPT_JSON.decodeFromString(MediaListPage.serializer(), r.response.readRawBytes().decodeToString())
+            rows += page.media
+            page.sealedDropPrivateKey?.let { sealedDrop = it }
+            page.uploaderKeys.orEmpty().forEach { wrappedIdentities[it.identityId] = it.wrappedIdentityKey }
+            if (!page.more) break
+            val next = page.cursor ?: break
+            if (next == since) break
+            since = next
+        }
+        return trashOrder(opened(tenant, node.key, scopeId, nodeId, rows, sealedDrop, wrappedIdentities).map { (row, item) -> Trashed(item, row.deletedAt, row.purgeAfter) })
+    }
+
+    /** The trash's order (the web's `listTrash`): newest deleted first, an unknown time last, ties by medium id. */
+    internal fun trashOrder(rows: List<Trashed>): List<Trashed> {
+        fun at(t: Trashed): Long = t.deletedAt?.let { runCatching { kotlin.time.Instant.parse(it).toEpochMilliseconds() }.getOrNull() } ?: Long.MIN_VALUE
+        return rows.sortedWith(compareByDescending<Trashed> { at(it) }.thenBy { it.item.mediaId })
+    }
+
+    /** `listNodeMedia`'s `state` of the trash's listing. */
+    private const val TRASHED = "trashed"
 
     /** What a trash's or a restore's answer [status] says (`mediaRefusal.ts`' reasons); a throw is a failure. */
     internal suspend fun removal(status: suspend () -> Int): GalleryModel.Removal = when (runCatching { status() }.getOrDefault(-1)) {

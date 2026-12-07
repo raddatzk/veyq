@@ -67,6 +67,8 @@ pub fn doer(a: HeaderAction, kind: &str, row: bool) -> Doer {
         HeaderAction::Banner => Doer::Page("memory-banner"),
         HeaderAction::Replace => Doer::Page("file-replace"),
         HeaderAction::Send => Doer::Nobody,
+        // the object's own trash (ADR 0163): its sheet is not drawn here yet, so nothing does it
+        HeaderAction::Trash => Doer::Nobody,
     }
 }
 
@@ -192,7 +194,7 @@ impl Header {
             };
             inner.id.set(Some(header));
             if let Some((facts, file, gallery, bookmark)) = inner.later.borrow_mut().take() {
-                bridge::send(Call::HeaderFacts { header, facts, file, gallery, bookmark });
+                bridge::send(Call::HeaderFacts { header, facts, file, gallery, bookmark, pot: None });
             }
             let Some((watch, updates)) = bridge::watch(&Watched::Header { header }) else { return };
             *inner.watch.borrow_mut() = Some(watch);
@@ -207,7 +209,7 @@ impl Header {
     pub fn facts(&self, facts: Option<Facts>, file: Option<i64>, gallery: Option<i64>, bookmark: Option<i64>) {
         self.inner.bookmark.set(bookmark);
         match self.inner.id.get() {
-            Some(header) => bridge::send(Call::HeaderFacts { header, facts, file, gallery, bookmark }),
+            Some(header) => bridge::send(Call::HeaderFacts { header, facts, file, gallery, bookmark, pot: None }),
             None => *self.inner.later.borrow_mut() = Some((facts, file, gallery, bookmark)),
         }
     }
@@ -415,7 +417,7 @@ impl Inner {
             HeaderAction::OpenOwnPage => self.kept_link(false),
             HeaderAction::ReportShared => self.kept_link(true),
             // the page's own, done above
-            HeaderAction::Upload | HeaderAction::Music | HeaderAction::Banner | HeaderAction::Replace | HeaderAction::Send => {}
+            HeaderAction::Upload | HeaderAction::Music | HeaderAction::Banner | HeaderAction::Replace | HeaderAction::Send | HeaderAction::Trash => {}
         }
     }
 
@@ -585,7 +587,8 @@ impl Inner {
                 HeaderAction::Offline => gio::SimpleAction::new_stateful(&name, None, &s.offline.as_ref().is_some_and(|o| o.on).to_variant()),
                 HeaderAction::Favorite | HeaderAction::Share | HeaderAction::Rename | HeaderAction::Move | HeaderAction::Copy | HeaderAction::Cover
                 | HeaderAction::Download | HeaderAction::Report | HeaderAction::Delete | HeaderAction::Upload | HeaderAction::Music
-                | HeaderAction::Banner | HeaderAction::Replace | HeaderAction::Send | HeaderAction::OpenOwnPage | HeaderAction::ReportShared => gio::SimpleAction::new(&name, None),
+                | HeaderAction::Banner | HeaderAction::Replace | HeaderAction::Send | HeaderAction::OpenOwnPage | HeaderAction::ReportShared
+                | HeaderAction::Trash => gio::SimpleAction::new(&name, None),
             };
             let weak = Rc::downgrade(self);
             made.connect_activate(move |_, _| {
@@ -698,6 +701,7 @@ pub fn icon_of(a: HeaderAction) -> &'static str {
         HeaderAction::Offline => "folder-download-symbolic",
         HeaderAction::Music => "audio-x-generic-symbolic",
         HeaderAction::Send => "document-send-symbolic",
+        HeaderAction::Trash => "user-trash-symbolic",
         HeaderAction::OpenOwnPage => "folder-publicshare-symbolic",
     }
 }

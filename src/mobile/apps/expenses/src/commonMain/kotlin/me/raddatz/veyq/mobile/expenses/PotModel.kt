@@ -316,6 +316,32 @@ class PotModel internal constructor(
         return write(Op.Restore(entryId, view.latestRevision(entryId)))
     }
 
+    /**
+     * The Pot page's own header actions (ADR 0163 decision 3), joining core's where the kind's order puts them: its trash,
+     * to every reader once the Pot is read — a member, a `READ_WRITE` and a `READ` guest alike ([PotTrash] offers the
+     * restore to a writer alone). An entry of the header's plan every platform draws (ADR 0154 decision 2).
+     */
+    val headerActions: List<me.raddatz.veyq.mobile.navigation.HeaderAction>
+        get() = listOfNotNull(me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH.takeIf { _state.value?.view != null })
+
+    /** An own header action's words ([headerActions]: the trash); null for one the Pot's page does not offer. */
+    fun label(id: me.raddatz.veyq.mobile.navigation.HeaderAction): Msg? = when (id) {
+        me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH -> Msg.TRASH_TITLE
+        me.raddatz.veyq.mobile.navigation.HeaderAction.FAVORITE, me.raddatz.veyq.mobile.navigation.HeaderAction.SHARE,
+        me.raddatz.veyq.mobile.navigation.HeaderAction.RENAME, me.raddatz.veyq.mobile.navigation.HeaderAction.MOVE,
+        me.raddatz.veyq.mobile.navigation.HeaderAction.COPY, me.raddatz.veyq.mobile.navigation.HeaderAction.COVER,
+        me.raddatz.veyq.mobile.navigation.HeaderAction.DOWNLOAD, me.raddatz.veyq.mobile.navigation.HeaderAction.OFFLINE,
+        me.raddatz.veyq.mobile.navigation.HeaderAction.REPORT, me.raddatz.veyq.mobile.navigation.HeaderAction.DELETE,
+        me.raddatz.veyq.mobile.navigation.HeaderAction.UPLOAD, me.raddatz.veyq.mobile.navigation.HeaderAction.MUSIC,
+        me.raddatz.veyq.mobile.navigation.HeaderAction.BANNER, me.raddatz.veyq.mobile.navigation.HeaderAction.REPLACE,
+        me.raddatz.veyq.mobile.navigation.HeaderAction.SEND, me.raddatz.veyq.mobile.navigation.HeaderAction.OPEN_OWN_PAGE,
+        me.raddatz.veyq.mobile.navigation.HeaderAction.REPORT_SHARED,
+        -> null
+    }
+
+    /** The open Pot's trash ([PotTrash]): its deleted entries with their restore, following this model's state. */
+    fun trash(): PotTrash = PotTrash(this, now, scope)
+
     /** The open Pot's settings and people ([PotSettings]); null while none is read. */
     fun settings(): PotSettings? = _state.value?.view?.let { PotSettings(this, scope) }
 
