@@ -355,6 +355,11 @@ A refined CR nails **decisions, not keystrokes**:
   first made the owner's-rotation row look like an availability question when a thief with the operator could plant a
   key, the second hid a member-side gap (inbox #650). A refine that weighs a residual writes the attack as a test
   against the untouched tree first, and quotes its result.
+- **A question a throwaway test can answer is answered at refine, not listed as unverified.** The object trash's refine
+  (ADR 0163) left two open — how a trashed GPX track draws in the web's trash, and whether the server refuses a Pot
+  entry's restore past its window. Its first phase answered both in minutes with a throwaway probe, and both changed
+  what later phases built: a tile to design, and a server gap (inbox #1440). A refine that can write the probe writes it,
+  and the phases plan against its answer.
 - **A gated read lists every caller the change sends to it.** The same CR served the key chain to a person's tenant
   co-members, and the anchor check it built reads that chain from an invite accept (not a co-member yet) and from
   moderation delivery (moderators may share no tenant): the first was designed around in implementation, the second

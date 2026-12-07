@@ -2,7 +2,7 @@
 //! `PotTrashSheet`), GNOME's way: an `AdwDialog` the header's ⋯ *Trash* opens (`win.pot-trash`) — a link's Pot from its
 //! guest's ⋯ menu —, over core's `PotTrash` (`PotTrash.*`, watched while the dialog is open). Its deleted entries newest
 //! deleted first as a boxed list, each row its title, its line and amount, the day it was deleted and until which day it
-//! can be restored, or that it no longer can (days, not moments: cr-object-trash decision 5e); *Restore* on the row where
+//! can be restored, or that it no longer can (days, not moments: ADR 0163 decision 4); *Restore* on the row where
 //! the core offers it (a writer, within the window), never for a `READ` guest; a refusal (a stale restore's word among
 //! them) stands under its row. It erases nothing: there is no *Delete forever*. A row opens the entry with its history
 //! ([crate::apps::expenses::entry_history]). Every state is the core's; the dialog only lays it out.
@@ -109,7 +109,7 @@ impl Inner {
             self.body.append(&status(words::trash_empty()));
             return;
         }
-        // a writer's says a restore makes an entry count again, a reader's not (cr-object-trash decision 6c)
+        // a writer's says a restore makes an entry count again, a reader's not (ADR 0163 decision 4)
         let hint = gtk::Label::builder().label(said::key(&s.hint)).wrap(true).xalign(0.0).build();
         hint.add_css_class("dim-label");
         self.body.append(&hint);

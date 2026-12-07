@@ -3,7 +3,7 @@
 // its restore ends (the tombstone's `purgeAfter`, the server's window). Restore is offered on a row to a writer while the
 // window lasts; past it the row stays and says so. It erases nothing: there is no Delete forever. Pure, so each rule is
 // tested beside its control. The core's `PotTrash` (src/mobile, apps/expenses) is the apps' twin of this rule: the web
-// keeps its own Pot in TypeScript until Expenses moves onto the core (ADR 0155), as cr-object-trash decision 2 has it.
+// keeps its own Pot in TypeScript until Expenses moves onto the core (ADR 0155), as ADR 0163 decision 3 has it.
 import type { LedgerEntry, PotLedger } from './ledger'
 import type { HeldRevision } from './revisions'
 import { purgeAfterOf, restoreOffered } from './receiptRules'

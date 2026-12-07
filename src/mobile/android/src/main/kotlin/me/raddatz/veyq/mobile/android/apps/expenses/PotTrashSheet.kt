@@ -46,7 +46,7 @@ import me.raddatz.veyq.mobile.words.Shown
 /**
  * A Pot's trash (ADR 0163 decision 4; the web's `PotTrashPanel`), drawn from core's [PotTrash] as a sheet the header's
  * Trash opens: its deleted entries newest deleted first, each with its line and amount, the day it was deleted and until
- * which day it can be restored — or that it no longer can (days, not moments: cr-object-trash decision 5e). *Restore* sits
+ * which day it can be restored — or that it no longer can (days, not moments: ADR 0163 decision 4). *Restore* sits
  * on the row where core offers it (a writer, within the window); a `READ` guest sees the rows without it. It erases
  * nothing: no *Delete forever*. Tapping a row opens the entry with its history ([DeletedEntrySheet]).
  */

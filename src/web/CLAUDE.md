@@ -9,6 +9,9 @@ here; the server is blind.
   `dev` build it first, and the dev server keeps Gradle watching the core (`VEYQ_CORE_WATCH=0` turns that off). A fresh
   worktree: `pnpm install`, then `pnpm run core`. A change under `src/mobile/core` that a façade reaches also runs
   `@veyq/core-js`'s check (`src/packages/core-js`: `pnpm run build && pnpm run check`).
+- `src/test/formatVectors.test.ts` is red on any tree under a Node whose ICU major is not the one
+  `src/mobile/words/format-vectors.json` was written under (Node 26.14's ICU 79.1 against its 78.3, inbox #1442). Run
+  `pnpm run check` once before the first edit; where only that case is red, run the steps after `test` by hand and say so.
 - API client is **generated** and **not tracked** (gitignored, mirrors the backend) — `pnpm run generate:api`
   from the specs under `../../contracts/api/` (core's at its top level, the Memories ones in `memories/`, one client
   directory per spec) produces it (and runs automatically on install via `prepare`). Never

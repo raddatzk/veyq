@@ -85,7 +85,7 @@ const en = {
     // window — never a number of days in the words). It erases nothing: no Delete forever.
     trash: {
       hint: 'Deleted entries count nowhere. Restore one and it counts again.',
-      // a reader who may not restore: the hint without its restore sentence (cr-object-trash decision 6c)
+      // a reader who may not restore: the hint without its restore sentence (ADR 0163 decision 4)
       hintReader: 'Deleted entries count nowhere.',
       // a row's Restore refused as stale: the Pot, and the trash with it, read anew
       stale: 'This entry changed meanwhile. The trash was read again.',

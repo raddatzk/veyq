@@ -9,8 +9,8 @@
 // its windowed grid announces, nearest first, through the same read scheduler — never every one of a long trash at once.
 // Every tile says the day the retention erases it (its `purgeAfter`, the server's window — never a number of days in the
 // words, ADR 0163 decision 5). A medium with no picture of its own — a GPX track, a music track, which the server cannot
-// tell apart (their type is sealed) — is its kind's glyph with its sealed name, never "Open item N" (CR cr-object-trash
-// decision 2, as the core's `MediaTrash.Row`). A refused purge is named with its reason as a refused restore is.
+// tell apart (their type is sealed) — is its kind's glyph with its sealed name, never "Open item N" (ADR 0163
+// decision 3, as the core's `MediaTrash.Row`). A refused purge is named with its reason as a refused restore is.
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type VeyqMenu from '../../shared/ui/VeyqMenu.vue'

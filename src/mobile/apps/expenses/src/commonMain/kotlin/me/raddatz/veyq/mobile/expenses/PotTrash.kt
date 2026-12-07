@@ -58,7 +58,7 @@ class PotTrash internal constructor(
         val error: Notice? = null,
         /**
          * The line under its title: what a deleted entry is, and for a writer that a restore makes it count again; a
-         * reader who may not restore is told no restore sentence (cr-object-trash decision 6c).
+         * reader who may not restore is told no restore sentence (ADR 0163 decision 4).
          */
         val hint: Msg = Msg.POT_TRASH_HINT_READER,
     ) {
@@ -107,7 +107,7 @@ class PotTrash internal constructor(
 
     /**
      * Why the last restore was not stored: a stale one (`409 stale_revision`) says the entry changed meanwhile and the
-     * trash was read again, as the Pot was (cr-object-trash decision 6c); any other the Pot's own refusal.
+     * trash was read again, as the Pot was (ADR 0163 decision 4); any other the Pot's own refusal.
      */
     private fun refusal(): Notice =
         if (pot.state.value?.message == PotSession.WriteOutcome.STALE.name) Notice(Msg.POT_TRASH_STALE) else pot.refusal()

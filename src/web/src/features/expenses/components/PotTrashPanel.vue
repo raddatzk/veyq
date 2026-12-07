@@ -28,7 +28,7 @@ const rows = computed(() => potTrashRows(props.ledger, props.session.held.value,
 const busy = ref<string | null>(null)
 const error = ref<string | null>(null)
 
-/** A day as the trash says it: days, not moments (cr-object-trash decision 5e). */
+/** A day as the trash says it: days, not moments (ADR 0163 decision 4). */
 const day = (d: Date) => new Intl.DateTimeFormat(locale.value === 'de' ? 'de-DE' : 'en-US', { dateStyle: 'medium' }).format(d)
 
 /** The row's second line: the day it was deleted, then until when it can be restored, or that it no longer can. */

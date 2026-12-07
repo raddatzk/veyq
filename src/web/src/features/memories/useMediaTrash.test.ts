@@ -267,7 +267,7 @@ describe('useMediaTrash — a restore the server refuses (inbox #432)', () => {
   })
 })
 
-describe('useMediaTrash — a purge the server refuses (cr-object-trash decision 5d)', () => {
+describe('useMediaTrash — a purge the server refuses (uc.memory.delete-media E7)', () => {
   it('confirmPurge names each refused purge with its reason, one error per reason, purges the rest, and re-lists', async () => {
     vi.mocked(listTrash).mockResolvedValueOnce([item('a'), item('b'), item('c')]).mockResolvedValueOnce([item('b'), item('c')])
     vi.mocked(originalBlobMeta).mockImplementation((_s, _k, m) => (m.mediaId === 'b' ? { v: 1, type: 'image/jpeg', name: 'b.jpg' } : null))

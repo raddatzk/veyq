@@ -51,7 +51,12 @@ A Gradle build of its own, run through its own wrapper.
   "Add files only" `ShareSheet.topLevel`; `memories/`: a Memory's gallery, each medium under the key its origin
   fixes; a Memory's or a chapter's page as a screen model, `GalleryModel`: its rows, chapters and rights, when it reads
   anew — the lists' revision, an own upload into this node, the live poll's moved revision —, the trash with its Undo
-  (which waits for its trash) and a guest's purge, and the justified grid's frames, `MediaGridLayout`; its `Lightbox`: the
+  (which waits for its trash) and a guest's purge, and the justified grid's frames, `MediaGridLayout`; a Memory's
+  media trash, `MediaTrash` (ADR 0163: the trashed listing newest deleted first, the selection, Restore and a confirmed
+  Delete forever, every refusal named and the trash read anew; a Pot's is Expenses' `PotTrash` over
+  `PotView.deletedEntries`; both opened by the header's `HeaderAction.TRASH` and drawn by Android's `MediaTrashSheet.kt`
+  and `PotTrashSheet.kt`, Apple's `MediaTrashSheet.swift` and `PotTrashSheet.swift`, Linux's `media_trash.rs` and
+  `pot_trash.rs`, Windows' `MediaTrashDialog` and `PotTrashDialog`); its `Lightbox`: the
   page by medium id, a video's `RangeReader` closed by the model when the page goes, the details, the save, the
   slideshow on the model's clock; the web's rights ported fail-closed, `MemoryRights`; New Memory and Add chapter,
   `MemoryCreate` (*Determine location automatically* arming a pending `auto` place at birth, uc.memory.place A1); the uploads' settle and
@@ -229,7 +234,9 @@ A Gradle build of its own, run through its own wrapper.
   A Memory's or a chapter's page is `Gallery.Open` (`Watched.Gallery`: `GalleryShown`, rows naming blob ids, never bytes;
   `Watched.GalleryLive` is the poll, a watch with no update of its own), its grid `Gallery.Layout` (the core lays out, the
   host places the window's frames), a tile `Gallery.Tile` and a chapter's cover `Gallery.ChapterCover` (`Answer.Bytes`),
-  `Gallery.Trash/Undo/Purge/CancelAsk/Seen/Reload/CreateChapter/Close`; its lightbox `Lightbox.Open` (`Watched.Lightbox`)
+  `Gallery.Trash/Undo/Purge/CancelAsk/Seen/Reload/CreateChapter/Close`; its trash `MediaTrash.Open(gallery)` (`Watched.MediaTrash`:
+  `MediaTrashShown`) with `MediaTrash.Toggle|ToggleAll|Restore|AskPurge|CancelPurge|Purge|Seen|Reload|Tile|Close`, a Pot's
+  `PotTrash.Open(pot)` (`Watched.PotTrash`: `PotTrashShown`) with `PotTrash.Restore|Close`; its lightbox `Lightbox.Open` (`Watched.Lightbox`)
   with `Lightbox.Go/Picture/Slideshow/Details/Trash/Stop/Close`, `Medium.Reader` (refused once the lightbox no longer
   holds it) and `Medium.Save` onto Depot's save calls; `Memory.Upload(gallery, paths)` reads each path at offsets and asks
   the host for the tiers (`HostRequest.MediaTiers`, the spec in the request, `preview ‖ thumbnail` as the reply's
@@ -302,11 +309,12 @@ A Gradle build of its own, run through its own wrapper.
   `entry_editor` (an entry's editor; `typed`: when a text field is set from the state), `receipt_viewer` (a receipt
   shown from memory: a picture through GTK, a PDF through poppler-rs, its pages drawn by the core UI's `pdf_render`, their
   text selected and copied by the core UI's `pdf_text` and read by a screen reader through `pdf_reading`'s `PageText`, as a
-  Depot file's, inbox #1220) and `entry_history`, `file_page` (a Depot file's page
+  Depot file's, inbox #1220) and `entry_history`, `pot_trash` (a Pot's trash, an `AdwDialog`), `file_page` (a Depot file's page
   and its Save a copy with its toast; a medium played by `player` — `gtk::Video` over a `gtk::MediaFile` reading `reader_stream`, a
   seekable `gio::InputStream` whose reads are `Reader.Read` ranges, `bridge::call_blocking` on GStreamer's thread),
   `memory_page` (a Memory's or a chapter's page: its chapters with their covers, the justified grid the core lays out and
-  windows — `Gallery.Layout`, only the rows near the view mounted —, a drop of photos and videos, the trash's Undo; an
+  windows — `Gallery.Layout`, only the rows near the view mounted —, a drop of photos and videos, the trash's Undo, its
+  trash `media_trash` (an `AdwDialog` of square tiles on the core's `TileGrid` through `tiles::framed`); an
   `AdwToggleGroup` Photos | Music where the page offers music, its Music view `music_view`: a clamped boxed list, each
   row's menu Rename, Download, Remove, Report, "Add music" through GTK's `FileDialog`; and Map always, its Map view
   `memory_map_view`: the map, "Add GPX track" with each file's label asked first, the tracks' boxed list with its show
@@ -348,7 +356,7 @@ A Gradle build of its own, run through its own wrapper.
   `Veyq` is the app (WinUI 3, unpackaged, self-contained, `win-x64`; its assembly `Veyq.App`): `Program.cs` (the entry in
   place of WinUI's generated one: with package identity one instance, a second activation handed to the running one by
   `AppInstance`), `App.xaml.cs`, `DeepLinks` (a `veyq:` link the MSIX's `windows.protocol` hands in, through
-  `Call.DeepLink`: *Open a link*, a place the web named (the shell moved in the core, Settings opened here) or the window in front, ADR 0150 § O), `MainWindow`, one class per screen (`SignInView`, `ShellView` with Search, `HomeView`, `PotPage` with its download;
+  `Call.DeepLink`: *Open a link*, a place the web named (the shell moved in the core, Settings opened here) or the window in front, ADR 0150 § O), `MainWindow`, one class per screen (`SignInView`, `ShellView` with Search, `HomeView`, `PotPage` with its download and its trash `PotTrashDialog` (`PotTrashText`);
   a node's header `NodeHeader` with `HeaderPlan` (every entry of the core's plan, a `switch` expression over
   `HeaderAction` without a discard — `CS8509` an error, `CS8524` off, `Directory.Build.props`), a level row's menu
   `RowMenu` (`Row.Plan`, run through a header of the row's node), and its sheets `TrashDialog`, `MoveDialog`, `ShareDialog` with
@@ -363,7 +371,8 @@ A Gradle build of its own, run through its own wrapper.
   `Reader.Read` ranges, through `AsRandomAccessStream`; `ReaderStreamTest`), `MemoryPage` (a Memory's or a chapter's page:
   its chapters with their covers, the justified grid the core lays out and windows — `Gallery.Layout`, only the rows near
   the view placed on a `Canvas` —, tiles held in `Recent` (`RecentTest`), a drop of photos and videos, the trash's Undo in
-  the shell's `InfoBar`; a `SelectorBar` Photos | Music | Map, Music where the page offers it, its `MusicView` and its
+  the shell's `InfoBar`, its trash `MediaTrashDialog` (tiles on a `Canvas` at the core's `View.Tiles` frames; its words
+  without a widget `MediaTrashText`, `ObjectTrashTextTest`); a `SelectorBar` Photos | Music | Map, Music where the page offers it, its `MusicView` and its
   `MemoryMapView` (ADR 0143 decision 8: the map, Add GPX track with each file's label asked first, the tracks with their
   show switch, dashed swatch and menu); the facts line and the date and place editors `MemoryFacts`; the banner and its
   dialog `Banner`, the people line with its `Flyout`, the picker `Participants`, the capture time's editor
@@ -717,6 +726,9 @@ A Gradle build of its own, run through its own wrapper.
     build`), so the app links against the runtime's GTK and libadwaita and the manifest's poppler. One test is skipped
     there (`SANDBOX_SKIPS` in `run.py`: glycin needs a portal a build's sandbox lacks); `run` still builds and draws in
     the Fedora 44 container, a pass's environment.
+    Its rustc of the library's tests can be SIGKILLed by the Docker VM's memory (7.7 GiB): five times across one day's phases
+    (2026-12-07), each green on a rerun with nothing changed. A red build that ends in a killed rustc is run once more
+    before it is read as the change's.
   - `run [--port N] [--devlogin [--fill|--unlock]] [--no-secret-service | --home VOLUME]` serves the app under `gtk4-broadwayd` at
     `http://127.0.0.1:8095`, for the browser pane. `LANGUAGE=de VEYQ_LOCALE=de_DE.UTF-8` gives German, and
     `ADW_DEBUG_COLOR_SCHEME=prefer-dark` gives dark. It runs under a session bus with gnome-keyring-daemon, its home's
@@ -779,7 +791,12 @@ A Gradle build of its own, run through its own wrapper.
     `hovershot <file>` (the screen while the next drag is held), `click <x> <y>`, `screen <file>`, `droptargets`, `size`,
     `maximize`, `wait`, `sleep`, `shot <name>.png`, `sweep <x1> <y1> <x2> <y2>` (a press moved and released on the screen: a text selected by hand), `listen` and `heard` (UIA's notification events, what Narrator reads)) and prints what each saw. Read the log and the tree first; a `shot`
     (to `build/windows/shots/`, as `screen` and `hovershot` land) is the proof, not the probe. `droptargets` proves
-    nothing for WinUI: it listed no OLE drop target while Explorer's drops landed (2026-11-13).
+    nothing for WinUI: it listed no OLE drop target while Explorer's drops landed (2026-11-13). Each step is one
+    argument, quoted whole (`drive "select home" "sleep 1500"`): unquoted, `drive select x sleep 1500` ran nothing and
+    printed nothing (2026-12-07). A pass runs at the harness's default window first (720 px high): a dialog sized for a
+    big window pushed its buttons below that one's edge, so a dialog's content is sized from the window it opens in.
+    `Veyq.Tests` compiles only the app's files it links, so a rule a test holds lives in a file of its own beside its
+    page (`MediaTrashText`, `PotTrashText`), never inside the page's class.
   - `package [--sign [PFX]] [--smoke]` builds the MSIX (ADR 0139 decisions 6 and 7): the release DLL, the manifest
     filled from `Veyq/Package.appxmanifest.in` (identity from `desktop-identity.json`, version from the tree), the
     tests in Release there, the app in Release as an unsigned self-contained x64 MSIX through the Windows App SDK's
@@ -1192,6 +1209,10 @@ Windows' own Settings and Explorer draw it: the creating action is New, the firs
 A tile WinUI places on a `Canvas` at the core's frame sits in a `Border` placed there, never a `Button` placed by
 `Canvas.SetLeft`/`SetTop`: the guard reads the latter as a floating button (Memories' grid, 2026-11-15). The guard knows
 no grid cell placed by its frame; an exception for one would be the cleaner answer (inbox #927).
+A new grid of selectable tiles starts from how that platform already draws one, never from another platform's sheet:
+Linux's media trash, drawn first from Android's, laid its check over the picture (refused by the guard as
+`linux-floating-button`) and let a portrait picture's height stretch its row; `tiles.rs` already had the answers — the
+tile itself the toggle, its check beside the line under it, the core's `TileGrid` frame (2026-12-07).
 WinUI's own chrome (the pane's button, back, the scroll bar, a `ToggleSwitch`'s On/Off) speaks the system's language
 whatever the app's words are, as on every Windows app, so a switch carries no words of its own: its header says what it
 turns on; a built-in item that shows a word of its own (`NavigationView`'s Settings) is replaced
@@ -1270,7 +1291,12 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
 - The macOS app runs from a build without a team: `xcodebuild -scheme Veyq -destination 'platform=macOS'
   CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS=` (ad hoc). The same keychain
   refusal holds there, so every start signs in anew; the `VEYQ_DEV_*` variables `DevLogin.swift` reads, set on the
-  binary's own process (`Contents/MacOS/veyq`), sign it in.
+  binary's own process (`Contents/MacOS/veyq`), sign it in. `xcodegen` writes no `Veyq` scheme (`xcodebuild -list`
+  names `VeyqTV` alone, measured 2026-12-07), so a `-scheme Veyq` command needs the scheme Xcode makes when it opens the
+  project; `-target Veyq` with `-sdk` builds from the generated project as it is.
+- The simulator tool types and pastes nothing into the app (2026-12-07, an iOS 27 simulator): a pass fills a field by
+  tapping the on-screen keys, or through `devlogin.py`'s fills, and hands a link to *Open a link*'s `PasteButton` through
+  `xcrun simctl pbcopy`. A pass that types plans for that from its start.
 - A `TabView` in a `NavigationSplitView`'s detail showed no navigation bar on an iPad (iPadOS 26, measured
   2026-11-10): no title, no back, no header actions. The split view's detail is therefore one `NavigationStack` page
   whose places are a segmented `Picker` in the toolbar (`Bar(tabbed: false)`); its segments are an `Image` with an
@@ -1320,7 +1346,9 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
   `uiautomator dump` lists every Compose node as invisible (measured 2026-11-10): look with `adb exec-out screencap -p`.
 - The emulator reaches the developer's machine at 10.0.2.2; the debug build maps every `*.localhost` name there and
   keeps the name in the Host header, since the backend picks the tenant from it. Use the tenant's name
-  (`veyq.localhost:8080`), never `10.0.2.2:8080`, as the server.
+  (`veyq.localhost:8080`), never `10.0.2.2:8080`, as the server. On an API 37 image the app reaches no private address
+  at all without `ACCESS_LOCAL_NETWORK` (inbox #1441), while the shell's `nc` does; `run-as app.veyq` proves nothing
+  either. A pass on an emulator image no earlier pass used signs in first, before anything is built on it.
 - `VeyqAccount.http` puts the account's bearer on EVERY request it sends, whatever the host (the generated clients reach
   every tenant of the server through it). A request to anyone else — an external service the tenant names, the day's
   exchange rates, the object store's presigned URLs (`putToStore`, `getFromStore`) — goes through `VeyqAccount.outside`
@@ -1340,7 +1368,11 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
   last two parts where that simple name is taken twice (`Bindings.rustNames`, which the C# writer uses too): adding `Buckets.Outcome`
   turned the existing `PersonTrust.Outcome`'s `Outcome` into `PersonTrustOutcome` in Rust and C#, and the Linux and
   Windows apps that named `Outcome` broke at their next build (2026-11-19). A wire class whose simple name another
-  class already has is checked against both desktops' builds, not only `:bridge:jvmTest`.
+  class already has is checked against both desktops' builds, not only `:bridge:jvmTest`. It bit again on 2026-12-07:
+  two nested `Row`s renamed the space trash's `Row` to `TrashShownRow`, and a new field the C# writer makes `required`
+  (`HeaderFacts.pot`) broke every host that built the call — both red only in `windows/run.py build`, while every JVM
+  test, the Linux build and the guards stayed green. So a phase that adds wire types runs `windows/run.py build` first,
+  not last, and names a nested wire class by what it is (`TrashedMedium`, `TrashedEntry`), never `Row`.
 - A SwiftUI alert or confirmation dialog whose binding cancels on dismissal runs that cancel BEFORE the button's action:
   Apple's "Delete forever" in the space's trash sent nothing, its row already cleared (measured 2026-11-11). A question
   that is a core sheet's state is cancelled only by its Cancel button, and the action hands the row it confirmed
@@ -1540,7 +1572,9 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
   pressed widget: a `GtkScale` dragged past its end never heard the release (measured 2026-11-15, the device link's
   slide, whose dialog content now takes the release too). A gesture whose end matters listens for the release above the
   widget, not on it.
-- Broadway in the browser pane takes a click only after the pointer has moved there: hover first, then click.
+- Broadway in the browser pane takes a click only after the pointer has moved there: hover first, then click. A header
+  menu's item is clicked in the same batch that opened its popover: clicked in the next batch, after the popover opened
+  in the one before, it did nothing (2026-12-07).
 - `gtk::Accessible::announce` (GTK 4.22) ended the Linux app with SIGSEGV in the `run.py run` container (Broadway, a
   session bus without an accessibility bus; measured twice 2026-11-18, the PDF copy's announcement): no app code
   announces.
