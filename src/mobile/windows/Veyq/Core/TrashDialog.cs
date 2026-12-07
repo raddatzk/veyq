@@ -1,5 +1,6 @@
 // A space's trash (ADR 0161 decision 2; core's TrashSheet, the web's SpaceTrashDialog.vue), Fluent's way: a
-// ContentDialog from the switcher's menu, each deleted subtree's root a row with Restore and "Delete forever". WinUI
+// ContentDialog from the level's Trash tool (the CommandBar, LevelTool.Trash), each deleted subtree's root a row with
+// Restore and "Delete forever". An object's own trash is another dialog (ADR 0163: MediaTrashDialog, PotTrashDialog). WinUI
 // shows one ContentDialog at a time, so "Delete forever?" is asked in place under its row, as is another name where a
 // row's own was taken meanwhile. Every state is the core's (Trash.*, watched while the dialog is open).
 

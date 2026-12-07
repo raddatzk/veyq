@@ -9,7 +9,7 @@
 // with its progress and Cancel — through its page (File.Save, FilePage). What is offered, in which
 // order and with which words is the core's: every entry of the plan is drawn, in its order (HeaderPlan: the bar's groups;
 // ADR 0154 decision 2) — a page's own entries (a Memory's banner and Add photos, a file's Replace, a kept link's Open on its
-// own page and Report shared content) done by that page (PageHooks). A level row's menu runs its entries through a header
+// own page and Report shared content, a Memory's and a Pot's Trash, ADR 0163) done by that page (PageHooks). A level row's menu runs its entries through a header
 // of that row's node (Run, RowMenu).
 //
 // "Available offline" (ADR 0140 decision 10) is an AppBarToggleButton among the secondary commands, checked as the core's
@@ -46,6 +46,7 @@ internal sealed class NodeHeader : IDisposable
     private long? _file;
     private long? _gallery;
     private long? _bookmark;
+    private long? _pot;
     private bool _factsPending;
     private bool _closed;
     private bool _seenUndo;
@@ -208,11 +209,11 @@ internal sealed class NodeHeader : IDisposable
     private static string Ids(Plan? p) => p is null ? "" : string.Join(" | ", new[] { p.buttons, p.menu, p.last }.Select(g => string.Join(",", g.Select(a => HeaderPlan.Wire(a.id)))));
 
     /// <summary>What the kind's page knows now (a Pot read: whether it takes writes) and, for a file's page, its id
-    /// <paramref name="file"/>, for a Memory's or a chapter's its gallery's <paramref name="gallery"/>: the page's own
-    /// entries (Replace, Add photos, the banner) join the plan.</summary>
-    public void Facts(Facts? facts, long? file = null, long? gallery = null)
+    /// <paramref name="file"/>, for a Memory's or a chapter's its gallery's <paramref name="gallery"/>, for a Pot's its
+    /// Pot's <paramref name="pot"/>: the page's own entries (Replace, Add photos, the banner, the trash) join the plan.</summary>
+    public void Facts(Facts? facts, long? file = null, long? gallery = null, long? pot = null)
     {
-        (_facts, _file, _gallery) = (facts, file, gallery);
+        (_facts, _file, _gallery, _pot) = (facts, file, gallery, pot);
         SendFacts();
     }
 
@@ -226,7 +227,7 @@ internal sealed class NodeHeader : IDisposable
 
     private void SendFacts()
     {
-        if (_id is { } header) Act.Send(new Call.HeaderFacts { header = header, facts = _facts, file = _file, gallery = _gallery, bookmark = _bookmark, pot = null });
+        if (_id is { } header) Act.Send(new Call.HeaderFacts { header = header, facts = _facts, file = _file, gallery = _gallery, bookmark = _bookmark, pot = _pot });
         else _factsPending = true;
     }
 
@@ -373,8 +374,8 @@ internal sealed class NodeHeader : IDisposable
             HeaderAction.Send => ByPage(null, id),
             HeaderAction.OpenOwnPage => ByPage(page.OwnPage, id),
             HeaderAction.ReportShared => ByPage(page.ReportShared, id),
-            // the object's own trash (ADR 0163): its sheet is not drawn here yet, so no page does it
-            HeaderAction.Trash => ByPage(null, id),
+            // the object's own trash (ADR 0163): a Memory's media (MediaTrashDialog), a Pot's deleted entries (PotTrashDialog)
+            HeaderAction.Trash => ByPage(page.Trash, id),
         };
         act();
     }
@@ -528,8 +529,8 @@ internal sealed class NodeHeader : IDisposable
 }
 
 /// <summary>What a page does for its own entries of a header's plan (ADR 0154 decision 2): a Pot's and a file's download, a
-/// file's Replace, a Memory's Add photos, its music and its banner, a kept link's Open on its own page and Report shared
-/// content. Null: no page does it here (a row's menu: None).</summary>
+/// file's Replace, a Memory's Add photos, its music and its banner, a Memory's and a Pot's trash, a kept link's Open on its
+/// own page and Report shared content. Null: no page does it here (a row's menu: None).</summary>
 internal sealed record PageHooks
 {
     public static readonly PageHooks None = new();
@@ -541,4 +542,5 @@ internal sealed record PageHooks
     public Action? Banner { get; init; }
     public Action? OwnPage { get; init; }
     public Action? ReportShared { get; init; }
+    public Action? Trash { get; init; }
 }

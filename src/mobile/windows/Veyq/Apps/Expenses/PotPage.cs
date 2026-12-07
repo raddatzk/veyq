@@ -8,8 +8,9 @@
 // Pot is shown: the watch is disposed when either ends, which stops the poll. Refresh (Pot.Refresh) is the CommandBar's
 // (F5 / Ctrl+R, ShellView). A settle-up row is recorded (Pot.Record, dated the core's today) after a ContentDialog asked,
 // one row or all; an entry opens the entry editor (EntryEditorPage, a page in place of the places, its history
-// inside), a deleted one its history and restore (EntryHistoryDialog); "Add entry" is the shell's CommandBar's New
-// (AddEntry). Its download
+// inside); "Add entry" is the shell's CommandBar's New (AddEntry). The deleted entries are not in the list: they are the
+// Pot's trash (PotTrashDialog, ADR 0163 decision 4), the header's More → Trash (OpenTrash), a link guest's from its bar's
+// More. Its download
 // (Pot.Download) goes where the system's save picker says, under the name the core gives (Pot.ArchiveName); the core
 // writes the file (ADR 0137 decision 3).
 //
@@ -75,6 +76,20 @@ internal sealed class PotPage : IDisposable
 
     /// <summary>Told whether the Pot takes writes, each time its view is read (its header's facts).</summary>
     public Action<bool>? Read { get; set; }
+
+    /// <summary>The Pot's id in the core once it opened (Pot.Open), else null.</summary>
+    public long? Id => _id;
+
+    /// <summary>Whether the Pot was read (its view shown): its trash is offered to every reader from then on
+    /// (PotModel.headerActions; a guest's bar, which has no header, asks this).</summary>
+    public bool IsRead => _state?.view is not null && _id is not null;
+
+    /// <summary>The Pot's trash (the header's More → Trash, a link guest's from its bar's More): its deleted entries in a
+    /// dialog.</summary>
+    public void OpenTrash()
+    {
+        if (_id is { } pot) PotTrashDialog.Open(_window, pot, _say);
+    }
 
     /// <summary>Told when what the shell's CommandBar offers for this Pot changed: it was read, an editor opened or closed.</summary>
     public Action? Changed { get; set; }
@@ -198,15 +213,17 @@ internal sealed class PotPage : IDisposable
         _watch = Core.Watch(new Watched.Pot { pot = pot }, update =>
         {
             if (_closed || update is not Update.Pot p) return;
+            var wasRead = IsRead;
             _state = p.state;
             _failure = p.failure;
             if (p.state?.offline is { } offline) Log.Write($"pot offline: as of {offline.asOf?.ToString() ?? "unknown"}, failure {p.failure ?? "-"}");
             if (p.state?.view is { } view)
             {
                 if (OwnPlaces) GuestPlaces(view.settingsOffered);
-                Log.Write($"pot update: {view.entries.Count} entries, {view.deleted.Count} deleted, {view.settleUp.Count} to settle");
+                Log.Write($"pot update: {view.entries.Count} entries, {view.settleUp.Count} to settle");
                 Read?.Invoke(view.canWrite);
-                if (view.offersEntries != _offersEntries)
+                // the bar follows what it offers: Add entry, and a guest's Trash once the Pot was read
+                if (view.offersEntries != _offersEntries || IsRead != wasRead)
                 {
                     _offersEntries = view.offersEntries;
                     Changed?.Invoke();
@@ -371,7 +388,7 @@ internal sealed class PotPage : IDisposable
         }
         else
         {
-            Entries(content, view, _id);
+            Entries(content, view);
         }
         _scroll.Content = content;
         Grid.SetRow(_scroll, 1);
@@ -509,39 +526,31 @@ internal sealed class PotPage : IDisposable
         foreach (var m in view.missing) content.Children.Add(Row(Said.Piece(m), null, $"missing:{i++}"));
     }
 
-    private void Entries(StackPanel content, PotView view, long? pot)
+    private void Entries(StackPanel content, PotView view)
     {
         if (view.entries.Count == 0) content.Children.Add(Note(Words.PotNoEntriesReadonly(), "pot-no-entries"));
-        else content.Children.Add(EntryList(view, view.entries, pot, deleted: false));
-        if (view.deleted.Count > 0)
-        {
-            Heading(content, Words.EntriesDeletedTitle());
-            content.Children.Add(EntryList(view, view.deleted, pot, deleted: true));
-        }
+        else content.Children.Add(EntryList(view.entries));
+        // the deleted entries are the Pot's trash, a dialog of the header's Trash (ADR 0163 decision 4), never this list
     }
 
-    /// <summary>Entries as a list whose rows open the editor (a deleted one's its history and restore).</summary>
-    private ListView EntryList(PotView view, IEnumerable<ShownEntry> entries, long? pot, bool deleted)
+    /// <summary>Entries as a list whose rows open the editor.</summary>
+    private ListView EntryList(IEnumerable<ShownEntry> entries)
     {
         var list = new ListView { SelectionMode = ListViewSelectionMode.None, IsItemClickEnabled = true };
         foreach (var e in entries)
         {
             var trailing = new List<UIElement>();
-            if (deleted) trailing.Add(Trailing(Words.EntriesDeletedBadge(), "TextFillColorSecondaryBrush"));
-            else if (e.badge is { } b) trailing.Add(Trailing(Said.Notice(b.notice), b.danger ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush"));
+            if (e.badge is { } b) trailing.Add(Trailing(Said.Notice(b.notice), b.danger ? "SystemFillColorCriticalBrush" : "TextFillColorSecondaryBrush"));
             // an entry made offline and not sent yet, marked in place (ShownEntry.unsentMark, ADR 0153 decision 5)
-            if (!deleted && e.unsentMark is { } unsent) trailing.Add(Trailing(Said.Notice(unsent), "SystemFillColorCautionBrush"));
-            string? amount = e.amountText;
-            if (amount is not null) trailing.Add(Trailing(amount));
+            if (e.unsentMark is { } unsent) trailing.Add(Trailing(Said.Notice(unsent), "SystemFillColorCautionBrush"));
+            if (e.amountText is { } amount) trailing.Add(Trailing(amount));
             var title = e.row.title ?? Words.PotTransfer();
-            var line = Row(title, Said.Line(e.line), $"{(deleted ? "deleted" : "entry")}-line:{e.row.id}", [.. trailing]);
+            var line = Row(title, Said.Line(e.line), $"entry-line:{e.row.id}", [.. trailing]);
             line.Padding = new Thickness(0, 8, 0, 8);
             var id = e.row.id;
             var item = new ListViewItem { Content = line, MinHeight = 44, HorizontalContentAlignment = HorizontalAlignment.Stretch };
-            item.Tag = deleted
-                ? (Action)(() => { if (pot is { } p) EntryHistoryDialog.Open(_window, p, id, title, amount, _say); })
-                : () => OpenEditor(id);
-            AutomationProperties.SetAutomationId(item, $"{(deleted ? "deleted" : "entry")}:{id}");
+            item.Tag = (Action)(() => OpenEditor(id));
+            AutomationProperties.SetAutomationId(item, $"entry:{id}");
             AutomationProperties.SetName(item, AutomationProperties.GetName(line));
             list.Items.Add(item);
         }

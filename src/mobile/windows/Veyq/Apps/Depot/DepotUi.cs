@@ -38,7 +38,7 @@ internal static class DepotUi
         {
             _host = host;
             // the file read: its header learns what it may do (FileModel.Header.facts)
-            _page = new FilePage(node) { Read = (facts, id) => host.Facts(facts, id, null) };
+            _page = new FilePage(node) { Read = (facts, id) => host.Facts(facts, id, null, null) };
         }
 
         public override UIElement Page => _page.Page;

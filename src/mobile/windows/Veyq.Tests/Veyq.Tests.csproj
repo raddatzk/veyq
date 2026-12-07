@@ -54,6 +54,8 @@
     <Compile Include="../Veyq/Core/MusicRamp.cs" Link="App/MusicRamp.cs" />
     <Compile Include="../Veyq/Apps/Memories/CurationText.cs" Link="App/CurationText.cs" />
     <Compile Include="../Veyq/Apps/Memories/GalleryText.cs" Link="App/GalleryText.cs" />
+    <Compile Include="../Veyq/Apps/Memories/MediaTrashText.cs" Link="App/MediaTrashText.cs" />
+    <Compile Include="../Veyq/Apps/Expenses/PotTrashText.cs" Link="App/PotTrashText.cs" />
     <Compile Include="../Veyq/Core/MapPins.cs" Link="App/MapPins.cs" />
     <Compile Include="../Veyq/Core/SearchPlan.cs" Link="App/SearchPlan.cs" />
     <Compile Include="../Veyq/Core/ReceivedText.cs" Link="App/ReceivedText.cs" />

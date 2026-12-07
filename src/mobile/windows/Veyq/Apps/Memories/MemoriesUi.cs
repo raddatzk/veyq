@@ -1,6 +1,7 @@
 // Memories' UI as it registers into the core UI (ADR 0154 decision 3; the web's registerMemories, Android's
 // MemoriesUi.kt): a Memory's and a chapter's page (MemoryPage) — its Add chapter in place of the level's New, its
-// Refresh, its photos' upload and its music through the core's header, its banner behind the bar's More —, a received
+// Refresh, its photos' upload and its music through the core's header, its banner and its media trash (MediaTrashDialog,
+// ADR 0163) behind the bar's More —, a received
 // link's gallery with a guest's Add photos, New Memory, the application's places in the shell (MemoriesPlaces: the list or
 // the Memories map) and its section of a person's profile (PersonMemoriesSection).
 
@@ -42,19 +43,22 @@ internal static class MemoriesUi
     private sealed class MemoryBody : KindBody
     {
         private readonly MemoryPage _page;
+        private readonly Window _window;
+        /// <summary>The gallery's id once the core opened it (what the header's own entries act on).</summary>
+        private long? _gallery;
 
         public MemoryBody(NodeAt node, PageHost host)
         {
-            long? told = null;
+            _window = host.Window;
             _page = new MemoryPage(host.Window, node, host.Say, host.Said, host.Saving)
             {
-                // each state: its "Add chapter", and once its id, the header's own upload (Header.Facts' gallery)
+                // each state: its "Add chapter", and once its id, the header's own entries (Header.Facts' gallery)
                 Changed = (_, gallery) =>
                 {
-                    if (told != gallery)
+                    if (_gallery != gallery)
                     {
-                        told = gallery;
-                        host.Facts(new Facts { canWrite = true, hasContent = true }, null, gallery);
+                        _gallery = gallery;
+                        host.Facts(new Facts { canWrite = true, hasContent = true }, null, gallery, null);
                     }
                     host.Changed();
                 },
@@ -85,6 +89,12 @@ internal static class MemoriesUi
 
         // a Memory's banner (ADR 0144 decision 5): its header's entry, where the gallery's plan offers it
         public override void Banner() => _page.EditBanner();
+
+        // the media trash (ADR 0163 decision 3): the header's ⋯ Trash, where the gallery's plan offers it
+        public override void Trash()
+        {
+            if (_gallery is { } gallery) MediaTrashDialog.Open(_window, gallery);
+        }
 
         public override void Dispose() => _page.Dispose();
     }

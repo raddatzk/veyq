@@ -8,8 +8,9 @@
 // An opened link is a ReceivedView: a screen above everything (the window's face while it stands, MainWindow) with its
 // own head — Back (inside the link a step, at its root a question first: the key lives only in memory), the root's or
 // the page's name with the link's host, and a CommandBar whose first command is the page's own write (a Memory's Add
-// photos, a Pot's Add entry) and whose More holds Keep (signed in: a space picked, the personal space first), Report
-// shared content (to the link's own operator) and Not you? —, no pane, no bar. Behind the gates (the password, the
+// photos, a Pot's Add entry) and whose More holds Keep (signed in: a space picked, the personal space first), the page's
+// own Trash where it offers one (a Pot's, to every reader: ADR 0163), Report shared content (to the link's own operator)
+// and Not you? —, no pane, no bar. Behind the gates (the password, the
 // terms, the note — each the core's ShareGates state) it shows the member's own page of the kind with a guest's rights:
 // a level's rows, the page its kind's application registered for a guest (Registry's KindPage.Guest: a file's, a
 // Memory's, a Pot's) over the models the core registered for the link (ReceivedPage), or a WRITE_ONLY guest's page (its
@@ -471,7 +472,7 @@ internal sealed class ReceivedView : IDisposable
     }
 
     /// <summary>The CommandBar: the page's own write first (a Memory's Add photos, a Pot's Add entry, where it takes one),
-    /// then Keep, the report and Not you? behind its More.</summary>
+    /// then Keep, the page's own trash, the report and Not you? behind its More.</summary>
     private void DrawCommands(ReceivedShown? s)
     {
         _commands.PrimaryCommands.Clear();
@@ -503,6 +504,8 @@ internal sealed class ReceivedView : IDisposable
         }
         var offers = ReceivedText.Offers(s, _mode);
         if (offers.Keep) _commands.SecondaryCommands.Add(Command(Words.LinkKeep(), "received-keep", Symbol.SaveLocal, Keep));
+        // the page's own trash (a Pot's, once read), beside the report as the other apps' guest menus hold it
+        if (s.gate == ReceivedGate.Ready && _page?.GuestTrash is { } trash) _commands.SecondaryCommands.Add(Command(Words.TrashTitle(), "received-trash", Symbol.Delete, trash));
         if (offers.Report) _commands.SecondaryCommands.Add(Command(Words.BookmarkReportShare(), "received-report", Symbol.Flag, Report));
         if (offers.NotYou) _commands.SecondaryCommands.Add(Command(Words.ShareGuestNotYou(), "received-not-you-command", Symbol.Contact, AskNotYou));
         _commands.Visibility = _commands.PrimaryCommands.Count + _commands.SecondaryCommands.Count > 0 ? Visibility.Visible : Visibility.Collapsed;

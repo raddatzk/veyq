@@ -814,7 +814,7 @@ internal sealed class ShellView
         Said = _notices,
         Saving = Saving,
         // read at the call: the header of the node on screen then
-        Facts = (facts, file, gallery) => _header?.Facts(facts, file, gallery),
+        Facts = (facts, file, gallery, pot) => _header?.Facts(facts, file, gallery, pot),
         Changed = DrawCommands,
         RefreshLists = RefreshLists,
     };
@@ -897,6 +897,7 @@ internal sealed class ShellView
                 Upload = page is null ? null : page.Upload,
                 Music = page is null ? null : page.Music,
                 Banner = page is null ? null : page.Banner,
+                Trash = page is null ? null : page.Trash,
                 OwnPage = kept is null ? null : () => kept.OwnPage(false),
                 ReportShared = kept is null ? null : () => kept.OwnPage(true),
             });

@@ -1,7 +1,8 @@
 // Expenses' UI as it registers into the core UI (ADR 0154 decision 3; the web's registerExpenses, Android's
 // ExpensesUi.kt): a Pot's page (PotPage) — its places, its Add entry in place of the level's New, its Refresh, its
-// download as the web's ZIP through the core's header, a held entry's conflict opened from the tray —, a received link's
-// Pot with a guest's Add entry, and New Pot (PotCreateDialog).
+// download as the web's ZIP and its trash (PotTrashDialog, ADR 0163) through the core's header, a held entry's conflict
+// opened from the tray —, a received link's Pot with a guest's Add entry and its trash behind the guest's More, and New
+// Pot (PotCreateDialog).
 
 namespace Veyq.Apps.Expenses;
 
@@ -42,8 +43,9 @@ internal static class ExpensesUi
         {
             _host = host;
             _page = new PotPage(r, host.Window, host.Say);
-            // the Pot read: the header learns whether it takes writes (AppKinds.Facts)
-            _page.Read = canWrite => host.Facts(new Facts { canWrite = canWrite, hasContent = true }, null, null);
+            // the Pot read: the header learns whether it takes writes (AppKinds.Facts) and the Pot whose own entries join
+            // its plan (its trash, PotModel.headerActions)
+            _page.Read = canWrite => host.Facts(new Facts { canWrite = canWrite, hasContent = true }, null, null, _page.Id);
             _page.Changed = host.Changed;
         }
 
@@ -72,6 +74,8 @@ internal static class ExpensesUi
 
         public override void Download(nint window) => _page.Download(window, _host.Say);
 
+        public override void Trash() => _page.OpenTrash();
+
         public override void Dispose() => _page.Dispose();
     }
 
@@ -97,6 +101,10 @@ internal static class ExpensesUi
         // save asks its name through the core's naming (AskNaming), as the web's requestGuest at the write
         public override ICommandBarElement? GuestCreate() =>
             _page.OffersAdd ? CreateAction.Button(Words.PotAdd(), "received-add", _page.AddEntry) : null;
+
+        // its trash to every reader once the Pot was read, as the member's header offers it (PotModel.headerActions); a
+        // READ guest's rows offer no Restore (the core's PotTrash)
+        public override Action? GuestTrash => _page.IsRead ? _page.OpenTrash : null;
 
         public override void Dispose() => _page.Dispose();
     }

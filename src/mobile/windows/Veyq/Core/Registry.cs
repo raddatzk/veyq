@@ -20,14 +20,15 @@ using ApplicationId = Veyq.Bridge.Wire.ApplicationId;
 
 /// <summary>What the frame hands a kind's page in the shell: the window, how an action went (under the bar), the bar a
 /// notice with an action stands in (a trash's Undo), a Save a copy's progress, the header's facts once the page read
-/// them, the CommandBar drawn anew, the shell's lists read anew.</summary>
+/// them (with the page's own model whose entries join the plan: a file's, a gallery's or a Pot's id, NodeHeader.Facts),
+/// the CommandBar drawn anew, the shell's lists read anew.</summary>
 internal sealed class PageHost
 {
     public required Window Window { get; init; }
     public required Action<Spoken> Say { get; init; }
     public required NoticeBar Said { get; init; }
     public required Action<long> Saving { get; init; }
-    public required Action<Facts?, long?, long?> Facts { get; init; }
+    public required Action<Facts?, long?, long?, long?> Facts { get; init; }
     public required Action Changed { get; init; }
     public required Action RefreshLists { get; init; }
 }
@@ -126,9 +127,16 @@ internal abstract class KindBody : IDisposable
     /// <summary>The header's banner entry (HeaderAction.Banner: a Memory's Add or Change banner).</summary>
     public virtual void Banner() { }
 
+    /// <summary>The header's trash entry (HeaderAction.Trash, ADR 0163: a Memory's media trash, a Pot's deleted entries).</summary>
+    public virtual void Trash() { }
+
     /// <summary>A received link's guest write, first in its bar; null while the page offers none. A guest not named yet
     /// is asked its name by the core at the write (ReceivedShown.naming, ADR 0154 decision 1), never by the page.</summary>
     public virtual ICommandBarElement? GuestCreate() => null;
+
+    /// <summary>A received link's guest page's own trash, behind its bar's More beside Report (a Pot's, to every reader once
+    /// read, ADR 0163 decision 3: there is no header on a guest's screen); null while the page offers none.</summary>
+    public virtual Action? GuestTrash => null;
 
     /// <summary>The file a received link's guest may replace (the core's FileRights), else null.</summary>
     public virtual long? GuestReplaces => null;
