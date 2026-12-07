@@ -85,6 +85,15 @@ Measured 2026-12-07 on `claude/windows-cr-f6c73c` (`f18338150`), a read-only swe
    on every surface, the web included (phase 3); (e) a Pot's trash shows days, not moments; (f) each app's phase
    drops its deleted section, the last app phase removes `PotView.Shown.deleted`; (g) the no-op TRASH entry each
    platform carries until its phase is replaced there, and each desktop app sends `HeaderFacts.pot` in its phase.
+6. **Phase 3's open points, settled** (2026-12-07): (a) the Pot on the web keeps its own TypeScript, `potTrash.ts`
+   twinning the core's `PotTrash` rule, as decision 2 reasons for the media (the Pot is not on the core, ADR 0155);
+   (b) the core names a trashed GPX track as the web does — its listed name, else the file name without `.gpx` —,
+   in phase 4's first commit; (c) the owner: a reader's Pot trash hint carries no restore sentence, and a refused
+   row restore (`409 stale_revision`) says the entry changed meanwhile and the trash was reloaded — new words, web
+   and apps, in phase 4's first commit; (d) phase 8 adds Delete forever's refusals to uc.memory.delete-media E7 and
+   drops its "30 days" in User impact; (e) two findings outside this CR go to the inbox in phase 8: the web's
+   `formatVectors.test.ts` fails under Node 26.14 (ICU 79.1, the file says 26 ships 78.3), and an optimistic upload
+   tile stays in the gallery after the photo is trashed in the same session.
 
 ## Inventory (locators — run, read as lists)
 
