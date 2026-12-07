@@ -77,6 +77,24 @@ class PotTrashTest {
     }
 
     @Test
+    fun theNewestDeletedComesFirstWhateverItsDate() = runTest {
+        // lunch is recorded after dinner (the Pot's own list puts it first) but deleted before it: the trash lists dinner first
+        val revs = listOf(
+            PotFixture.Rev(dinner, 1, PotFixture.expense("Dinner", 3000)),
+            PotFixture.Rev(lunch, 1, PotFixture.expense("Lunch", 1200)),
+            PotFixture.Rev(lunch, 2, Deleted, purgeAfter = noon + 1),
+            PotFixture.Rev(dinner, 2, Deleted, purgeAfter = noon + 1),
+        )
+        val view = PotFixture.view(revs)
+        assertEquals(listOf(lunch, dinner), view.deletedEntries.map { it.id }, "control: the Pot's own order is by entry")
+        val m = model(Played(view))
+        m.open(rome)
+        val rows = m.trash().current.rows!!
+        assertEquals(listOf(dinner, lunch), rows.map { it.id }, "the trash is not newest deleted first")
+        assertTrue(rows[0].deletedAt!! > rows[1].deletedAt!!)
+    }
+
+    @Test
     fun aRestoreGoesThroughThePotAndTheRowLeaves() = runTest {
         val restored = PotFixture.view(entries().filterNot { it.id == dinner && it.revision == 2L })
         val pot = Played(PotFixture.view(entries()), restored)

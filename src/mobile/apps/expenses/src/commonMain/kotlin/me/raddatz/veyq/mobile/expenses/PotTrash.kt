@@ -13,7 +13,8 @@ import me.raddatz.veyq.mobile.words.Notice
 
 /**
  * A Pot's trash as every app's sheet shows it (ADR 0163 decision 4; ADR 0108 decision 6): a view over the open Pot's
- * deleted entries ([PotView.deletedEntries], in its order), each with when it was deleted and until when it can be
+ * deleted entries ([PotView.deletedEntries]) newest deleted first, as a Memory's trash lists its media (one deleted at no
+ * served time last; a tie keeps the list's order), each with when it was deleted and until when it can be
  * restored — the tombstone's `purgeAfter`, the server's window, never a number of days in the words. *Restore* sits on
  * the row for a writer while the window lasts ([Row.restorable], [PotView.restorable] on the core's clock) and goes
  * through the Pot's own restore ([PotModel.restore]: a `409 stale_revision` reads the Pot anew, uc.expenses.entry-history
@@ -70,7 +71,7 @@ class PotTrash internal constructor(
         val rows = view?.deletedShown()?.map { e ->
             val purgeAfter = view.purgeAfter(e.row.id)
             Row(e, view.deletedAt(e.row.id), purgeAfter, purgeAfter != null && purgeAfter <= at, view.restorable(e.row.id, at))
-        }
+        }?.sortedByDescending { it.deletedAt ?: Long.MIN_VALUE } // stable: a tie keeps PotView's order
         return State(rows, failed = p?.failed == true, busy = l.busy, errorRow = l.errorRow, error = l.error)
     }
 
