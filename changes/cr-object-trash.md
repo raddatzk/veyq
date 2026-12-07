@@ -69,6 +69,10 @@ Measured 2026-12-07 on `claude/windows-cr-f6c73c` (`f18338150`), a read-only swe
    after a refusal, and tells the open gallery through `GalleryModel.restored()`. Thumbnails come from the gallery's
    existing tier reads. The web keeps `useMediaTrash` unless moving it onto the core is a one-file change (ADR 0155: the
    web draws from the core application by application — not this CR's slice).
+   **A medium with no picture** (a GPX track, a music track — the server cannot tell them apart, their type is sealed)
+   shows its sealed name and a glyph of its kind (track, music) instead of a thumbnail, never "Open item N" (the
+   owner, 2026-12-07); the web's Trash tab takes the same in phase 3. A server-side refusal of a Pot entry's restore
+   past its window stays out of this CR (inbox #1440, the owner).
 3. **The door is a header action** — the core's header plan (ADR 0110) offers `HeaderAction.TRASH` on a Memory where
    `mediaTrash` holds and on a Pot to every reader; each app draws it as it draws the space trash's level tool.
 4. **A Pot's trash is a view over `PotView.deletedEntries`** — each row with its deletion time and `restorable` /
