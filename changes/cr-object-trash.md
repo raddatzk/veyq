@@ -78,6 +78,13 @@ Measured 2026-12-07 on `claude/windows-cr-f6c73c` (`f18338150`), a read-only swe
 4. **A Pot's trash is a view over `PotView.deletedEntries`** — each row with its deletion time and `restorable` /
    until-when; *Restore* on the row through `Pot.Restore` (a `409 stale_revision` reloads, uc E3); the live list drops
    its deleted section on every surface.
+5. **Phase 2's open points, settled** (the owner 2026-12-07 for a and c, the coordinator for the rest, each as phase
+   2's retrospective recommended): (a) TRASH stays in the header's MENU slot, an entry of its ⋯ menu; (b) a Memory's
+   trash is offered online only, a Pot's offline too with Restore off; (c) a Pot's trash lists **newest deleted
+   first**, as a Memory's — a change to `PotTrash` in phase 3, with its test; (d) a refused purge is named per reason
+   on every surface, the web included (phase 3); (e) a Pot's trash shows days, not moments; (f) each app's phase
+   drops its deleted section, the last app phase removes `PotView.Shown.deleted`; (g) the no-op TRASH entry each
+   platform carries until its phase is replaced there, and each desktop app sends `HeaderFacts.pot` in its phase.
 
 ## Inventory (locators — run, read as lists)
 
