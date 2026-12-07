@@ -145,8 +145,9 @@ compute alike:
 **Editing and deleting** are open to everyone who may write (ADR 0108 decision 6). Each change keeps the earlier
 version: an entry shows that it was edited, and its history what changed and when — and, for a member, who (the
 writing member or link guest, recorded by the platform, not a participant). A deleted entry moves to the
-Pot's own list of deleted entries, restorable during the trash retention; after it, its receipts are erased and the
-entry stays a line in the history.
+Pot's own trash (a tab on the web, a header action's sheet in the apps, [ADR 0163](../decisions/0163-an-object-restores-what-it-deleted-from-a-trash-of-its-own-behind-one-door-on-every-ui.md)),
+restorable from its row during the trash retention; after it, its receipts are erased and the entry stays a line in
+the history and the trash.
 
 ## Exchange rates
 

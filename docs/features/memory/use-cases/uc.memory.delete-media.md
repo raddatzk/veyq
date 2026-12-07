@@ -45,8 +45,10 @@ delete *whose* — is deferred to a later groups/moderation refine.)
 3. Trashed media are **excluded from the normal media list** (`listNodeMedia` and its id-set), so they no longer
    appear in the gallery, **feed the `auto` date/place**, or serve as the **cover** (a trashed cover's `mediaId`
    dangles → the placeholder, the existing E2 fallback).
-4. The Memory's **"Trash" tab** (beside *Gallery* / *Chapters*) lists trashed media in the **same justified grid**
-   as the gallery (dimmed tiles). Each tile has a **checkbox** (batch-select) and a **3-dot menu** — **Restore**
+4. The Memory's **Trash** — on the web its **"Trash" tab** (beside *Gallery* / *Chapters*), in every app the **Trash**
+   among the Memory's header actions, opening a sheet ([ADR 0163](../../../decisions/0163-an-object-restores-what-it-deleted-from-a-trash-of-its-own-behind-one-door-on-every-ui.md))
+   — lists trashed media newest deleted first in the **same grid** as the gallery (dimmed tiles), each saying when it
+   will be erased (its `purgeAfter`, the server's configured window — never a number in the words). Each tile has a **checkbox** (batch-select) and a **3-dot menu** — **Restore**
    (clears `deleted_at`, bumps the revision, and the tile returns to the gallery in its date position) or
    **Delete forever** (the member-expedited purge, cr-0111; a confirm guards the irreversible hard-delete). A batch
    toolbar restores or purges the whole selection at once.
@@ -57,7 +59,7 @@ delete *whose* — is deferred to a later groups/moderation refine.)
 
 ## Alternate / exception flows
 
-- **E1 — undo / restore:** the toast's *Restore*, or the Trash tab, clears the trash flag before purge; the media
+- **E1 — undo / restore:** the toast's *Restore*, or the Memory's Trash, clears the trash flag before purge; the media
   returns intact (its blobs were never removed — only the flag flipped).
 - **E2 — the trashed media was the cover:** the `cover.mediaId` dangles → best-effort placeholder (the existing
   [uc.memory.cover](uc.memory.cover.md) E2 path); restoring brings the cover back. (Proactively clearing a cover

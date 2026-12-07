@@ -14,16 +14,20 @@
 2. History lists the entry's revisions, newest first: what changed against the one before (amounts, people, title,
    date, rate, receipts) and when. A member also sees who wrote each — the writing member's name or the link guest's
    name, as the platform recorded it, not a participant.
-3. **Deleted entries** is a list of its own in the Pot: each deleted entry with when it was deleted, open to its
-   history.
-4. **Restore** (a writer): a new revision with the entry's last content before its tombstone; it is live again.
+3. The Pot's **Trash** lists its deleted entries — on the web a tab beside *Entries*, *Overview* and *Settings*, in every
+   app the Trash among the Pot's header actions, opening a sheet ([ADR 0163](../../../decisions/0163-an-object-restores-what-it-deleted-from-a-trash-of-its-own-behind-one-door-on-every-ui.md)):
+   each deleted entry with when it was deleted and until when it is restorable, open to its history. The live list
+   holds no deleted entry.
+4. **Restore** (a writer), on the trash's row or in the history: a new revision with the entry's last content before
+   its tombstone; it is live again. The Pot's trash has no *Delete forever*.
 
 ## Alternate / exception flows
 
-- **E1 — a guest:** history and deleted entries show the same revisions and times, no writer's name (a link is served
+- **E1 — a guest:** history and the Pot's trash show the same revisions and times, no writer's name (a link is served
   no name, [ADR 0108](../../../decisions/0108-expenses-a-pot-is-a-node-its-entries-are-sealed-revisions.md) decision 6);
   a `READ` guest has no restore.
-- **E2 — past the trash retention:** the deleted entry stays a line in the history, restore is no longer offered, and
+- **E2 — past the trash retention:** the deleted entry stays a line in the history and in the Pot's trash, which says
+  it can no longer be restored; restore is no longer offered, and
   its receipts are erased ([uc.expenses.attach-receipts](uc.expenses.attach-receipts.md)). The read of a deleted entry
   carries when that is (its tombstone's time plus the node trash retention), and until then the entry says until when it
   is restorable.
