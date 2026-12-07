@@ -1,5 +1,6 @@
 package me.raddatz.veyq.mobile.memories
 
+import me.raddatz.veyq.mobile.api.memories.models.MediaSummary
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlin.test.Test
@@ -51,5 +52,17 @@ class MemoryMediaTest {
         assertEquals(false, item("video/mp4", null).hasPicture)
         assertEquals(true, item("video/mp4", poster).hasPicture)
         assertEquals(true, item("image/jpeg", null).hasPicture)
+    }
+
+    /** A trashed row says when it is erased as the server derives it (ADR 0163 decision 5); a live row has no such day. */
+    @Test
+    fun aTrashedRowCarriesWhenItIsErased() {
+        fun row(trash: String) = Json.decodeFromString(
+            MediaSummary.serializer(),
+            """{"blockedByOperator":false,"mediaId":"m","blobId":"b","chunkCount":1,"byteSize":29,"wrappedBlobKey":"aw==","updatedAt":"2026-07-09T12:00:00Z"$trash}""",
+        )
+        val trashed = row(""","deletedAt":"2026-07-09T12:00:00Z","deletedBy":"u","purgeAfter":"2026-08-08T12:00:00Z"""")
+        assertEquals("2026-08-08T12:00:00Z", trashed.purgeAfter)
+        assertNull(row("").purgeAfter)
     }
 }

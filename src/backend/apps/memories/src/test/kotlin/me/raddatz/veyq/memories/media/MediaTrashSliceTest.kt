@@ -25,6 +25,7 @@ import io.restassured.http.ContentType
 import jakarta.inject.Inject
 import java.time.Duration
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.util.UUID
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.CoreMatchers.hasItem
@@ -41,7 +42,7 @@ import org.junit.jupiter.api.Test
  * into a recoverable per-Memory trash, any scope member may trash + restore (audited via deleted_by), and the
  * MediaTrashPurge job hard-deletes past the retention window. Reuses the cr-0107 delete_revision reconcile
  * (a trash bumps BOTH counters + drops the id from the id-set) and the cr-0102 blob-reclaim (the purge). Covers:
- * trash hides + reconciles; restore brings it back; the state=trashed listing carries deletedAt/deletedBy;
+ * trash hides + reconciles; restore brings it back; the state=trashed listing carries deletedAt/deletedBy/purgeAfter;
  * idempotency; unknown/non-member 404; the retention purge hard-deletes rows AND hands their chunk keys to
  * the store (via the RecordingBlobStore seam — the in-memory store's delete is a no-op that proves nothing).
  */
@@ -171,14 +172,20 @@ class MediaTrashSliceTest {
 
         given().header("Authorization", bearer(userId)).`when`().delete("/api/scopes/$scopeId/media/$b").then().statusCode(204)
 
-        // state=trashed lists ONLY the trashed media, carrying the deletion audit (who + when)
-        given().header("Authorization", bearer(userId)).queryParam("state", "trashed")
+        // state=trashed lists ONLY the trashed media, carrying the deletion audit (who + when) and when it is erased:
+        // purgeAfter, derived from deletedAt and the node trash retention, never stored (ADR 0163 decision 5)
+        val row = given().header("Authorization", bearer(userId)).queryParam("state", "trashed")
             .`when`().get("/api/scopes/$scopeId/nodes/$memory/media")
             .then().statusCode(200)
             .body("media.size()", equalTo(1))
             .body("media[0].mediaId", equalTo(b))
             .body("media[0].deletedBy", equalTo(userId))
             .body("media[0].deletedAt", notNullValue())
+            .extract().jsonPath()
+        assertEquals(
+            OffsetDateTime.parse(row.getString("media[0].deletedAt")).plus(config.node().trash().retention()).toInstant(),
+            OffsetDateTime.parse(row.getString("media[0].purgeAfter")).toInstant(),
+        )
 
         // the default (active) listing carries no deletion audit for the live media
         given().header("Authorization", bearer(userId))
@@ -188,6 +195,7 @@ class MediaTrashSliceTest {
             .body("media[0].mediaId", equalTo(a))
             .body("media[0].deletedAt", nullValue())
             .body("media[0].deletedBy", nullValue())
+            .body("media[0].purgeAfter", nullValue())
     }
 
     @Test

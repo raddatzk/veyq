@@ -156,8 +156,8 @@ paths:
             Which media to list: **`active`** (default) — the live gallery, the conditional-GET delta above; or
             **`trashed`** — the node's soft-deleted media for the Trash tab (uc.memory.delete-media), a plain list
             paged by the same `since` / `limit` / `more` (`If-None-Match`/`sinceDelete` do not apply, `mediaIds` is
-            null; the client orders the rows by `deletedAt` once it holds them all), each row carrying `deletedAt` +
-            `deletedBy`. Trashed media never appear in the `active` listing.
+            null; the client orders the rows by `deletedAt` once it holds them all), each row carrying `deletedAt`,
+            `deletedBy` and `purgeAfter`. Trashed media never appear in the `active` listing.
           schema: { type: string, default: active, maxLength: 8, example: active }
       responses:
         "200":
@@ -1063,6 +1063,17 @@ components:
             Who trashed this media — the member's opaque user id (the deletion audit), or null for a live media.
             The client compares it to the signed-in user to show "trashed by you" vs. another member.
           maxLength: 64
+          example: null
+        purgeAfter:
+          x-veyq-visibility: time
+          type: [string, "null"]
+          format: date-time
+          description: >
+            When the retention purge erases this trashed media — `deletedAt` plus the operator's trash retention
+            (`veyq.node.trash.retention`, the one window of a node's trash, ADR 0113 decision 5), **derived** at the
+            resource boundary and never stored, so it follows a reconfigured window (ADR 0061 decision 6). Non-null
+            exactly when `deletedAt` is; the Trash tab says it as the day the media is erased, never as a number of
+            days (ADR 0163 decision 5). After this instant a restore answers 404.
           example: null
         ownerKey:
           x-veyq-visibility: structure

@@ -1,7 +1,7 @@
 ---
 id: cr-object-trash
 title: One trash per object on every UI — a Memory's media and a Pot's deleted entries behind a door named Trash
-status: planned
+status: in-progress
 satisfies: ["uc.memory.delete-media", "uc.expenses.entry-history", "uc.expenses.record-entries"]
 adrs: ["0163", "0061", "0108", "0113", "0161", "0110", "0155"]
 invariants:
@@ -44,10 +44,19 @@ Measured 2026-12-07 on `claude/windows-cr-f6c73c` (`f18338150`), a read-only swe
   Windows `PotPage.cs:516` / `EntryHistoryDialog.cs:76-95`. The space trash's sheets: Android `SpaceTrash.kt`, Apple
   `SpaceTrash.swift`, Linux `core_ui/trash.rs`, Windows `TrashDialog.cs` (whose header comments still say "from the
   switcher's menu" — fix in passing).
-- **Unverified, check in phase 1:** whether a trashed GPX track or music track shows in the web's Trash tab (they are
-  media); whether the server refuses a Pot entry's restore past the window or only the client does
-  (`receiptRules.ts:71`). If the server does not, say so in the CR's retrospective and file it; this CR keeps the
-  client's rule.
+- **A trashed GPX track or music track shows in the web's Trash tab** (measured 2026-12-07, phase 1): the server cannot
+  tell them apart (their type is sealed in the blob meta; `MediaStore.listNodeTrashed` filters nothing), and
+  `useMediaTrash` lists every trashed medium. A throwaway probe beside `MemoryDetail.tracks.test.ts` (the member's
+  detail over `galleryFakeStore`, the `trashed` listing answering the track with `deletedAt`; `pnpm exec vitest run`)
+  drew one `.memory-trash-tile` each for a GPX and an `audio/mpeg` track, not the empty state: a generic `file` icon
+  named only "Open item 1", selectable, with Restore and Delete forever. So the media trash already holds tracks and
+  music (ADR 0163 decision 1); how a track's tile looks is phase 2's question (Retrospective).
+- **The server does not refuse a Pot entry's restore past the window; only the clients do** (measured 2026-12-07,
+  phase 1): a throwaway `@QuarkusTest` in `:apps:expenses` (`./gradlew :apps:expenses:test --tests …`) appended an
+  entry, its tombstone, backdated the tombstone's `createdAt` 31 days under `P30D` (one row moved), then revision 3,
+  a restore: `204`, listed after. `PotRevisionStore.append` has no time check; uc.expenses.entry-history E2 is held by
+  `receiptRules.ts` `restoreOffered` and the core's `PotView.restorable`. Filed as inbox #1440; this CR keeps the
+  clients' rule.
 
 ## Decisions (technical, settled here)
 
@@ -100,4 +109,12 @@ of days for a trash.
 
 ## Retrospective
 
-(written at the end)
+- **Phase 1 (2026-12-07):** the plan held — one optional response field, no red anywhere, both generated models
+  diffed clean against a regenerated baseline (only `purgeAfter` and the `state` description moved). What the refine
+  left open came out of the "Unverified" items, not the code: a trashed track draws as an anonymous file tile in the
+  web's trash (so `MediaTrash` in phase 2 has a tile to decide), and the server holds no window for a Pot restore
+  (#1440). Root cause: the refine named both as questions rather than answering them with a probe, which cost
+  minutes. **Next time:** an "Unverified" bullet that a throwaway test can answer is answered at refine, so the phases
+  plan against the answer.
+- A throwaway probe's `rm` met the interactive `rm -i` alias again (changes/README already names it) and left the file
+  until `rm -f`; `git status --short` before the commit caught it.
