@@ -350,6 +350,9 @@ internal fun MemoryGallery(
     picker?.let { ParticipantsPickerSheet(it, model) }
     val bannerEditor by model.memories.banner.collectAsStateWithLifecycle()
     bannerEditor?.let { BannerDialog(it, gallery, model) }
+    // the header's Trash: the page's media trash as a sheet (ADR 0163), the app model's (a rotation keeps it)
+    val mediaTrash by model.memories.mediaTrash.collectAsStateWithLifecycle()
+    mediaTrash?.takeIf { it.node == gallery.node }?.let { MediaTrashSheet(it, model) { model.memories.closeMediaTrash() } }
     // trashing the banner's picture asks first (A2), over the lightbox where it was asked from
     state.bannerPicture?.let { BannerPictureQuestion(gallery, model) }
 }

@@ -12,10 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.MusicOff
 import androidx.compose.material.icons.outlined.Panorama
+import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -69,8 +69,8 @@ import me.raddatz.veyq.mobile.sharing.GuestScreen
 
 /**
  * A Memory's or a chapter's own header actions (core's `GalleryModel.headerActions`, drawn whole and in its order): adding
- * photos and videos where whoever looks uploads, its music played or stopped (ADR 0142 decision 6), the banner added or
- * changed (ADR 0144 decision 5). Core's header places each.
+ * photos and videos where whoever looks uploads, its music played or stopped (ADR 0142 decision 6), its media trash opened
+ * (ADR 0163), the banner added or changed (ADR 0144 decision 5). Core's header places each.
  */
 @Composable
 private fun memoryHeader(node: NodeAt, model: AppModel): HeaderContribution {
@@ -95,8 +95,9 @@ private fun memoryHeader(node: NodeAt, model: AppModel): HeaderContribution {
             ) { gallery.toggleMusic() }
             // the banner's dialog where whoever looks may set it, online (the web's header `banner`)
             me.raddatz.veyq.mobile.navigation.HeaderAction.BANNER -> OwnAction(a, label, androidx.compose.material.icons.Icons.Outlined.Panorama) { model.memories.openBanner(gallery) }
-            // the media trash (ADR 0163, core's `MediaTrash`): its sheet is not drawn here yet (cr-object-trash), so it does nothing
-            me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH -> OwnAction(a, label, androidx.compose.material.icons.Icons.Outlined.Delete) {}
+            // the media trash (ADR 0163, core's `MediaTrash`): a sheet over the page ([MediaTrashSheet]), a member's, online
+            me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH ->
+                OwnAction(a, label, androidx.compose.material.icons.Icons.Outlined.RestoreFromTrash) { model.memories.openMediaTrash(gallery) }
             // core's own, or another page's: never a gallery's (`GalleryModel.headerActions` holds none of these)
             me.raddatz.veyq.mobile.navigation.HeaderAction.FAVORITE, me.raddatz.veyq.mobile.navigation.HeaderAction.SHARE,
             me.raddatz.veyq.mobile.navigation.HeaderAction.RENAME, me.raddatz.veyq.mobile.navigation.HeaderAction.MOVE,

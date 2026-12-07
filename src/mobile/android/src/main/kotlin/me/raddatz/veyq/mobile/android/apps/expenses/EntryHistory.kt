@@ -54,12 +54,15 @@ internal fun EntryHistory(view: PotView, entryId: String) {
 }
 
 /**
- * A deleted entry (`EntryEditor.vue` on a tombstone): it counts nowhere; restorable until its receipts are erased, then
- * a line in the history only.
+ * A deleted entry (`EntryEditor.vue` on a tombstone), opened from a row of the Pot's trash: it counts nowhere; restorable
+ * until its receipts are erased, then a line in the history only. Until when is the window's ([expired], the trash row's
+ * on the core's clock), whoever looks; *Restore* is a writer's within it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DeletedEntrySheet(view: PotView, state: me.raddatz.veyq.mobile.expenses.PotModel.State, model: AppModel, row: PotView.EntryRow, onClose: () -> Unit) {
+internal fun DeletedEntrySheet(
+    view: PotView, state: me.raddatz.veyq.mobile.expenses.PotModel.State, model: AppModel, row: PotView.EntryRow, expired: Boolean, onClose: () -> Unit,
+) {
     // the window on the core's clock (`PotModel.restorable`), never the platform's
     val restorable = model.expenses.restorable(row.id)
     val purge = view.purgeAfter(row.id)
@@ -69,7 +72,8 @@ internal fun DeletedEntrySheet(view: PotView, state: me.raddatz.veyq.mobile.expe
             row.amount?.let { Text(money(it, view.currency, view.minorUnits), fontWeight = FontWeight.SemiBold) }
             Text(stringResource(R.string.entry_deleted_hint))
             when {
-                purge != null && restorable -> Text(stringResource(R.string.entry_restorable_until, moment(purge)))
+                // a reader is told the window too, as the trash's row tells it: only past it can it no longer be restored
+                purge != null && !expired -> Text(stringResource(R.string.entry_restorable_until, moment(purge)))
                 purge != null -> Text(stringResource(R.string.entry_not_restorable))
             }
             HorizontalDivider()

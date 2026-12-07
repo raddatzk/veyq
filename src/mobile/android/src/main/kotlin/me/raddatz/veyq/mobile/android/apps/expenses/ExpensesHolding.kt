@@ -64,6 +64,8 @@ internal class ExpensesHolding(private val model: AppModel) : Holding() {
         _guestPot.flatMapLatest { g -> g?.state ?: _pot }.stateIn(scope, SharingStarted.Eagerly, null)
 
     override fun shown(shell: ShellModel, tenant: TenantSession, switched: Boolean) {
+        closeTrash()
+        trashOf = null
         val pots = PotModel(tenant, System::currentTimeMillis)
         potWatch?.cancel()
         potModel = pots
@@ -89,8 +91,44 @@ internal class ExpensesHolding(private val model: AppModel) : Holding() {
 
     /** The guest's Pot [pot] shown (its page composed) or, null, gone. */
     fun showGuestPot(pot: PotModel?) {
+        closeTrash()
         if (pot == null) _guestPot.value?.close()
         _guestPot.value = pot
+    }
+
+    // ---- the Pot's trash (ADR 0163 decisions 3 and 4): the header's TRASH opens it as a sheet over the Pot's page ----
+
+    /** The trash of the Pot shown (core's `PotTrash` over [openPot]), one per Pot model: it follows that model's state. */
+    private var trashOf: Pair<PotModel, me.raddatz.veyq.mobile.expenses.PotTrash>? = null
+
+    private val _trash = MutableStateFlow<me.raddatz.veyq.mobile.expenses.PotTrash?>(null)
+
+    /** The open Pot's trash sheet; null while closed. */
+    val trash: StateFlow<me.raddatz.veyq.mobile.expenses.PotTrash?> = _trash
+
+    /** The Pot shown's own header actions (core's `PotModel.headerActions`: its trash once it is read). */
+    fun headerActions(): List<me.raddatz.veyq.mobile.navigation.HeaderAction> = openPot?.headerActions.orEmpty()
+
+    /** An own header action's words (core's `PotModel.label`). */
+    fun label(id: me.raddatz.veyq.mobile.navigation.HeaderAction): Msg? = openPot?.label(id)
+
+    /** The Pot shown's trash opened: its deleted entries, newest deleted first, Restore on a writer's row. */
+    fun openTrash() {
+        val pots = openPot ?: return
+        _trash.value = trashOf?.takeIf { it.first === pots }?.second ?: pots.trash().also { trashOf = pots to it }
+    }
+
+    /** The trash sheet closed: the Pot's last refusal goes with it. */
+    fun closeTrash() {
+        if (_trash.value == null) return
+        _trash.value = null
+        openPot?.clearMessage()
+    }
+
+    /** Deleted entry [entryId] restored from its row (core's `PotTrash.restore`): it leaves once the Pot read it live. */
+    fun restoreFromTrash(entryId: String) {
+        val t = _trash.value ?: return
+        scope.launch { t.restore(entryId) }
     }
 
     /** The waiting files, taken by the Pot opened as their place: its new expense's receipts (each read whole, within its budget). */

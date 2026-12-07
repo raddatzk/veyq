@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.outlined.RestoreFromTrash
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
@@ -17,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.first
@@ -28,6 +30,7 @@ import me.raddatz.veyq.mobile.android.core.CreateAction
 import me.raddatz.veyq.mobile.android.core.CreateDialog
 import me.raddatz.veyq.mobile.android.core.HeaderContribution
 import me.raddatz.veyq.mobile.android.core.KindPage
+import me.raddatz.veyq.mobile.android.core.OwnAction
 import me.raddatz.veyq.mobile.android.core.LocalListStates
 import me.raddatz.veyq.mobile.android.core.Registry
 import me.raddatz.veyq.mobile.android.core.Screen
@@ -46,8 +49,27 @@ private fun potHeader(node: NodeAt, model: AppModel): HeaderContribution? {
     val state = model.expenses.pot.collectAsStateWithLifecycle().value
     val view = state?.takeIf { it.ref.nodeId == node.nodeId }?.view ?: return null
     val ref = state.ref
+    // the Pot's own: its trash, to every reader once it is read (core's `PotModel.headerActions`, ADR 0163 decision 3)
+    val actions = model.expenses.headerActions().map { a ->
+        when (a) {
+            me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH ->
+                OwnAction(a, say(model.expenses.label(a)!!), androidx.compose.material.icons.Icons.Outlined.RestoreFromTrash) { model.expenses.openTrash() }
+            // core's own, or another page's: never a Pot's (`PotModel.headerActions` holds none of these)
+            me.raddatz.veyq.mobile.navigation.HeaderAction.FAVORITE, me.raddatz.veyq.mobile.navigation.HeaderAction.SHARE,
+            me.raddatz.veyq.mobile.navigation.HeaderAction.RENAME, me.raddatz.veyq.mobile.navigation.HeaderAction.MOVE,
+            me.raddatz.veyq.mobile.navigation.HeaderAction.COPY, me.raddatz.veyq.mobile.navigation.HeaderAction.COVER,
+            me.raddatz.veyq.mobile.navigation.HeaderAction.DOWNLOAD, me.raddatz.veyq.mobile.navigation.HeaderAction.OFFLINE,
+            me.raddatz.veyq.mobile.navigation.HeaderAction.REPORT, me.raddatz.veyq.mobile.navigation.HeaderAction.DELETE,
+            me.raddatz.veyq.mobile.navigation.HeaderAction.UPLOAD, me.raddatz.veyq.mobile.navigation.HeaderAction.MUSIC,
+            me.raddatz.veyq.mobile.navigation.HeaderAction.BANNER, me.raddatz.veyq.mobile.navigation.HeaderAction.REPLACE,
+            me.raddatz.veyq.mobile.navigation.HeaderAction.SEND, me.raddatz.veyq.mobile.navigation.HeaderAction.OPEN_OWN_PAGE,
+            me.raddatz.veyq.mobile.navigation.HeaderAction.REPORT_SHARED,
+            -> error("a Pot offers no own ${a.name}")
+        }
+    }
     return HeaderContribution(
         subtitle = view.subtitle?.let { say(it) },
+        actions = actions,
         // a cover and a copy write: core offers them where Expenses is on (the web's `canCopy`, `expensesRights`)
         facts = me.raddatz.veyq.mobile.AppKinds.Facts(canWrite = view.canWrite),
         download = { out -> if (model.expenses.downloadPot(ref, out)) emptyList() else null },
@@ -107,6 +129,8 @@ internal object ExpensesUi {
         header = { node, model -> potHeader(node, model) },
         body = { ref, tab, model -> PotScreen(ref, tab, model) },
         guest = { page, _, model, _ -> if (page is PotGuest.Pot) GuestPot(page, model) },
+        // a link's Pot has no core header: its trash on the link's bar, to every reader (a READ guest's without Restore)
+        guestActions = { page, _, model, _ -> if (page is PotGuest.Pot) GuestTrashAction(page, model) },
         // a named guest adds entries: the Pot reads its write right anew (the web's `requestGuest`, then the write)
         guestNamed = { page, model -> if (page is PotGuest.Pot) model.expenses.refreshPot {} },
     )
@@ -121,5 +145,17 @@ internal object ExpensesUi {
                 holding = ExpensesHeld,
             ),
         )
+    }
+}
+
+/** A link's Pot's trash on the link's bar (core's `PotModel.headerActions`' TRASH), as the member's header offers it. */
+@Composable
+private fun GuestTrashAction(page: PotGuest.Pot, model: AppModel) {
+    // read here so the action appears once the Pot is read
+    page.model.state.collectAsStateWithLifecycle().value
+    val trash = me.raddatz.veyq.mobile.navigation.HeaderAction.TRASH
+    if (trash !in page.model.headerActions) return
+    androidx.compose.material3.IconButton(onClick = { model.expenses.openTrash() }, modifier = Modifier.testTag("guest-pot-trash")) {
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.RestoreFromTrash, say(page.model.label(trash)!!))
     }
 }

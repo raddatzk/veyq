@@ -4,6 +4,7 @@ import me.raddatz.veyq.mobile.memories.contributions
 import me.raddatz.veyq.mobile.memories.createMemory
 import me.raddatz.veyq.mobile.memories.dateEditor
 import me.raddatz.veyq.mobile.memories.galleryModel
+import me.raddatz.veyq.mobile.memories.mediaTrash
 import me.raddatz.veyq.mobile.memories.mediaUploads
 import me.raddatz.veyq.mobile.memories.memoriesMap
 import me.raddatz.veyq.mobile.memories.memoryDates
@@ -361,6 +362,34 @@ internal class MemoriesHolding(private val model: AppModel) : Holding() {
     fun closeCuration() {
         closeParticipants()
         closeBanner()
+        closeMediaTrash()
+    }
+
+    // ---- a Memory's media trash (ADR 0163 decisions 2 and 3): the header's TRASH opens it, held here so a rotation keeps it ----
+
+    private val _mediaTrash = MutableStateFlow<me.raddatz.veyq.mobile.memories.MediaTrash?>(null)
+
+    /** The open gallery's media trash (core's `MediaTrash`); null while closed. */
+    val mediaTrash: StateFlow<me.raddatz.veyq.mobile.memories.MediaTrash?> = _mediaTrash.asStateFlow()
+
+    /** [gallery]'s media trash opened and read, where the page offers it (core's `ShellModel.mediaTrash`: a member's, online). */
+    fun openMediaTrash(gallery: GalleryModel) {
+        if (openGallery !== gallery) return
+        val trash = model.shellModel?.mediaTrash(gallery) ?: return
+        _mediaTrash.value = trash
+        scope.launch(Dispatchers.Default) { trash.load() }
+    }
+
+    /** The media trash closed: what it said goes with it. */
+    fun closeMediaTrash() {
+        _mediaTrash.value?.seen()
+        _mediaTrash.value = null
+    }
+
+    /** One of the open media trash's writes (a restore, a purge) in the model's scope: it finishes though the sheet went. */
+    fun mediaTrashAct(act: suspend (me.raddatz.veyq.mobile.memories.MediaTrash) -> Unit) {
+        val trash = _mediaTrash.value ?: return
+        scope.launch(Dispatchers.Default) { act(trash) }
     }
 
     /** Memories' section of person [userId]'s profile (core's `PersonMemories`), read on its first ask. */

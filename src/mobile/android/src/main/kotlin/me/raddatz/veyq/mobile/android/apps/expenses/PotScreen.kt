@@ -93,6 +93,9 @@ fun PotScreen(ref: ObjectRef, tab: BarTab?, model: AppModel) {
         if (view != null) owner.repeatOnLifecycle(Lifecycle.State.STARTED) { model.expenses.livePot() }
     }
     var refreshing by remember { mutableStateOf(false) }
+    // the header's Trash (or a link's bar's): the Pot's deleted entries as a sheet over whichever tab shows
+    val trash by model.expenses.trash.collectAsStateWithLifecycle()
+    trash?.let { t -> if (s != null && view != null) PotTrashSheet(t, view, s, model) { model.expenses.closeTrash() } }
     when {
         s == null || (view == null && !s.failed) -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         // offline, a Pot this device does not keep says so (muted: no failure), else the open failed (core's words)
@@ -148,7 +151,6 @@ private fun personName(name: String?) = piece(PotView.person(name))
 private fun Entries(view: PotView, state: me.raddatz.veyq.mobile.expenses.PotModel.State, model: AppModel) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<String?>(null) }
-    var viewing by remember { mutableStateOf<PotView.EntryRow?>(null) }
     val palette = LocalPalette.current
     val hero = LocalNodeHero.current
     CreateAction(stringResource(R.string.pot_add), shown = view.offersEntries && view.people.isNotEmpty(), onClick = { adding = true }) { list, bottom ->
@@ -173,22 +175,7 @@ private fun Entries(view: PotView, state: me.raddatz.veyq.mobile.expenses.PotMod
                 }
                 HorizontalDivider(color = role(palette.line))
             }
-            if (view.deletedEntries.isNotEmpty()) {
-                item { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { Section(stringResource(R.string.entries_deleted_title)) } }
-                items(view.deletedEntries, key = { "deleted:" + it.id }) { e ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { viewing = e }.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(e.title ?: stringResource(R.string.pot_transfer), color = role(palette.muted))
-                            Text(stringResource(R.string.entries_deleted_badge), style = MaterialTheme.typography.labelSmall, color = role(palette.muted))
-                        }
-                        e.amount?.let { Text(money(it, view.currency, view.minorUnits), color = role(palette.muted)) }
-                    }
-                    HorizontalDivider(color = role(palette.line))
-                }
-            }
+            // the deleted entries are the Pot's trash, a sheet of the header's Trash (ADR 0163 decision 4), never this list
         }
     }
     if (adding) EntryEditorSheet(view, model, null) { adding = false }
@@ -225,7 +212,6 @@ private fun Entries(view: PotView, state: me.raddatz.veyq.mobile.expenses.PotMod
     held?.takeIf { it.pot == state.ref.nodeId }?.let { h ->
         EntryEditorSheet(view, model, h.entry, heldWrite = h.write) { model.heldEntrySeen() }
     }
-    viewing?.let { DeletedEntrySheet(view, state, model, it) { viewing = null } }
 }
 
 @Composable
