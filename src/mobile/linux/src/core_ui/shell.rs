@@ -226,8 +226,13 @@ impl Shell {
         let sidebar_view = adw::ToolbarView::new();
         sidebar_view.add_top_bar(&sidebar_header);
         sidebar_view.add_top_bar(&search.bar);
-        sidebar_view.set_content(Some(&sidebar_place));
-        sidebar_view.add_bottom_bar(&foot);
+        // the foot is content, not a bottom bar: a toolbar view's bars are window handles, and a list row, unlike a
+        // button, does not claim its click, so a double-click on Settings maximized the window
+        let sidebar_body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        sidebar_body.append(&sidebar_place);
+        sidebar_body.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+        sidebar_body.append(&foot);
+        sidebar_view.set_content(Some(&sidebar_body));
         let sidebar_page = adw::NavigationPage::new(&sidebar_view, &words::app_name());
 
         let content_title = adw::WindowTitle::new("", "");
