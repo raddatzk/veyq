@@ -275,6 +275,18 @@ internal sealed class ShellView
             KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden,
         };
         AutomationProperties.SetAutomationId(_nav, "shell");
+        // The pane header stands beside the pane's button, the search below spans the pane: New, a row of its own under
+        // the switcher, takes the search's edges, measured, since the button's column is the template's.
+        void AlignNew()
+        {
+            if (_search.ActualWidth <= 0 || paneHeader.ActualWidth <= 0 || _search.XamlRoot is null) return;
+            var left = _search.TransformToVisual(paneHeader).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
+            var right = paneHeader.ActualWidth - (left + _search.ActualWidth);
+            var margin = new Thickness(left, 8, right, 4);
+            if (!_drawerNew.Margin.Equals(margin)) _drawerNew.Margin = margin;
+        }
+        _search.SizeChanged += (_, _) => AlignNew();
+        paneHeader.SizeChanged += (_, _) => AlignNew();
         _nav.FooterMenuItems.Add(_settings);
         // LeftMinimal lays back and the pane's button over the content's top left: the title moves beside them
         _nav.DisplayModeChanged += (_, e) =>
