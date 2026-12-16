@@ -1,0 +1,67 @@
+# Our copy of the Flatpak runtimes the Linux app is built on (ADR 0139 decision 2). Flathub keeps a commit for about ten
+# days, and `src/mobile/linux/flatpak/runtime.pins` names commits: without a copy every Checks run is red once the pins
+# are older than that, and an older commit of veyq cannot be built at all.
+#
+# One image per ref and commit, `ghcr.io/<owner>/veyq-flatpak-runtime:<id>-<arch>-<commit>`, holding one Flatpak bundle.
+# Written by `run.py runtime-copy`, read by `run.py flatpak` (checks.yml's `flatpak` job), which falls back to Flathub
+# while a pin has no copy yet - as in the pull request that moves the pins. A copy that exists is never written again,
+# and nothing deletes one: publish.yml's `staging-retention` names its packages, and this one is not among them.
+#
+# Nothing here is signed, and nothing needs to be: the pin is the hash over the ref's whole content, and flatpak refuses
+# a bundle that does not match it (measured 2026-12-16 with a forged one).
+#
+# THE PACKAGE STAYS PRIVATE, as GHCR creates it: public, it would be veyq handing out GNOME's and freedesktop's binaries,
+# with what their licences ask of whoever distributes them (the GPL's source offer). Whoever cannot read it builds from
+# Flathub.
+name: Flatpak runtime copy
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - src/mobile/linux/flatpak/runtime.pins
+      - .github/workflows/flatpak-runtime.yml
+  # A run that failed is made good while Flathub still has the commits; with every copy there it takes seconds.
+  schedule:
+    - cron: "40 4 * * 1,4"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: veyq-flatpak-runtime
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    name: Copy the runtimes (${{ matrix.arch }})
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write # the images; the commit's code runs with it, on main alone
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Write the copies that are missing
+        env:
+          ARCH: ${{ matrix.arch }}
+          VEYQ_RUNTIME_COPY: ghcr.io/${{ github.repository_owner }}/veyq-flatpak-runtime
+        run: python3 src/mobile/linux/run.py runtime-copy --arch "$ARCH" --push

@@ -65,8 +65,9 @@ Verbs:
                              generates, the crates by `cargo vendor --locked`, the metainfo and the manifest filled from
                              `flatpak/` with the id (src/mobile/desktop-identity.json), the version (the tree's, as the
                              pipeline counts it) and the commit's date; then, in the image of `flatpak/Containerfile`
-                             (privileged: bubblewrap), the runtime, SDK and Rust extension installed from Flathub at the
-                             commits `flatpak/runtime.pins` names (the volume `veyq-flatpak-<arch>` keeps them),
+                             (privileged: bubblewrap), the runtime, SDK and Rust extension installed at the commits
+                             `flatpak/runtime.pins` names, from our copy or from Flathub (`runtime-copy` below; the
+                             volume `veyq-flatpak-<arch>` keeps them),
                              `appstreamcli validate`, flatpak-builder (clippy, test and the release build in the SDK),
                              flatpak-builder-lint's manifest and repo checks, and the bundle
                              `src/mobile/build/linux/flatpak/veyq-<version>-<arch>.flatpak`. Default: this host's
@@ -76,6 +77,13 @@ Verbs:
                              installs the bundle in the same container, starts it headless in its sandbox (under
                              `dbus-run-session` and `gtk4-broadwayd`, both the runtime's), waits until it logs `session
                              SignIn`, and uninstalls it with its data.
+  runtime-copy [--arch aarch64|x86_64] [--push]
+                             our copy of what `runtime.pins` names, since Flathub keeps a commit for about ten days
+                             (ADR 0139 decision 2): per line, if our registry has none, the ref from Flathub at its
+                             commit as a bundle in an image of its own,
+                             `ghcr.io/raddatzk/veyq-flatpak-runtime:<id>-<arch>-<commit>` (VEYQ_RUNTIME_COPY names
+                             another repository). Without `--push` the images stay local. CI's `flatpak-runtime.yml`
+                             runs it; the package is private, so a pull needs a `docker login` that may read it.
   inputs [--arch aarch64|x86_64]...
                              what `flatpak` builds outside the sandbox, alone (ADR 0139 decision 4): the bridge's release
                              library for each architecture named (default both), the bridge's Rust and the samples its
@@ -108,6 +116,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -479,8 +488,15 @@ FLATHUB = "https://dl.flathub.org/repo/flathub.flatpakrepo"
 KIT_FIXTURES = "src/web/src/features/account/emergencyKit/__fixtures__"
 # Flatpak's architecture -> (Docker platform, Kotlin/Native target)
 FLATPAK_ARCHES = {"aarch64": ("linux/arm64", "LinuxArm64"), "x86_64": ("linux/amd64", "LinuxX64")}
-# The refs a build installs; their commits are runtime.pins'. org.flatpak.Builder carries flatpak-builder-lint.
-FLATPAK_REFS = ("org.gnome.Platform", "org.gnome.Sdk", "org.freedesktop.Sdk.Extension.rust-stable", "org.flatpak.Builder")
+# The refs a build installs; their commits are runtime.pins'. org.flatpak.Builder carries flatpak-builder-lint and runs
+# on org.freedesktop.Sdk.
+FLATPAK_REFS = ("org.freedesktop.Sdk", "org.gnome.Platform", "org.gnome.Sdk", "org.freedesktop.Sdk.Extension.rust-stable",
+                "org.flatpak.Builder")
+# The one ref that is an app, not a runtime (`flatpak build-bundle` asks).
+FLATPAK_APP_REFS = ("org.flatpak.Builder",)
+# Our copy of them (ADR 0139 decision 2), an image per ref and commit holding one bundle.
+RUNTIME_COPY = os.environ.get("VEYQ_RUNTIME_COPY", "ghcr.io/raddatzk/veyq-flatpak-runtime")
+RUNTIME_BUNDLE = "runtime.flatpak"
 # The one test a Flatpak's build cannot run: inside a Flatpak, glycin runs its loader through `flatpak-spawn
 # --sandbox`, for which a build's sandbox has no portal ("Loader process exited early", measured 2026-11-13). The
 # installed app's sandbox has one: the Linux pass runs it there (ADR 0123's Consequences, the Linux app), and
@@ -670,30 +686,120 @@ def write_manifest(version: str, date: str) -> None:
     (FLATPAK_OUT / "lint-exceptions.json").write_text(json.dumps({APP_ID: exceptions}, indent=2))
 
 
-def in_runtime(flatpak_arch: str, script: str, docker_args: list[str]) -> int:
-    """Runs bash [script] in the builder's image (privileged: bubblewrap) after it installed the runtime, the SDK, the
-    Rust extension and flatpak-builder-lint from Flathub and moved each to its runtime.pins commit, all kept in the
-    volume `veyq-flatpak-<arch>`. Returns the script's exit code."""
-    docker_platform, _ = FLATPAK_ARCHES[flatpak_arch]
-    pins = runtime_pins(flatpak_arch)
-    run("docker", "build", "--platform", docker_platform, "-t", FLATPAK_BUILDER_TAG, "-f", str(FLATPAK / "Containerfile"),
-        str(FLATPAK))
-    flags = f"--user -y --noninteractive --arch={flatpak_arch}"
-    moves = "; ".join(
-        f'[ "$(flatpak info --user --arch={flatpak_arch} --show-commit {ref})" = {commit} ] '
-        f"|| flatpak update {flags} --commit={commit} {ref}" for ref, commit in pins.items())
-    prelude = (
-        "set -e; "
-        f"flatpak remote-add --user --if-not-exists flathub {FLATHUB}; "
-        f"flatpak install {flags} flathub {' '.join(pins)}; "
-        f"{moves}; "
-        "echo '+ the pinned commits'; "
-        f"flatpak list --user --arch={flatpak_arch} --columns=ref,active; ")
-    docker = (["docker", "run", "--rm", "--privileged", "--platform", docker_platform,
+def in_builder(flatpak_arch: str, script: str, docker_args: list[str], capture: bool = False) -> subprocess.CompletedProcess:
+    """Runs bash [script] in the builder's image (privileged: bubblewrap) over the volume `veyq-flatpak-<arch>`, which
+    keeps the installed runtime."""
+    docker = (["docker", "run", "--rm", "--privileged", "--platform", FLATPAK_ARCHES[flatpak_arch][0],
                "-v", f"veyq-flatpak-{flatpak_arch}:/root/.local/share/flatpak"] + docker_args
-              + [FLATPAK_BUILDER_TAG, "bash", "-c", prelude + script])
-    print("+ " + " ".join(docker), flush=True)
-    return subprocess.run(docker).returncode
+              + [FLATPAK_BUILDER_TAG, "bash", "-c", script])
+    if not capture:
+        print("+ " + " ".join(docker), flush=True)
+    return subprocess.run(docker, stdout=subprocess.PIPE if capture else None, text=True)
+
+
+def build_builder(flatpak_arch: str) -> None:
+    run("docker", "build", "--platform", FLATPAK_ARCHES[flatpak_arch][0], "-t", FLATPAK_BUILDER_TAG, "-f",
+        str(FLATPAK / "Containerfile"), str(FLATPAK))
+
+
+def copy_image(flatpak_arch: str, ref: str, commit: str) -> str:
+    return f"{RUNTIME_COPY}:{ref.split('//')[0]}-{flatpak_arch}-{commit}"
+
+
+def from_flathub(flatpak_arch: str, ref: str, commit: str) -> str:
+    """The shell that installs [ref] (`<id>//<branch>`) from Flathub and moves it to [commit]. `--reinstall`: an
+    installed one may come from a bundle, whose remote is its own."""
+    flags = f"--user -y --noninteractive --no-related --arch={flatpak_arch}"
+    return (f"flatpak remote-add --user --if-not-exists flathub {FLATHUB}; "
+            f"flatpak install {flags} --reinstall flathub {ref}; "
+            f'[ "$(flatpak info --user --arch={flatpak_arch} --show-commit {ref})" = {commit} ] '
+            f"|| flatpak update {flags} --commit={commit} {ref}; ")
+
+
+def install_runtime(flatpak_arch: str) -> None:
+    """Brings the volume to runtime.pins' commits: each ref that is not at its own from our copy, or from Flathub where
+    the copy cannot be read (a pin newer than its copy, a fork, no login). Either way the commit is the proof: it is
+    the hash over the ref's whole content, and flatpak refuses a bundle whose objects do not match it ("Corrupted file
+    object; checksum expected=… actual=…", measured 2026-12-16 with a bundle forged under its true commit)."""
+    pins = runtime_pins(flatpak_arch)
+    docker_platform = FLATPAK_ARCHES[flatpak_arch][0]
+    asked = "; ".join(f"echo {ref} $(flatpak info --user --arch={flatpak_arch} --show-commit {ref} 2>/dev/null)" for ref in pins)
+    answer = in_builder(flatpak_arch, asked, ["--network", "none"], capture=True)
+    if answer.returncode:
+        sys.exit("the builder's image does not say which runtimes its volume holds")
+    held = dict((line.split() + [""])[:2] for line in answer.stdout.splitlines())
+    for ref, commit in pins.items():
+        if held.get(ref) == commit:
+            continue
+        image = copy_image(flatpak_arch, ref, commit)
+        with tempfile.TemporaryDirectory(dir=FLATPAK_OUT) as tmp:
+            pulled = subprocess.run(["docker", "pull", "--quiet", "--platform", docker_platform, image]).returncode == 0
+            if pulled:
+                # a scratch image has no command, and `docker create` wants a name for one
+                box = subprocess.run(["docker", "create", "--platform", docker_platform, image, "none"], check=True,
+                                     stdout=subprocess.PIPE, text=True).stdout.strip()
+                run("docker", "cp", f"{box}:/{RUNTIME_BUNDLE}", tmp)
+                run("docker", "rm", box)
+                run("docker", "rmi", image)  # the volume keeps it installed; a runner's disk is short
+                script = (f"flatpak install --user -y --noninteractive --no-related --reinstall --arch={flatpak_arch} "
+                          f"--bundle /veyq/copy/{RUNTIME_BUNDLE}; ")
+            else:
+                print(f"veyq: no copy of {ref} to read at {image}: from Flathub", flush=True)
+                script = from_flathub(flatpak_arch, ref, commit)
+            script = (f"set -e; {script}"
+                      f'[ "$(flatpak info --user --arch={flatpak_arch} --show-commit {ref})" = {commit} ]')
+            if in_builder(flatpak_arch, script, ["-v", f"{tmp}:/veyq/copy:ro"]).returncode:
+                sys.exit(f"{ref} is not installed at {commit}, runtime.pins' commit"
+                         + ("" if pulled else f": Flathub keeps one for about ten days, and {image} could not be read"))
+
+
+def in_runtime(flatpak_arch: str, script: str, docker_args: list[str]) -> int:
+    """Runs bash [script] in the builder's image with the runtime, the SDK, the Rust extension and flatpak-builder-lint
+    installed at runtime.pins' commits. Returns the script's exit code."""
+    FLATPAK_OUT.mkdir(parents=True, exist_ok=True)
+    build_builder(flatpak_arch)
+    install_runtime(flatpak_arch)
+    prelude = f"set -e; echo '+ the pinned commits'; flatpak list --user --arch={flatpak_arch} --columns=ref,active; "
+    return in_builder(flatpak_arch, prelude + script, docker_args).returncode
+
+
+def runtime_copy(flatpak_arch: str, push: bool) -> int:
+    """Writes the copies runtime.pins' lines still lack (ADR 0139 decision 2). A tag names its commit, so one that is
+    there is never written again."""
+    docker_platform = FLATPAK_ARCHES[flatpak_arch][0]
+    lacking = []
+    for ref, commit in runtime_pins(flatpak_arch).items():
+        # not `docker manifest inspect`: it answers "no such manifest" for a copy in a registry without TLS
+        seen = subprocess.run(["docker", "buildx", "imagetools", "inspect", copy_image(flatpak_arch, ref, commit)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        if seen.returncode:  # an unreadable one too: GHCR refuses to say whether a package exists; the push then says
+            why = (seen.stderr.strip().splitlines() or ["no answer"])[-1]
+            print(f"veyq: no copy of {ref} ({why})", flush=True)
+            lacking.append((ref, commit))
+    if not lacking:
+        print(f"veyq: every {flatpak_arch} pin has its copy in {RUNTIME_COPY}", flush=True)
+        return 0
+    FLATPAK_OUT.mkdir(parents=True, exist_ok=True)
+    build_builder(flatpak_arch)
+    install_runtime(flatpak_arch)
+    for ref, commit in lacking:
+        ident, branch = ref.split("//")
+        image = copy_image(flatpak_arch, ref, commit)
+        kind = "" if ident in FLATPAK_APP_REFS else "--runtime "
+        with tempfile.TemporaryDirectory(dir=FLATPAK_OUT) as tmp:
+            rc = in_builder(flatpak_arch, f"flatpak build-bundle {kind}--arch={flatpak_arch} /root/.local/share/flatpak/repo "
+                            f"/veyq/copy/{RUNTIME_BUNDLE} {ident} {branch}", ["-v", f"{tmp}:/veyq/copy", "--network", "none"]).returncode
+            if rc:
+                return rc
+            (Path(tmp) / "Containerfile").write_text(f"FROM scratch\nCOPY {RUNTIME_BUNDLE} /{RUNTIME_BUNDLE}\n")
+            run("docker", "build", "--platform", docker_platform, "--provenance=false",
+                "--label", "org.opencontainers.image.source=https://github.com/raddatzk/veyq",
+                "--label", f"org.opencontainers.image.description={ident} {branch} ({flatpak_arch}) as Flathub served it, for veyq's builds",
+                "-t", image, "-f", str(Path(tmp) / "Containerfile"), tmp)
+        if push:
+            run("docker", "push", image)
+        print(f"veyq: {'pushed' if push else 'made'} {image}", flush=True)
+    return 0
 
 
 def arch() -> tuple[str, str]:
@@ -727,6 +833,9 @@ def main() -> None:
     f.add_argument("--arch", choices=sorted(FLATPAK_ARCHES), help="default: this host's architecture")
     f.add_argument("--prebuilt", action="store_true", help="take the library and sources `inputs` left in this tree")
     f.add_argument("--smoke", action="store_true", help="install the bundle, start it headless to its sign-in, uninstall")
+    c = verbs.add_parser("runtime-copy", help="write our copy of the runtimes runtime.pins names, where one is missing")
+    c.add_argument("--arch", choices=sorted(FLATPAK_ARCHES), help="default: this host's architecture")
+    c.add_argument("--push", action="store_true", help="push the images (a `docker login` that may write)")
     i = verbs.add_parser("inputs", help="the release libraries and the generated sources, alone (CI's app-inputs)")
     i.add_argument("--arch", choices=sorted(FLATPAK_ARCHES), action="append", help="repeatable; default: both")
     args = parser.parse_args()
@@ -745,6 +854,8 @@ def main() -> None:
     if args.verb == "flatpak":
         sys.exit(flatpak(args.arch or {"linux/arm64": "aarch64", "linux/amd64": "x86_64"}[arch()[0]], args.prebuilt,
                          args.smoke))
+    if args.verb == "runtime-copy":
+        sys.exit(runtime_copy(args.arch or {"linux/arm64": "aarch64", "linux/amd64": "x86_64"}[arch()[0]], args.push))
     if args.verb == "test":
         sys.exit(test(args.tests, args.prebuilt))
     if args.verb == "test-inputs":

@@ -36,7 +36,10 @@ the code*, changes/README.md):
      1) it pins the manifest's `runtime` and `sdk` at the manifest's `runtime-version` and every `sdk-extensions`
      entry; every source of every module that is fetched by `url` carries a `sha256`; and the `Containerfile` beside it
      builds `FROM` an image pinned by digest — the same rule `validate_image_pins.py` holds tree-wide, held here too
-     so the Flatpak's build cannot lose it to a rename.
+     so the Flatpak's build cannot lose it to a rename. And a moved pin gets its copy: `.github/workflows/flatpak-runtime.yml`
+     runs `run.py runtime-copy --push` on a push to main whose `paths` name that `runtime.pins` — Flathub deletes a
+     commit after about ten days (measured 2026-12-16: a pin a month old answered 404), so a pin nobody copied is a
+     build that breaks by itself.
 
 **The defect that bought it.** Live when this guard was written (2026-09-27, cr-build-inputs-pinned): the npm
 wrapper downloaded the generator JAR with no checksum and ran any file already in its storage dir, the wrapper
@@ -324,6 +327,7 @@ def check_webp_encoder(files: list[str]) -> None:
             fail(f"{rel} is part of the encoder's output and no `sha256` line of {WEBP_PIN} pins it")
 
 
+RUNTIME_COPY_WORKFLOW = ".github/workflows/flatpak-runtime.yml"
 FLATPAK_ARCHES = ("aarch64", "x86_64")
 PIN_LINE = re.compile(r"^(?P<id>[A-Za-z0-9_.-]+)/(?P<arch>[a-z0-9_]+)/(?P<branch>[A-Za-z0-9_.-]+) (?P<commit>\S+)$")
 FROM_DIGEST = re.compile(r"^\S+@sha256:[0-9a-f]{64}$")
@@ -394,6 +398,15 @@ def check_flatpak(files: list[str]) -> None:
         for where, source in fetched_sources(doc.get("modules"), rel):
             if "url" in source and not HEX64.match(str(source.get("sha256", ""))):
                 fail(f"{where}: the source {source['url']} is fetched without a 64-hex `sha256`")
+        copied = ROOT / RUNTIME_COPY_WORKFLOW
+        flow = (yaml.safe_load(copied.read_text()) or {}) if RUNTIME_COPY_WORKFLOW in files else {}
+        push = (flow.get(True) or flow.get("on") or {}).get("push") or {}  # YAML 1.1 reads a bare `on` as true
+        steps = [str(s.get("run") or "") for j in (flow.get("jobs") or {}).values() for s in j.get("steps") or []]
+        if pins_rel not in (push.get("paths") or []) or "main" not in (push.get("branches") or []):
+            fail(f"{RUNTIME_COPY_WORKFLOW} does not run on a push to main that changes {pins_rel} — a moved pin would "
+                 f"have no copy, and Flathub deletes its commit after about ten days")
+        if not any("run.py runtime-copy" in run and "--push" in run for run in steps):
+            fail(f"{RUNTIME_COPY_WORKFLOW} runs no `run.py runtime-copy --push` — nothing writes the copies of {pins_rel}")
         container = f"{here}/Containerfile"
         froms = re.findall(r"^\s*FROM\s+(\S+)", (ROOT / container).read_text(), re.MULTILINE | re.IGNORECASE) \
             if container in files else []

@@ -1378,6 +1378,14 @@ if workflow_doc:
     # — never a pull request, never a local run. The set is derived from what the steps DO — a login or build-push
     # action, or a `run:` that pushes, logs in, signs or attests — never listed, so a write added to any job is held
     # without anyone remembering to add it here. A job answers to its own file's gate (gate_of).
+    # A login that can write nothing is none: the job's own permissions, stated on it, grant no write, and the password
+    # is its own token — `flatpak` reads our private copy of the runtimes in a pull request too (ADR 0139 decision 2).
+    def read_only_login(job: dict, step: dict) -> bool:
+        perms = job.get("permissions")
+        password = re.sub(r"\s", "", str((step.get("with") or {}).get("password") or ""))
+        return isinstance(perms, dict) and all(str(v) in ("read", "none") for v in perms.values()) \
+            and password in ("${{secrets.GITHUB_TOKEN}}", "${{github.token}}")
+
     registry_writes = 0
     for job_name, job in sorted(jobs.items()):
         if not isinstance(job, dict) or job_name == RETENTION_JOB:
@@ -1387,7 +1395,7 @@ if workflow_doc:
         for step in job_steps(workflow_doc, job_name):
             uses = str(step.get("uses") or "")
             writes = []
-            if uses.startswith("docker/login-action@"):
+            if uses.startswith("docker/login-action@") and not read_only_login(job, step):
                 writes.append("logs in to a registry")
             if uses.startswith("docker/build-push-action@"):
                 push = (step.get("with") or {}).get("push")

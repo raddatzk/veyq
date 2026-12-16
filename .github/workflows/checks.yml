@@ -1979,6 +1979,7 @@ jobs:
       - app-inputs
     permissions:
       contents: read
+      packages: read # our copy of the runtimes
     strategy:
       fail-fast: false
       matrix:
@@ -2012,6 +2013,14 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
           df -h /
 
+      # Our copy of the runtimes is private (flatpak-runtime.yml). A fork's run that may not read it builds from Flathub.
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       # `run.py flatpak` in the pinned builder container (privileged: bubblewrap) against the runtime, SDK and Rust
       # extension at runtime.pins' commits: appstreamcli, flatpak-builder (clippy, the tests and the release build in
       # the SDK), flatpak-builder-lint's manifest and repo checks, the bundle; `--smoke` installs it and starts it
@@ -2019,6 +2028,7 @@ jobs:
       - name: Build, lint, install and smoke-start the Flatpak
         env:
           ARCH: ${{ matrix.arch }}
+          VEYQ_RUNTIME_COPY: ghcr.io/${{ github.repository_owner }}/veyq-flatpak-runtime
         run: python3 src/mobile/linux/run.py flatpak --arch "$ARCH" --prebuilt --smoke
 
       - name: Keep the bundle

@@ -41,7 +41,14 @@ What constrains the choice:
    (`src/mobile/linux/flatpak/runtime.pins`) names, per architecture, the commit of the Platform, the Sdk and the Rust
    extension a build installs (`flatpak update --commit=`), and a guard holds the two together
    (`validate_build_input_pins.py`). **Flathub keeps a commit for about ten days only** (measured 2026-12-16: a pin a month
-   old answered 404), so the pins as they are hold a build for that long; how they last is open (inbox #1448). A person's machine runs whatever commit of branch 51 Flathub serves — the runtime's
+   old answered 404), so **we keep a copy of what we pin** (owner 2026-12-16): one image per ref and commit in our
+   registry, `veyq-flatpak-runtime:<id>-<arch>-<commit>`, holding a Flatpak bundle of 90 to 560 MB, which
+   `flatpak-runtime.yml` writes when the pin file changes on `main`. A build takes a ref from the copy, and from Flathub
+   where it cannot read one. Either way the pinned commit is the proof: it is the hash over the content, and flatpak
+   refused a bundle forged under its true commit (measured 2026-12-16), so the copy carries no signature. The package is
+   **private**: public, we would be handing out GNOME's binaries, with what their licences ask of a distributor. So
+   whoever cannot read it, a fork or a self-builder, builds a commit older than about ten days only with the pins moved.
+   Rejected: moving the pins every week, which leaves every older commit of ours unbuildable too. A person's machine runs whatever commit of branch 51 Flathub serves — the runtime's
    ABI is stable within a branch; moving to 52 is a pin bump, done when 51 nears its end of life.
 
 3. **The sandbox gets the least that works.** `--share=network` (the API and the store's URLs); `--socket=wayland`,
