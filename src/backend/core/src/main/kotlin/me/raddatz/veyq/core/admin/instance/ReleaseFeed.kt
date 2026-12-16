@@ -2,6 +2,7 @@ package me.raddatz.veyq.core.admin.instance
 
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
+import org.jboss.logging.Logger
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URI
@@ -88,30 +89,52 @@ sealed class ReleaseFeed(protected val http: BoundedGet) {
     }
 
     /**
-     * The published GitHub Releases: the REST API's list (newest first, one page) and each release's `manifest.json`
-     * asset, which the download URL redirects to. The default source; [GitHub.DEFAULT] is veyq's own repository.
+     * The published GitHub Releases: the REST API's list (newest first, read page by page) and each release's
+     * `manifest.json` asset, which the download URL redirects to. The default source: [DEFAULT_LISTING] is veyq's own
+     * repository.
+     *
+     * **In pages, because the list only grows:** an entry carries its notes and every asset, 20–24 KB for a release of
+     * ten assets (measured 2026-12-16), so any cap on the whole list is a date on which the check falls silent. Only an
+     * empty page ends the list. A page that holds no server release does not: other tags share the list.
      */
     class GitHub(private val listing: URI, private val downloads: URI, http: BoundedGet) : ReleaseFeed(http) {
 
         override fun list(): List<ListedRelease> {
-            val doc = http.json(http.get(listing, MAX_LISTING_BYTES, GITHUB_ACCEPT), "the GitHub release list")
-            if (!doc.isArray) throw ReleaseSourceException("the GitHub release list is not an array")
-            return doc.mapNotNull { entry ->
-                if (!entry.isObject) throw ReleaseSourceException("the GitHub release list holds something that is not a release")
-                val tag = entry.text("tag_name")
-                val draft = entry.get("draft")?.takeIf { it.isBoolean }?.booleanValue() ?: false
-                val prerelease = entry.get("prerelease")?.takeIf { it.isBoolean }?.booleanValue()
-                    ?: throw ReleaseSourceException("the GitHub release $tag has no boolean `prerelease`")
-                val published = entry.get("published_at")?.takeIf { it.isTextual }?.asText()
-                if (draft || published == null) return@mapNotNull null
-                val date = try {
-                    Instant.parse(published).atZone(ZoneOffset.UTC).toLocalDate()
-                } catch (e: DateTimeParseException) {
-                    throw ReleaseSourceException("the GitHub release $tag has no readable `published_at`", e)
-                }
-                ReleaseVersion.parse(tag.removePrefix("v").takeIf { tag.startsWith("v") })
-                    ?.let { ListedRelease(tag, PublishedRelease(it, date), prerelease) }
+            val listed = mutableListOf<ListedRelease>()
+            for (number in 1..MAX_PAGES) {
+                val page = page(number)
+                // A release published while the list is read moves the last entries onto the next page, listed twice.
+                if (page.isEmpty) return listed.distinctBy { it.tag }
+                listed += page.mapNotNull(::release)
             }
+            // What was read is the newest, so it is used: refusing it would end the notices for good.
+            log.infof("The GitHub release list goes on past %d pages; the older releases are not read.", MAX_PAGES)
+            return listed.distinctBy { it.tag }
+        }
+
+        private fun page(number: Int): JsonNode {
+            val uri = URI.create("$listing?per_page=$PAGE_SIZE&page=$number")
+            val doc = http.json(http.get(uri, MAX_PAGE_BYTES, GITHUB_ACCEPT), "the GitHub release list")
+            if (!doc.isArray) throw ReleaseSourceException("the GitHub release list is not an array")
+            return doc
+        }
+
+        /** The release [entry] is, or null for a draft and for a tag that is no `v<major>.<minor>`. */
+        private fun release(entry: JsonNode): ListedRelease? {
+            if (!entry.isObject) throw ReleaseSourceException("the GitHub release list holds something that is not a release")
+            val tag = entry.text("tag_name")
+            val draft = entry.get("draft")?.takeIf { it.isBoolean }?.booleanValue() ?: false
+            val prerelease = entry.get("prerelease")?.takeIf { it.isBoolean }?.booleanValue()
+                ?: throw ReleaseSourceException("the GitHub release $tag has no boolean `prerelease`")
+            val published = entry.get("published_at")?.takeIf { it.isTextual }?.asText()
+            if (draft || published == null) return null
+            val date = try {
+                Instant.parse(published).atZone(ZoneOffset.UTC).toLocalDate()
+            } catch (e: DateTimeParseException) {
+                throw ReleaseSourceException("the GitHub release $tag has no readable `published_at`", e)
+            }
+            return ReleaseVersion.parse(tag.removePrefix("v").takeIf { tag.startsWith("v") })
+                ?.let { ListedRelease(tag, PublishedRelease(it, date), prerelease) }
         }
 
         override fun unscheduled(tag: String): Boolean =
@@ -119,9 +142,20 @@ sealed class ReleaseFeed(protected val http: BoundedGet) {
 
         companion object {
             /** veyq's own releases — the default source, as `veyqctl`'s (ADR 0096 decision 3). */
-            val DEFAULT_LISTING: URI = URI.create("https://api.github.com/repos/raddatzk/veyq/releases?per_page=100")
+            val DEFAULT_LISTING: URI = URI.create("https://api.github.com/repos/raddatzk/veyq/releases")
             val DEFAULT_DOWNLOADS: URI = URI.create("https://github.com/raddatzk/veyq/releases/download/")
+
+            /** With [MAX_PAGES], the newest 1000 releases, as far as `veyqctl` reads. */
+            const val PAGE_SIZE = 25
+
+            /** One request each, and GitHub answers 60 an hour to an anonymous address, which `veyqctl` may share. */
+            const val MAX_PAGES = 40
+
+            /** About 600 KB today; the rest is room for longer notes and more assets a release. */
+            const val MAX_PAGE_BYTES = 2 shl 20
+
             private const val GITHUB_ACCEPT = "application/vnd.github+json"
+            private val log = Logger.getLogger(GitHub::class.java)
         }
     }
 
@@ -140,7 +174,7 @@ sealed class ReleaseFeed(protected val http: BoundedGet) {
             ?: throw ReleaseSourceException("`$tag` is not a release tag")
 
     companion object {
-        /** A list of a few hundred releases is tens of KiB; a MiB is far past any honest one. */
+        /** A mirror's `releases.json`: about 100 bytes a release, so a MiB is far past any honest one. */
         const val MAX_LISTING_BYTES = 1 shl 20
 
         /** A manifest is a few hundred bytes. */
@@ -153,23 +187,36 @@ sealed class ReleaseFeed(protected val http: BoundedGet) {
  * (GitHub's asset download is one) but never from `https` to `http` (the JDK's `NORMAL`). The whole exchange — connect,
  * headers and body — must finish within twice the timeout, and the body is collected only up to `cap` bytes: a byte
  * more cancels the stream, so neither a slow nor an endless answer can hold the check longer or cost more than that.
+ * How many requests a check makes is the source's answer, so one check asks through [within], which bounds them together.
  */
-class BoundedGet(private val timeout: Duration) {
-    private val client: HttpClient = HttpClient.newBuilder()
-        .connectTimeout(timeout)
-        .followRedirects(HttpClient.Redirect.NORMAL)
-        .build()
+class BoundedGet private constructor(private val timeout: Duration, private val client: HttpClient, private val whole: Whole?) {
+    /** The bound on every request of one check together: [total] from when it was set, ending at [endNanos]. */
+    private class Whole(val total: Duration, val endNanos: Long)
+
     private val mapper = ObjectMapper()
 
+    constructor(timeout: Duration) : this(
+        timeout,
+        HttpClient.newBuilder().connectTimeout(timeout).followRedirects(HttpClient.Redirect.NORMAL).build(),
+        null,
+    )
+
+    /** The same client for one check that starts now: all its requests together must finish within [total]. */
+    fun within(total: Duration): BoundedGet = BoundedGet(timeout, client, Whole(total, System.nanoTime() + total.toNanos()))
+
     fun get(uri: URI, cap: Int, accept: String = "application/json"): ByteArray {
+        val exchangeNanos = timeout.toNanos() * 2
+        val leftNanos = whole?.let { it.endNanos - System.nanoTime() } ?: Long.MAX_VALUE
+        if (leftNanos <= 0) throw outOfTime(uri, null)
         val request = HttpRequest.newBuilder(uri).timeout(timeout).header("Accept", accept).GET().build()
         val exchange = client.sendAsync(request) { info ->
             if (info.statusCode() == 200) CappedBody(cap) else HttpResponse.BodySubscribers.replacing(ByteArray(0))
         }
         val response = try {
-            exchange.get(timeout.toMillis() * 2, TimeUnit.MILLISECONDS)
+            exchange.get(minOf(exchangeNanos, leftNanos), TimeUnit.NANOSECONDS)
         } catch (e: TimeoutException) {
             exchange.cancel(true)
+            if (leftNanos < exchangeNanos) throw outOfTime(uri, e)
             throw ReleaseSourceException("$uri did not answer within ${timeout.toMillis() * 2} ms", e)
         } catch (e: ExecutionException) {
             val cause = e.cause
@@ -183,6 +230,9 @@ class BoundedGet(private val timeout: Duration) {
         if (response.statusCode() != 200) throw ReleaseSourceException("$uri answered ${response.statusCode()}")
         return response.body()
     }
+
+    private fun outOfTime(uri: URI, cause: Throwable?) =
+        ReleaseSourceException("the whole check did not finish within ${whole?.total?.toMillis()} ms, at $uri", cause)
 
     fun json(body: ByteArray, what: String): JsonNode = try {
         mapper.readTree(body) ?: throw ReleaseSourceException("$what is empty")

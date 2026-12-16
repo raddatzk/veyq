@@ -12,7 +12,7 @@ acceptanceCriteria:
       names the running release; the comparison is local.
     coverage:
       backend:
-        unit: [ReleaseFeedTest.theGitHubListSkipsDraftsAndKeepsThePublishedDay, ReleaseFeedTest.theGitHubManifestIsFollowedThroughItsRedirect, ReleaseFeedTest.aMirrorIsReadInTheProducersLayout, ReleaseFeedTest.aTagThatIsNoReleaseNeverReachesAPath]
+        unit: [ReleaseFeedTest.theGitHubListSkipsDraftsAndKeepsThePublishedDay, ReleaseFeedTest.aGitHubListFarOverOneAnswersCapIsReadPageByPage, ReleaseFeedTest.aPageWithoutAnyServerReleaseHidesNoneBehindIt, ReleaseFeedTest.aReleasePublishedWhileTheListIsReadIsListedOnce, ReleaseFeedTest.anEndlessGitHubListIsReadUpToItsLastPageAndItsNewestReleasesKept, ReleaseFeedTest.theGitHubManifestIsFollowedThroughItsRedirect, ReleaseFeedTest.aMirrorIsReadInTheProducersLayout, ReleaseFeedTest.aTagThatIsNoReleaseNeverReachesAPath]
         integration: [ReleaseCheckSliceTest.aNewInstanceChecksTheGitHubReleasesByDefault, ReleaseCheckSliceTest.theRequestNamesNoRelease, ReleaseCheckStampedSliceTest.theScheduledRunAsksTheSourceWithTheInstancesOwnRelease, ReleaseCheckSliceTest.unstampedRunMakesNoRequest, ReleaseCheckSliceTest.aSnapshotMakesNoRequest]
   - id: the-check-can-be-switched-off-and-pointed-elsewhere
     text: >-
@@ -26,7 +26,7 @@ acceptanceCriteria:
       the console shows when the last check succeeded.
     coverage:
       backend:
-        unit: [ReleaseFeedTest.aStatusOtherThan200IsAFailedRead, ReleaseFeedTest.aSlowAnswerIsAFailedRead, ReleaseFeedTest.anAnswerOverItsCapIsAFailedReadAndOneAtItIsNot, ReleaseFeedTest.aListOfTheWrongShapeIsAFailedRead, ReleaseFeedTest.aManifestThatNamesAnotherReleaseIsAFailedRead]
+        unit: [ReleaseFeedTest.aStatusOtherThan200IsAFailedRead, ReleaseFeedTest.aSlowAnswerIsAFailedRead, ReleaseFeedTest.anAnswerOverItsCapIsAFailedReadAndOneAtItIsNot, ReleaseFeedTest.aGitHubPageOverItsCapIsAFailedRead, ReleaseFeedTest.pagesThatTogetherOutlastTheWholeChecksTimeAreAFailedRead, ReleaseFeedTest.aListOfTheWrongShapeIsAFailedRead, ReleaseFeedTest.aManifestThatNamesAnotherReleaseIsAFailedRead]
         integration: [ReleaseCheckSliceTest.aServerErrorLeavesTheNoticesAndTheLastSuccess, ReleaseCheckSliceTest.aSlowSourceLeavesTheNoticesAndTheLastSuccess, ReleaseCheckSliceTest.anOversizedAnswerLeavesTheNoticesAndTheLastSuccess, ReleaseCheckSliceTest.aMalformedAnswerLeavesTheNoticesAndTheLastSuccess]
   - id: a-newer-release-is-noticed-in-the-console
     text: >-
