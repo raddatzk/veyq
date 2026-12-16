@@ -121,7 +121,8 @@ interface VeyqConfig {
         fun every(): Duration
 
         /** How long one request to the source may take, connecting and reading. A source slower than this is a
-         *  failed check, logged and retried at the next run; nothing waits on it. */
+         *  failed check, logged and retried at the next run; nothing waits on it. The requests of one check together
+         *  get thirty times this (`ReleaseCheck`). */
         @WithDefault("PT10S")
         fun timeout(): Duration
     }

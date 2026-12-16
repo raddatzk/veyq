@@ -31,6 +31,11 @@ Releases, or the operator's mirror) and compares them with its own `VEYQ_VERSION
 and names no version, so the source learns that this address polls veyq — not which release it runs. The switch and
 the source are instance settings in admin-web ([ADR 0089](0089-instance-settings-live-in-admin-web-the-environment-only-bootstraps.md)).
 A failed check is logged and a later run retries it; it never blocks anything.
+The GitHub list is read in pages, newest first, until an empty one: it grows with every release and holds other tags
+than `v<major>.<minor>`, which are skipped and end nothing. Each page has a size cap, the pages are bounded at the newest
+1000 releases, and one time bound covers all requests of a check (`ReleaseFeed`, `ReleaseCheck`). Until 2026-12-16 it was
+one request under a 1 MiB cap, which the list would have passed near its 44th release (measured: 426,491 bytes for 18),
+every check failing from then on.
 
 **2. What it finds is a notice, never an action.** Nothing is pulled; upgrading stays `veyqctl`'s, by hand. A forged
 release list can at worst produce a false notice. admin-web shows, and the mail of decision 4 sends:
@@ -91,6 +96,9 @@ without it.
 - **The GitHub source needs a published manifest.** It reads each candidate major's `manifest.json` release asset,
   which a release's publish uploads ([ADR 0096](0096-veyqctl-manages-an-instance-from-immutable-releases.md) decision
   3); without one, a new major on GitHub is a failed check.
+- **Past 1000 releases the oldest are not read.** The newest still are, so a newer release is always found; an instance
+  that far behind may be told of a new major by a later release than its first, and so of a later window end. Reading all
+  would pass GitHub's 60 anonymous requests an hour; failing instead would end every notice.
 - **A second server-held mail secret**, the instance's own; tenant mail still has no instance-wide one
   (ADR 0048 § 4).
 - **The window reminders count only once a store-shipped client exists.** The web client and admin-web always match

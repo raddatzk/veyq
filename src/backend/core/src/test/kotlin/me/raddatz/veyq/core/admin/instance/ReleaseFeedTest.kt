@@ -31,19 +31,20 @@ class ReleaseFeedTest {
     @AfterEach
     fun stop() = source.close()
 
-    private fun github() = ReleaseFeed.GitHub(URI.create("${source.base}/repos/raddatzk/veyq/releases?per_page=100"), URI.create("${source.base}/dl/"), http)
+    private fun github(http: BoundedGet = this.http) =
+        ReleaseFeed.GitHub(URI.create("${source.base}$LISTING"), URI.create("${source.base}/dl/"), http)
 
     @Test
     fun theGitHubListSkipsDraftsAndKeepsThePublishedDay(): Unit {
-        source.json(
-            "/repos/raddatzk/veyq/releases",
-            """[
-              {"tag_name":"v2.1","published_at":"2027-05-20T23:30:00Z","prerelease":false,"draft":false,"assets":[]},
-              {"tag_name":"v2.0","published_at":"2027-05-01T08:00:00Z","prerelease":false,"draft":false},
-              {"tag_name":"v2.2","published_at":null,"prerelease":false,"draft":true},
-              {"tag_name":"v3.0-rc","published_at":"2027-06-01T08:00:00Z","prerelease":true,"draft":false},
-              {"tag_name":"v1.9","published_at":"2027-04-01T08:00:00Z","prerelease":true,"draft":false}
-            ]""",
+        source.github(
+            LISTING,
+            listOf(
+                """{"tag_name":"v2.1","published_at":"2027-05-20T23:30:00Z","prerelease":false,"draft":false,"assets":[]}""",
+                """{"tag_name":"v2.0","published_at":"2027-05-01T08:00:00Z","prerelease":false,"draft":false}""",
+                """{"tag_name":"v2.2","published_at":null,"prerelease":false,"draft":true}""",
+                """{"tag_name":"v3.0-rc","published_at":"2027-06-01T08:00:00Z","prerelease":true,"draft":false}""",
+                """{"tag_name":"v1.9","published_at":"2027-04-01T08:00:00Z","prerelease":true,"draft":false}""",
+            ),
         )
         val listed = github().list()
         assertEquals(
@@ -55,7 +56,63 @@ class ReleaseFeedTest {
             listed,
             "a draft is skipped, a tag that is no release number is skipped, a prerelease is listed as one",
         )
-        assertTrue(source.seen.single().headers.any { it.equals("Accept: application/vnd.github+json", ignoreCase = true) })
+        assertTrue(source.seen.all { seen -> seen.headers.any { it.equals("Accept: application/vnd.github+json", ignoreCase = true) } })
+    }
+
+    /** The list outgrew one capped answer once: 24 KB a release reached the MiB near the 44th. */
+    @Test
+    fun aGitHubListFarOverOneAnswersCapIsReadPageByPage(): Unit {
+        val entries = (120 downTo 1).map { FakeReleaseSource.githubEntry("v1.$it", bytes = 24_000) }
+        assertTrue(entries.sumOf { it.length } > 2 * ReleaseFeed.MAX_LISTING_BYTES, "control: the whole list is far over one answer's cap")
+        source.github(LISTING, entries)
+
+        assertEquals((120 downTo 1).map { "v1.$it" }, github().list().map { it.tag })
+    }
+
+    @Test
+    fun aPageWithoutAnyServerReleaseHidesNoneBehindIt(): Unit {
+        val apps = (1..2 * ReleaseFeed.GitHub.PAGE_SIZE).map { FakeReleaseSource.githubEntry("android-v1.$it") }
+        source.github(LISTING, apps + FakeReleaseSource.githubEntry("v1.9") + FakeReleaseSource.githubEntry("v1.8"))
+
+        assertEquals(listOf("v1.9", "v1.8"), github().list().map { it.tag }, "two pages of app releases come first")
+    }
+
+    @Test
+    fun aReleasePublishedWhileTheListIsReadIsListedOnce(): Unit {
+        // The new release moves every entry down by one, so the next page starts with the one the last page ended on.
+        val tags = (60 downTo 1).map { "v1.$it" }
+        source.pages(LISTING) { number, size ->
+            val now = if (number == 1) tags else listOf("v1.61") + tags
+            FakeReleaseSource.Route(body = now.drop((number - 1) * size).take(size).joinToString(",", "[", "]") { FakeReleaseSource.githubEntry(it) }.toByteArray())
+        }
+
+        assertEquals(tags, github().list().map { it.tag })
+    }
+
+    @Test
+    fun anEndlessGitHubListIsReadUpToItsLastPageAndItsNewestReleasesKept(): Unit {
+        source.pages(LISTING) { number, _ -> FakeReleaseSource.Route(body = "[${FakeReleaseSource.githubEntry("v1.${1000 - number}")}]".toByteArray()) }
+
+        val listed = github().list()
+        assertEquals(ReleaseFeed.GitHub.MAX_PAGES, source.seen.size)
+        assertEquals((1..ReleaseFeed.GitHub.MAX_PAGES).map { "v1.${1000 - it}" }, listed.map { it.tag })
+    }
+
+    @Test
+    fun aGitHubPageOverItsCapIsAFailedRead(): Unit {
+        val cap = ReleaseFeed.GitHub.MAX_PAGE_BYTES
+        source.github(LISTING, listOf(FakeReleaseSource.githubEntry("v1.9", bytes = cap)))
+        val e = assertThrows<ReleaseSourceException> { github().list() }
+        assertTrue(e.message!!.contains("more than $cap bytes"), e.message)
+    }
+
+    /** Every page answers well within its own bound, the list never ends: only the bound on the whole check stops it. */
+    @Test
+    fun pagesThatTogetherOutlastTheWholeChecksTimeAreAFailedRead(): Unit {
+        source.pages(LISTING) { number, _ -> FakeReleaseSource.Route(body = "[${FakeReleaseSource.githubEntry("v1.$number")}]".toByteArray(), delayMs = 200) }
+        val e = assertThrows<ReleaseSourceException> { github(http.within(Duration.ofSeconds(1))).list() }
+        assertTrue(e.message!!.contains("the whole check"), e.message)
+        assertTrue(source.seen.size < ReleaseFeed.GitHub.MAX_PAGES, "stopped by time, not by the page bound")
     }
 
     @Test
@@ -127,5 +184,9 @@ class ReleaseFeedTest {
     fun aTagThatIsNoReleaseNeverReachesAPath(): Unit {
         assertThrows<ReleaseSourceException> { ReleaseFeed.Mirror(URI.create("${source.base}/m"), http).unscheduled("../etc") }
         assertTrue(source.seen.isEmpty(), "refused before any request")
+    }
+
+    private companion object {
+        const val LISTING = "/repos/raddatzk/veyq/releases"
     }
 }
