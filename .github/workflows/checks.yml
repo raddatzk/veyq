@@ -412,7 +412,7 @@ jobs:
     # `ANDROID_HOME`; measured 2026-11-22) and none of its tasks is in the graph, no device, no Xcode, no Kotlin/Native.
     # The one module left out is `:bridge`: its `jvmTest` reads the headers of the bridge's Linux and Windows libraries,
     # so it links them, and their C libraries are built on a Mac (core/sodium/build_libsodium.py builds Apple's slices
-    # too) — `app-inputs` runs it, where that toolchain already is. The live cases skip without `VEYQ_LIVE`. The budget
+    # too) — `core-test-binaries` runs it, where that toolchain already is. The live cases skip without `VEYQ_LIVE`. The budget
     # is an estimate until the first run replaces it: locally 3.9 min through scripts/run_pipeline.py, a fresh clone over
     # a warm Gradle cache, under a load of 13–25 (2026-11-23); a cold cache resolves every dependency first, as
     # `backend`'s first run did.
@@ -1894,9 +1894,9 @@ jobs:
   app-inputs:
     name: Desktop app inputs (macOS)
     runs-on: macos-latest
-    # 45 until the core's native tests joined (inbox #1102): their link of three targets took 9.6 min locally and the
-    # macOS tests' run 2.7, beside the inputs' 9.8 and the bridge's 1.7 (an estimate still: no CI run yet)
-    timeout-minutes: 60
+    # An estimate still: the first run (2026-12-16) was cancelled 38 min in, 36 of them this job's Linux half on a cold
+    # cache, the Windows half begun. The core's tests were steps of this job until then.
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
@@ -1923,18 +1923,44 @@ jobs:
           python3 src/mobile/linux/run.py inputs
           python3 src/mobile/windows/run.py inputs
 
-      # The bridge's own tests (inbox #1085): the wire, the dispatch and the headers of the Linux and Windows libraries
-      # it links — here, beside the toolchain the inputs just used, since `kotlin-core` runs on a JDK alone.
-      - name: Run the bridge's JVM tests
-        working-directory: src/mobile
-        run: ./gradlew --no-daemon :bridge:jvmTest
+      - name: Keep the inputs for the package builds
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-inputs
+          path: |
+            src/mobile/build/generated/
+            src/mobile/bridge/build/bin/linuxX64/releaseShared/libveyq.so
+            src/mobile/bridge/build/bin/linuxArm64/releaseShared/libveyq.so
+            src/mobile/bridge/build/bin/mingwX64/releaseShared/veyq.dll
+          if-no-files-found: error
+          retention-days: 3
 
-      # The core's native tests (inbox #1102): every core module's suite over libsodium, utf8proc and libwebp as each
-      # native target links them, and the cases only a native target has. macOS's run here, the one host that can;
-      # the Linux and Windows test binaries are linked here too — Kotlin/Native cross-compiles them beside the
-      # libraries the inputs just built, and no Linux arm64 or Windows host links Kotlin — and run by
-      # `kotlin-core-linux` and `kotlin-core-windows` on their own hosts. `--continue`: one module's red hides no
-      # other's.
+  # The core's native tests (inbox #1102): every core module's suite over libsodium, utf8proc and libwebp as each native
+  # target links them, and the cases only a native target has. In two jobs of their own beside `app-inputs`, so neither
+  # the packages wait for a test nor one job carries all three (from a fresh checkout macOS's alone took 23 min on a
+  # developer's Mac, the links 9.6 more; ADR 0156 decision log 79). This one runs macOS's and iOS's, on the one host
+  # that can; `--continue`: one module's red hides no other's.
+  core-apple:
+    name: Kotlin core tests on macOS and iOS
+    runs-on: macos-latest
+    timeout-minutes: 90 # an estimate until the first run replaces it
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # src/mobile's Gradle build compiles its JVM side for 21 (`jvmToolchain(21)`) and provisions no JDK itself.
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Validate the Gradle wrapper JAR
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
       - name: Run the core's macOS tests
         working-directory: src/mobile
         run: ./gradlew --no-daemon --continue macosArm64Test
@@ -1947,23 +1973,40 @@ jobs:
         working-directory: src/mobile
         run: ./gradlew --no-daemon --continue iosSimulatorArm64Test
 
+  # The Linux and Windows test binaries, linked here and run by `kotlin-core-linux` and `kotlin-core-windows` on their own
+  # hosts: Kotlin/Native cross-compiles them, and no Linux arm64 or Windows host links Kotlin.
+  core-test-binaries:
+    name: Kotlin core test binaries (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 90 # an estimate until the first run replaces it
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # src/mobile's Gradle build compiles its JVM side for 21 (`jvmToolchain(21)`) and provisions no JDK itself.
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Validate the Gradle wrapper JAR
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
       - name: Link the core's Linux and Windows test binaries
         run: |
           set -euo pipefail
           python3 src/mobile/linux/run.py test-inputs
           python3 src/mobile/windows/run.py test-inputs
 
-      - name: Keep the inputs for the package builds
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: app-inputs
-          path: |
-            src/mobile/build/generated/
-            src/mobile/bridge/build/bin/linuxX64/releaseShared/libveyq.so
-            src/mobile/bridge/build/bin/linuxArm64/releaseShared/libveyq.so
-            src/mobile/bridge/build/bin/mingwX64/releaseShared/veyq.dll
-          if-no-files-found: error
-          retention-days: 3
+      # The bridge's own tests (inbox #1085): the wire, the dispatch and the headers of the Linux and Windows libraries
+      # it links — here, beside the core just compiled for both, since `kotlin-core` runs on a JDK alone.
+      - name: Run the bridge's JVM tests
+        working-directory: src/mobile
+        run: ./gradlew --no-daemon :bridge:jvmTest
 
       # One artifact per host that runs them, each with Unicode's NormalizationTest.txt utf8proc's build fetched; the
       # paths below src/mobile/ are kept, so `run.py test --prebuilt` finds each binary where `test-inputs` linked it.
@@ -1997,9 +2040,9 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # The core's Linux tests (inbox #1102), each architecture on its own runner, natively: the binaries `app-inputs`
-  # linked, run by `run.py test --prebuilt` in the Fedora 44 container a developer runs them in — the wall clock in
-  # Europe/Berlin, the DeviceKeys contract over a real Secret Service (gnome-keyring-daemon on a session bus of its
+  # The core's Linux tests (inbox #1102), each architecture on its own runner, natively: the binaries
+  # `core-test-binaries` linked, run by `run.py test --prebuilt` in the Fedora 44 container a developer runs them in — the
+  # wall clock in Europe/Berlin, the DeviceKeys contract over a real Secret Service (gnome-keyring-daemon on a session bus of its
   # own), the Secret Service probe without a bus and without libsecret. Docker is the runner's. The budget is an
   # estimate until the first run replaces it (the same binaries' run on Windows took 2.7 min locally).
   kotlin-core-linux:
@@ -2007,7 +2050,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     needs:
-      - app-inputs
+      - core-test-binaries
     permissions:
       contents: read
     strategy:
@@ -2022,7 +2065,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Fetch the test binaries app-inputs linked
+      - name: Fetch the test binaries core-test-binaries linked
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: core-tests-linux-${{ matrix.arch }}
@@ -2031,7 +2074,7 @@ jobs:
       - name: Run the core's Linux tests
         run: python3 src/mobile/linux/run.py test --prebuilt
 
-  # The core's Windows tests (inbox #1102) on x64 Windows, the binaries `app-inputs` linked, run by `run.py test
+  # The core's Windows tests (inbox #1102) on x64 Windows, the binaries `core-test-binaries` linked, run by `run.py test
   # --prebuilt` with this runner as its Windows host (`local`), as `msix` builds there. `WallClockTest` reads the host's
   # own zone, which must be Berlin's: a GitHub runner's is UTC, so the job sets it first (its runner only, which is
   # thrown away after the job; a local run's zone is the developer's). The budget is an estimate until the first run
@@ -2041,14 +2084,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     needs:
-      - app-inputs
+      - core-test-binaries
     permissions:
       contents: read
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Fetch the test binaries app-inputs linked
+      - name: Fetch the test binaries core-test-binaries linked
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: core-tests-windows
@@ -2291,6 +2334,8 @@ jobs:
       - stack-upgrade
       - stack-restore
       - app-inputs
+      - core-apple
+      - core-test-binaries
       - kotlin-core-linux
       - kotlin-core-windows
       - flatpak
@@ -2316,6 +2361,8 @@ jobs:
       && (needs.stack-restore.result == 'success' || github.event_name == 'pull_request')
       && contains(fromJSON('["success", "skipped"]'), needs.stack-restore.result)
       && needs.app-inputs.result == 'success'
+      && needs.core-apple.result == 'success'
+      && needs.core-test-binaries.result == 'success'
       && needs.kotlin-core-linux.result == 'success'
       && needs.kotlin-core-windows.result == 'success'
       && needs.flatpak.result == 'success'

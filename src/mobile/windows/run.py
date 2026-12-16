@@ -11,10 +11,10 @@ Verbs:
                              `WallClockTest` (in the host's own zone, which must be Europe/Berlin's, W. Europe Standard
                              Time). `--tests` is Kotlin/Native's `--ktest_filter` pattern (`*LiveSignInTest*`). Its exit
                              code is the first red test binary's. `--prebuilt` runs the binaries `test-inputs` left in
-                             this tree instead of linking them (CI's `core-native-windows` job, after `app-inputs` on
+                             this tree instead of linking them (CI's `kotlin-core-windows` job, after `core-test-binaries` on
                              macOS; inbox #1102).
   test-inputs                what `test` links on this host, alone: every core module's Windows test binary, beside
-                             utf8proc's NormalizationTest.txt, at their paths in this tree. CI's `app-inputs` runs it
+                             utf8proc's NormalizationTest.txt, at their paths in this tree. CI's `core-test-binaries` runs it
                              and hands the files to `test --prebuilt`.
   bridge                     links the bridge's release DLL (`:bridge:linkReleaseSharedMingwX64`), checks its export
                              table on this host (`objdump -p`) — exactly bridge.h's six functions and Kotlin/Native's
@@ -341,7 +341,7 @@ def missing_test_inputs() -> list[Path]:
 
 
 def test_inputs() -> int:
-    """`test`'s part on this host, alone: every test module's Windows test binary linked (CI's `app-inputs`)."""
+    """`test`'s part on this host, alone: every test module's Windows test binary linked (CI's `core-test-binaries`)."""
     run("./gradlew", *(f"{p}:linkDebugTestMingwX64" for p, _ in test_modules()), cwd=repo_layout.MOBILE)
     if missing := missing_test_inputs():
         sys.exit(f"no {', '.join(map(str, missing))}")
@@ -1300,7 +1300,7 @@ def main() -> None:
     t = verbs.add_parser("test", help="link the core's Windows test binary and run it on the Windows host")
     t.add_argument("--tests", help="Kotlin/Native --ktest_filter pattern, e.g. '*LiveSignInTest*'")
     t.add_argument("--prebuilt", action="store_true", help="run the test binaries `test-inputs` left in this tree")
-    verbs.add_parser("test-inputs", help="link every core module's Windows test binary, alone (CI's app-inputs)")
+    verbs.add_parser("test-inputs", help="link every core module's Windows test binary, alone (CI's core-test-binaries)")
     verbs.add_parser("bridge", help="link the bridge's DLL, check its export table and run the C smoke on the Windows host")
     verbs.add_parser("build", help="generate the C#'s sources, gate the packages, build and test here and on the Windows host")
     r = verbs.add_parser("run", help="build the app, start it in the Windows host's logged-on session, hold the tunnel")

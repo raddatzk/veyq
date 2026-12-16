@@ -742,3 +742,14 @@ names were the implementation session's and are not kept.
     the executed cases of every `build/test-results/*/*.xml` the same by task, class, name and run/skip — jvmTest 1,808
     (40 skipped), macosArm64Test 1,419 — `:composition` 513 → 360 (JVM) and 473 → 343 (macOS), `:apps:memories` 308 → 433
     and 298 → 407, `:apps:depot` 45 → 60 and 38 → 53, `:apps:expenses` 136 → 149 and 46 → 52.
+79. **2026-12-16 — The core's native tests left `app-inputs` for two jobs of their own (amends 57 and 62).** The first
+    run on GitHub was 38 min into `app-inputs`' first step when it was cancelled — the Linux half of the packages'
+    inputs took 36, about 10 for both halves on the Mac — with the Windows half, the bridge's tests, macOS's, iOS's
+    and the links of the test binaries still to come, in a job of 60. Options: a longer budget alone (the packages
+    wait for every test, and a red test stops their build); two jobs, inputs and tests (macOS's tests from a fresh
+    checkout and the links are 33 min on the Mac before iOS's, so the second would meet the same wall); three. Chosen
+    the last: `app-inputs` builds what the packages need and nothing else, **`core-apple`** runs `macosArm64Test` and
+    `iosSimulatorArm64Test`, **`core-test-binaries`** links the Linux and Windows test binaries and runs
+    `:bridge:jvmTest` beside them, and `kotlin-core-linux` and `kotlin-core-windows` wait for it alone. `green` waits
+    on all of them. Cost: three macOS runners at once, each building the C libraries it needs. Each budget is 90 min,
+    an estimate until a run has finished.
