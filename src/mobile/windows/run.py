@@ -129,6 +129,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import contextlib
 import io
 import json
 import os
@@ -231,19 +232,24 @@ def scp_host() -> str:
     return SSH_TARGET.rpartition("@")[2]
 
 
+# The script's side of [powershell]'s secret: its one line of standard input, decoded.
+READ_SECRET = "[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadLine()))"
 LINE_BOUND = 8191 - len(r"C:\Windows\system32\cmd.exe /c ")  # an encoded command's longest line over ssh
 
 
-def powershell(script: str, forward: list[str] | None = None, quiet: bool = False) -> int:
+def powershell(script: str, forward: list[str] | None = None, quiet: bool = False, secret: str | None = None) -> int:
     """Runs [script] in PowerShell on the Windows host and streams what it prints, decoded from the console's code page.
+    [secret] reaches it on its standard input (READ_SECRET), never a file or a command line.
     The first connection after the host idled can time out once (ssh's 255 before anything ran): it is tried again."""
     encoded = base64.b64encode(("$ProgressPreference = 'SilentlyContinue'\n" + script).encode("utf-16-le")).decode()
+    # one ASCII line, whatever code page the console reads
+    given = None if secret is None else base64.b64encode(secret.encode()) + b"\n"
     if LOCAL:
         # no cmd.exe between: CreateProcess's line holds 32767 characters
         if not quiet:
             print(f"+ powershell <{len(script.splitlines())} lines>", flush=True)
         done = subprocess.run([POWERSHELL_EXE, "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                              input=given, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         sys.stdout.write(done.stdout.decode(CODE_PAGE, errors="replace").replace("\r\n", "\n"))
         sys.stdout.flush()
         return done.returncode
@@ -257,8 +263,13 @@ def powershell(script: str, forward: list[str] | None = None, quiet: bool = Fals
         if not quiet:
             print(f"+ ssh {SSH_TARGET} powershell <{len(script.splitlines())} lines>", flush=True)
         printed = False
-        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as p:
+        with subprocess.Popen(command, stdin=None if given is None else subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT) as p:
             assert p.stdout is not None
+            if given is not None and p.stdin is not None:
+                with contextlib.suppress(BrokenPipeError):  # a connection that failed: its exit code says so
+                    p.stdin.write(given)
+                    p.stdin.close()
             for line in p.stdout:
                 printed = True
                 sys.stdout.write(line.decode(CODE_PAGE, errors="replace").replace("\r\n", "\n"))
@@ -816,6 +827,7 @@ def sign_package(msix: PureWindowsPath, signed: PureWindowsPath, pfx: str) -> in
     VEYQ_MSIX_PFX_PASSWORD), or where it is empty with the host's development certificate, made and trusted there
     once — and holds the two block maps byte-identical (ADR 0139 decision 7)."""
     secrets: list[PureWindowsPath] = []
+    password: str | None = None
     if pfx:
         source = Path(pfx).expanduser().resolve()
         if not source.is_file():
@@ -823,16 +835,10 @@ def sign_package(msix: PureWindowsPath, signed: PureWindowsPath, pfx: str) -> in
         password = os.environ.get("VEYQ_MSIX_PFX_PASSWORD")
         if password is None:
             sys.exit("--sign <pfx> reads the PFX's password from VEYQ_MSIX_PFX_PASSWORD")
-        local = PACKAGE_OUT / "signer.password"
-        local.write_text(password, encoding="utf-8")
-        try:
-            copy_to([source], REMOTE_PACKAGE, as_name="signer.pfx")
-            copy_to([local], REMOTE_PACKAGE)
-        finally:
-            local.unlink(missing_ok=True)
-        secrets = [REMOTE_PACKAGE / "signer.pfx", REMOTE_PACKAGE / "signer.password"]
+        copy_to([source], REMOTE_PACKAGE, as_name="signer.pfx")
+        secrets = [REMOTE_PACKAGE / "signer.pfx"]
         signer = [
-            f"$password = Get-Content -Raw -Encoding UTF8 -Path {ps_quote(str(secrets[1]))}",
+            f"$password = {READ_SECRET}",
             f"& (Join-Path $tools 'signtool.exe') sign /q /fd SHA256 /f {ps_quote(str(secrets[0]))} /p $password {ps_quote(str(signed))}",
         ]
     else:
@@ -885,7 +891,7 @@ def sign_package(msix: PureWindowsPath, signed: PureWindowsPath, pfx: str) -> in
         "Write-Output ('veyq: signed; AppxBlockMap.xml byte-identical in both (sha256 ' + $maps[0] + ')')",
         "exit 0",
     ])
-    return powershell(script)
+    return powershell(script, secret=password)
 
 
 POWERSHELL_EXE = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"

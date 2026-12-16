@@ -179,7 +179,8 @@ def signer_id(der: bytes) -> tuple[bytes, bytes]:
 
 
 def thumbprint(der: bytes) -> str:
-    return hashlib.sha1(der).hexdigest().upper()
+    """Windows' own name for a certificate, to compare by eye; nothing here is decided by it."""
+    return hashlib.sha1(der, usedforsecurity=False).hexdigest().upper()
 
 
 def signers(p7x: bytes) -> list[tuple[bytes, bytes]]:
