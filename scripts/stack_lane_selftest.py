@@ -8,9 +8,10 @@
      measurement's and the profile's, each read back: a list that lost its tag is merged into the recipe's, and the run
      binds every address again;
   3. **a taken port names its holder** — a real listener: `ports_free` refuses and names this process; on Linux, where
-     all of 127.0.0.0/8 is local, a listener on 127.0.0.2 alone leaves `ports_free` green (the run does not bind there),
-     refuses a bind of 0.0.0.0, allows one of 127.0.0.1, and `port_holders` names it: the hosted runner's case
-     (actions/runner-images#15496).
+     all of 127.0.0.0/8 is local, a listener on 127.0.0.2 alone leaves `ports_free` green (the run does not bind there)
+     and the run's bind of 127.0.0.1 free, and `port_holders` names it: the hosted runner's case
+     (actions/runner-images#15496). That it refuses a bind of every address is the kernel's doing, recorded in the
+     overlay and not bound here: CodeQL flags a wildcard bind, and it would test none of this repository's code.
 
 What it cannot see: Compose and Docker, which read the tag and publish the ports — the lanes' run. `checks.yml`'s
 `guards` job runs it:
@@ -73,11 +74,11 @@ def listener(address: str) -> socket.socket:
     return held
 
 
-def binds(address: str, port: int) -> bool:
+def binds_loopback(port: int) -> bool:
     with socket.socket() as s:
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # as Docker binds
         try:
-            s.bind((address, port))
+            s.bind(("127.0.0.1", port))
         except OSError:
             return False
     return True
@@ -106,8 +107,7 @@ def holder_cases() -> None:
         port = held.getsockname()[1]
         lane.HOST_PORTS = (port,)
         check("a listener on 127.0.0.2 alone does not refuse the run", refusal() == "", refusal())
-        check("it refuses a bind of every address", not binds("0.0.0.0", port))
-        check("it allows the bind the run makes", binds("127.0.0.1", port))
+        check("it allows the bind the run makes", binds_loopback(port))
         said = lane.port_holders()
         check("the holder on 127.0.0.2 is named", f"127.0.0.2:{port}" in said and me in said, said)
 
