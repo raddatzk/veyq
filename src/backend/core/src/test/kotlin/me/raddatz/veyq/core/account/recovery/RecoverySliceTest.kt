@@ -412,12 +412,12 @@ class RecoverySliceTest {
         private val server = ServerSocket(port, 50, InetAddress.getByName("127.0.0.1"))
         private val accepted = java.util.concurrent.CopyOnWriteArrayList<Socket>()
         private val acceptor = Thread {
-            while (!server.isClosed) runCatching { accepted += server.accept() }
+            while (!server.isClosed) runCatching { server.accept() }.onSuccess { accepted += it }
         }.apply { isDaemon = true; start() }
 
         override fun close() {
             server.close()
-            accepted.forEach { runCatching { it.close() } }
+            accepted.forEach { it.close() }
             acceptor.join(1_000)
         }
     }

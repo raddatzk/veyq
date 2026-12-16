@@ -30,7 +30,7 @@ class MediaListQueryCountSliceTest {
         val (userId, scopeId) = seedMemberScope()
         val one = memoryWith(scopeId, 1)
         val sixty = memoryWith(scopeId, 60)
-        val list = { node: String, size: Int ->
+        fun list(node: String, size: Int) {
             given().header("Authorization", bearer(userId))
                 .`when`().get("/api/scopes/$scopeId/nodes/$node/media")
                 .then().statusCode(200).body("media.size()", equalTo(size))
@@ -44,7 +44,7 @@ class MediaListQueryCountSliceTest {
         val (userId, scopeId) = seedMemberScope()
         val one = memoryWith(scopeId, 1, trashed = true)
         val sixty = memoryWith(scopeId, 60, trashed = true)
-        val list = { node: String, size: Int ->
+        fun list(node: String, size: Int) {
             given().header("Authorization", bearer(userId)).queryParam("state", "trashed")
                 .`when`().get("/api/scopes/$scopeId/nodes/$node/media")
                 .then().statusCode(200).body("media.size()", equalTo(size))
@@ -58,7 +58,9 @@ class MediaListQueryCountSliceTest {
         val (userId, scopeId) = seedMemberScope()
         val one = share(userId, memoryWith(scopeId, 1))
         val sixty = share(userId, memoryWith(scopeId, 60))
-        val list = { shareId: String, size: Int -> ShareMediaRead.of(shareId).then().statusCode(200).body("media.size()", equalTo(size)) }
+        fun list(shareId: String, size: Int) {
+            ShareMediaRead.of(shareId).then().statusCode(200).body("media.size()", equalTo(size))
+        }
         list(one, 1)
         assertEquals(StatementCount.during { list(one, 1) }, StatementCount.during { list(sixty, 60) }, "share list")
     }

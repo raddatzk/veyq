@@ -80,7 +80,7 @@ class EmailConfirmationHandler(
     fun request(userId: String, tenant: ResolvedTenant?): ConfirmationRequestOutcome {
         if (tenant == null) return ConfirmationRequestOutcome.TenantNotFound
         // The gates and the mint commit in one short transaction; the send runs after it, outside any.
-        val minted = when (val gate = QuarkusTransaction.requiringNew().call<Gate> { gateAndMint(userId, tenant) }) {
+        val minted = when (val gate: Gate = QuarkusTransaction.requiringNew().call { gateAndMint(userId, tenant) }) {
             is Gate.Refused -> return gate.outcome
             is Gate.Minted -> gate
         }

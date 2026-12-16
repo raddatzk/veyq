@@ -245,12 +245,13 @@ class BlobBatchE2ETest {
         /**
          * Best-effort bucket create before the suite (on the bundled Garage the backend's store provisioner has
          * already created the configured bucket, `blobs` by default, on its first start; this is a safety net for
-         * a bare store where the key may create buckets). Swallows already-exists / no-permission.
+         * a bare store where the key may create buckets). Already-exists and no-permission are said, not thrown.
          */
         @JvmStatic
         @BeforeAll
         fun ensureBucket() {
             runCatching { devS3().use { it.createBucket { b -> b.bucket(bucket()) } } }
+                .onFailure { println("the bucket was not created, going on with what is there: $it") }
             // The store is a setting now (ADR 0089): an S3-compatible one, the secret sealed as the console seals it.
             StoreSettingFixtures.chooseS3Sealing(
                 secretKey = System.getenv("VEYQ_S3_SECRET_KEY") ?: DEV_SECRET,

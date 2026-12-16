@@ -340,7 +340,7 @@ class TenantHandler(
     }
 
     private fun <O> commitThenSend(mint: () -> MintResult<O>): O =
-        when (val r = QuarkusTransaction.requiringNew().call(mint)) {
+        when (val r: MintResult<O> = QuarkusTransaction.requiringNew().call(mint)) {
             is MintResult.Rejected -> r.outcome
             is MintResult.ToSend -> r.build(mailer.sendInvite(r.tenantId, r.domain, r.recipient, r.token, r.expiresAt))
         }
@@ -663,8 +663,8 @@ class TenantHandler(
             if (!store.isOwner(callerId, tenantId)) return@call LinkInviteOutcome.NotOwner
             // The tenant rotation's lock before the invite is read, as the mailed re-issue takes it.
             store.lockTenantScope(tenantId)
-            store.findPendingMemberInvite(tenantId, inviteId)?.takeIf { it.ownerEmail == null }
-                ?: return@call LinkInviteOutcome.InviteNotFound
+            val pending = store.findPendingMemberInvite(tenantId, inviteId)
+            if (pending == null || pending.ownerEmail != null) return@call LinkInviteOutcome.InviteNotFound
             linkKeyRefusal(callerId, tenantId, input)?.let { return@call it }
             val token = Tokens.random()
             when (val minted = store.reissueLinkInvite(tenantId, inviteId, Tokens.hash(token), input.expiresAt, inviteKey(callerId, input))) {

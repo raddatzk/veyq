@@ -43,6 +43,7 @@ import me.raddatz.veyq.core.sharing.SharingStore
 import io.quarkus.narayana.jta.QuarkusTransaction
 import jakarta.enterprise.context.ApplicationScoped
 import jakarta.transaction.Transactional
+import org.jboss.logging.Logger
 import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -135,7 +136,10 @@ class AuthorityOrderHandler(
             }
         }
         w.statements.forEach { mail.statementSent(it) }
-        if (w.order.caseId != null) runCatching { notices.mailUrgent(now) }
+        if (w.order.caseId != null) {
+            runCatching { notices.mailUrgent(now) }
+                .onFailure { logger.warn("the urgent new-case mail failed; the hourly cleanup retries it") }
+        }
         return OrderOutcome.Entered(QuarkusTransaction.requiringNew().call { view(w.order, contact()) })
     }
 
@@ -330,6 +334,7 @@ class AuthorityOrderHandler(
 
     companion object {
         private const val LIST_LIMIT = 500
+        private val logger: Logger = Logger.getLogger(AuthorityOrderHandler::class.java)
 
         /** The provision a removal order's statement relies on (DSA Art. 17(3)(d); the case is filed as terrorist content). */
         const val REMOVAL_PROVISION = "Regulation (EU) 2021/784, Art. 3 (removal order)"

@@ -161,17 +161,18 @@ class StoreHandler(
      * store already pending from an earlier boot is [StoreAdoption.RESUMED], for that worker to check again. Anything
      * the Server Owner saved, in use or pending, is never replaced.
      */
-    fun adoptBundled(): StoreAdoption =
-        QuarkusTransaction.requiringNew().call { adoptInTransaction() }.also {
-            when (it) {
-                StoreAdoption.ADOPTED -> {
-                    log.info("No store setting; adopting the bundled store and checking it.")
-                    pendingChanged()
-                }
-                StoreAdoption.RESUMED -> log.info("The bundled store is still pending from an earlier start; checking it again.")
-                StoreAdoption.NONE -> Unit
+    fun adoptBundled(): StoreAdoption {
+        val adoption: StoreAdoption = QuarkusTransaction.requiringNew().call { adoptInTransaction() }
+        when (adoption) {
+            StoreAdoption.ADOPTED -> {
+                log.info("No store setting; adopting the bundled store and checking it.")
+                pendingChanged()
             }
+            StoreAdoption.RESUMED -> log.info("The bundled store is still pending from an earlier start; checking it again.")
+            StoreAdoption.NONE -> Unit
         }
+        return adoption
+    }
 
     /** [adoptBundled]'s transaction, in the caller's: the condition is read again under the singleton lock, so a save
      *  of the Server Owner's that committed first wins. */

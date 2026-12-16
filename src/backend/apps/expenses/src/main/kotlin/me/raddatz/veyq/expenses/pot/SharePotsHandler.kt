@@ -87,7 +87,7 @@ class SharePotsHandler(
             ShareViewGate.RateLimited -> return SharePotListOutcome.RateLimited
         }
         if (nodeId !in viewable.liveNodeIds) return SharePotListOutcome.NotFound
-        NodeEntity.findById(nodeId)?.takeIf { it.kind == ExpensesNodeKinds.POT } ?: return SharePotListOutcome.NotFound
+        if (NodeEntity.findById(nodeId)?.kind != ExpensesNodeKinds.POT) return SharePotListOutcome.NotFound
         val rates = exchangeRateService(viewable.scopeId)
         val key = SharePotTags.Key(nodeId, items.revisions(nodeId), rates) // read before the rows ([SharePotTags])
         if (ifNoneMatch != null && tags.get(key) == ifNoneMatch) return SharePotListOutcome.NotModified

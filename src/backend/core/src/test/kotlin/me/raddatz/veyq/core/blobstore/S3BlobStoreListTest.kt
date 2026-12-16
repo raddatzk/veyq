@@ -14,7 +14,6 @@ import java.net.ServerSocket
 import java.net.URLDecoder
 import java.time.Instant
 import java.util.Collections
-import kotlin.concurrent.thread
 
 /**
  * [S3BlobStore.list] through the real AWS SDK against a raw HTTP stub — the mapping the reconcile trusts: the query it
@@ -120,7 +119,7 @@ class S3BlobStoreListTest {
     /** Answers every connection once with [status], an optional `Date`, and [body]; records each request line. */
     private fun serve(status: Int, date: String?, body: String) {
         server = ServerSocket(0)
-        thread(isDaemon = true) {
+        Thread {
             while (!server.isClosed) {
                 val socket = runCatching { server.accept() }.getOrNull() ?: break
                 socket.use { s ->
@@ -146,6 +145,6 @@ class S3BlobStoreListTest {
                     }
                 }
             }
-        }
+        }.apply { isDaemon = true; start() }
     }
 }
