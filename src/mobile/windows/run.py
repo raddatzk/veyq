@@ -153,6 +153,7 @@ import repo_layout  # noqa: E402
 
 sys.path.insert(0, str(repo_layout.MOBILE_CORE))
 import konan_toolchain  # noqa: E402
+import native_test_data  # noqa: E402
 
 VECTORS = ROOT / "contracts" / "crypto" / "vectors" / "v1.json"
 NORMALIZATION_TEST = repo_layout.MOBILE / "build" / "utf8proc" / "NormalizationTest.txt"
@@ -364,29 +365,12 @@ def test(pattern: str | None, prebuilt: bool = False) -> int:
     copy_to([VECTORS, NORMALIZATION_TEST], remote)
     for name, binary in binaries.items():
         copy_to([binary], remote / name)
-    # the QR reader's fixtures (QrFixtures, read through VEYQ_REPO_ROOT at their repository path)
-    qr_fixtures = "src/mobile/core/src/commonTest/resources/qr"
-    copy_to(sorted((ROOT / qr_fixtures).glob("*.pgm")), remote / "repo" / PureWindowsPath(qr_fixtures))
-    # and the search's vectors (SearchVectorsTest, ADR 0146 decision 1), read the same way
-    search_vectors = Path("contracts/platform/search/v1-vectors.json")
-    copy_to([ROOT / search_vectors], remote / "repo" / PureWindowsPath(search_vectors.parent))
-    # and the import's cases, the web's download and the archive's schema (ImportCasesTest, SubtreeImportTest,
-    # ZipReaderTest, ImportScreenTest; ADR 0152 decision 4), read the same way
-    for name in ("import-cases/cases.v1.json", "import-cases/web-download.zip", "veyq-subtree.schema.json"):
-        fixture = Path("contracts/export") / name
-        copy_to([ROOT / fixture], remote / "repo" / PureWindowsPath(fixture.parent))
-    # and the web's format vectors (ShownVectorsTest, ADR 0154 decision 5), read the same way
-    format_vectors = Path("src/mobile/words/format-vectors.json")
-    copy_to([ROOT / format_vectors], remote / "repo" / PureWindowsPath(format_vectors.parent))
-    # and the node tree's vectors (TreeVectorsTest), read the same way
-    tree_vectors = Path("contracts/platform/tree/v1-vectors.json")
-    copy_to([ROOT / tree_vectors], remote / "repo" / PureWindowsPath(tree_vectors.parent))
-    # and the node plans' vectors (PlanVectorsTest), read the same way
-    plan_vectors = Path("contracts/platform/plans/v1-vectors.json")
-    copy_to([ROOT / plan_vectors], remote / "repo" / PureWindowsPath(plan_vectors.parent))
-    # and the file facts' vectors (FileFactsVectorsTest), read the same way
-    file_vectors = Path("contracts/platform/files/v1-vectors.json")
-    copy_to([ROOT / file_vectors], remote / "repo" / PureWindowsPath(file_vectors.parent))
+    # what the tests read through VEYQ_REPO_ROOT, at its repository path
+    beside: dict[Path, list[Path]] = {}
+    for file in native_test_data.files(ROOT):
+        beside.setdefault(file.parent, []).append(file)
+    for folder, files in beside.items():
+        copy_to(files, remote / "repo" / PureWindowsPath(folder.relative_to(ROOT)))
     env = {"VEYQ_VECTORS": str(remote / VECTORS.name), "VEYQ_NORMALIZATION_TEST": str(remote / NORMALIZATION_TEST.name),
            "VEYQ_REPO_ROOT": str(remote / "repo")}
     forward: list[str] | None = None
@@ -400,11 +384,10 @@ def test(pattern: str | None, prebuilt: bool = False) -> int:
         *(f"$env:{k} = {ps_quote(v)}" for k, v in env.items()),
         # the zone WallClockTest reads, said before its verdict
         "Write-Output (\"windows zone: \" + (Get-TimeZone).Id)",
-        # each module's binary in turn; the first red one's exit code is the run's
+        # each module's binary in turn, every one whatever the one before said; the first red one's exit code is the run's
         "$code = 0",
-        *(line for name in binaries for line in (
-            f"if ($code -eq 0) {{ Write-Output '+ {name}'; & {ps_quote(str(remote / name / 'test.exe'))}{args}; $code = $LASTEXITCODE }}",
-        )),
+        *(f"Write-Output '+ {name}'; & {ps_quote(str(remote / name / 'test.exe'))}{args}; if ($code -eq 0) {{ $code = $LASTEXITCODE }}"
+          for name in binaries),
         f"Remove-Item -Force -ErrorAction SilentlyContinue -Path {ps_quote(str(secret))}",
         "exit $code",
     ])

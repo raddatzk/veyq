@@ -784,3 +784,12 @@ names were the implementation session's and are not kept.
     tests, whose two debug links ran beside the idle Gradle daemon of the step before (3.2 and 4.2 GB measured on a
     Mac; that memory was the cause is our reading, the log says only that the runner was shut down); the job now keeps
     no daemon. The macOS and iOS tests were green, 32 minutes.
+83. **2026-12-16 — The native tests' data is read from the tests, never listed (amends 62).** The first run of the
+    test binaries on GitHub's Linux and Windows hosts was red in the same 24 tests of `:core` on all three: each reads
+    a repository file that `run.py test` did not hand over. Both scripts kept a list by hand, and ten of today's
+    nineteen paths were in neither; Gradle's runs on a Mac read the whole tree and showed nothing.
+    `core/native_test_data.py` now derives the paths from the string literals of the tests Linux and Windows compile,
+    for both scripts. Both also run every module's binary and not only up to the first red one, which had hidden the
+    other modules' missing files. Measured with GitHub's own binaries: Linux arm64 in the container all five modules
+    green (1636 tests); Windows in the VM the 24 green and 9 others red, the cases over DPAPI and the credential
+    store, which that run's ssh logon was refused and GitHub's runner passes.

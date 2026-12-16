@@ -124,6 +124,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 import repo_layout  # noqa: E402
 
+sys.path.insert(0, str(repo_layout.MOBILE_CORE))
+import native_test_data  # noqa: E402
+
 HERE = repo_layout.MOBILE_LINUX
 IMAGE = "veyq-linux-dev"
 # The Linux app's id (ADR 0139 decision 12): its GApplication id, its D-Bus name, its Flatpak's id. Defined only there.
@@ -197,32 +200,17 @@ def test(pattern: str | None, prebuilt: bool = False) -> int:
         kexe = kexe_dir / "test.kexe"
         kexe.chmod(kexe.stat().st_mode | 0o111)
     build_image(docker_platform)
-    # each module's binary in turn, the first red one's exit code the run's
+    # each module's binary in turn, every one whatever the one before said; the first red one's exit code is the run's
     runner = repo_layout.MOBILE / "build" / "linux" / "test-modules.sh"
     runner.parent.mkdir(parents=True, exist_ok=True)
-    runner.write_text("#!/bin/bash\n" + "".join(f'echo "+ {m}"; /veyq/bin/{m}/test.kexe "$@" || exit $?\n' for m in kexe_dirs))
+    runner.write_text("#!/bin/bash\ncode=0\n" + "".join(
+        f'echo "+ {m}"; /veyq/bin/{m}/test.kexe "$@" || {{ rc=$?; [ $code -ne 0 ] || code=$rc; }}\n' for m in kexe_dirs) + "exit $code\n")
 
-    # the QR reader's fixtures (QrFixtures, read through VEYQ_REPO_ROOT at their repository path)
-    qr_fixtures = "src/mobile/core/src/commonTest/resources/qr"
-    # and the search's vectors (SearchVectorsTest, ADR 0146 decision 1), read the same way
-    search_vectors = "contracts/platform/search/v1-vectors.json"
-    # and the import's cases, the web's download and the manifest's schema (ImportFixtures, ZipReaderTest; ADR 0152 decision 4)
-    export_contracts = "contracts/export"
-    # and the web's format vectors (ShownVectorsTest, ADR 0154 decision 5), read the same way
-    format_vectors = "src/mobile/words/format-vectors.json"
-    # and the node tree's vectors (TreeVectorsTest), read the same way
-    tree_vectors = "contracts/platform/tree/v1-vectors.json"
-    # and the node plans' vectors (PlanVectorsTest), read the same way
-    plan_vectors = "contracts/platform/plans/v1-vectors.json"
-    # and the file facts' vectors (FileFactsVectorsTest), read the same way
-    file_vectors = "contracts/platform/files/v1-vectors.json"
+    # what the tests read through VEYQ_REPO_ROOT, at its repository path
     mounts = {**{d: f"/veyq/bin/{m}" for m, d in kexe_dirs.items()}, runner: "/veyq/run/test-modules.sh",
-              VECTORS: "/veyq/vectors.json", NORMALIZATION_TEST: "/veyq/NormalizationTest.txt",
-              ROOT / qr_fixtures: f"/veyq/repo/{qr_fixtures}", ROOT / search_vectors: f"/veyq/repo/{search_vectors}",
-              ROOT / export_contracts: f"/veyq/repo/{export_contracts}", ROOT / format_vectors: f"/veyq/repo/{format_vectors}",
-              ROOT / tree_vectors: f"/veyq/repo/{tree_vectors}", ROOT / plan_vectors: f"/veyq/repo/{plan_vectors}",
-              ROOT / file_vectors: f"/veyq/repo/{file_vectors}"}
-    env = {"VEYQ_VECTORS": "/veyq/vectors.json", "VEYQ_NORMALIZATION_TEST": "/veyq/NormalizationTest.txt",
+              NORMALIZATION_TEST: "/veyq/NormalizationTest.txt", VECTORS: f"/veyq/repo/{VECTORS.relative_to(ROOT)}",
+              **{ROOT / path: f"/veyq/repo/{path}" for path in native_test_data.paths(ROOT)}}
+    env = {"VEYQ_VECTORS": f"/veyq/repo/{VECTORS.relative_to(ROOT)}", "VEYQ_NORMALIZATION_TEST": "/veyq/NormalizationTest.txt",
            "VEYQ_REPO_ROOT": "/veyq/repo", "TZ": ZONE}
     # WallClockTest's values are Berlin's. kotlinx-datetime reads the zone from /etc/localtime, glibc from TZ: both set.
     prelude = f"ln -sf /usr/share/zoneinfo/{ZONE} /etc/localtime; "
