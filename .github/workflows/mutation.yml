@@ -229,9 +229,22 @@ jobs:
 
       # The web's sources import the Kotlin core compiled for JavaScript, whose `dist/` is never committed (ADR 0155
       # decision 6): a job that runs them from the checkout compiles it first, as the app image does.
+      # Its dependencies have a cache and a Gradle home of their own: the backend's cache beside it is keyed by the
+      # backend's build files and holds none of them, so every job fetched them anew, and a fetch Maven refused failed
+      # the API fuzzing as a "plugin not found" (2026-12-16).
+      - name: Restore the core's Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle-core/caches
+            ~/.gradle-core/wrapper
+          key: gradle-core-js-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-core-js-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Compile the core for JavaScript
         working-directory: src/packages/core-js
-        run: pnpm run build
+        run: GRADLE_USER_HOME="$HOME/.gradle-core" pnpm run build
 
       # TWO gates, not one, since the suite was split across packages (cr-admin-web-extraction, ADR 0065).
       # Stryker's test runner is the project's own vitest and neither project collects the other's suites, so
