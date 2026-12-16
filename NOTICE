@@ -1,8 +1,21 @@
 veyq
 Copyright (C) 2026 Kevin Raddatz
 
-veyq is distributed under the GNU Affero General Public License version 3 only.
-See LICENSE for the full license text.
+veyq is distributed under the GNU Affero General Public License version 3 only
+(the "AGPL"), with the one additional permission below. See LICENSE for the
+full license text.
+
+Additional permission under section 7 of the AGPL: Apple's App Store
+
+The copyright holders of veyq permit veyq, and any work based on it, to be
+conveyed in object code form through Apple's App Store and TestFlight under the
+terms Apple sets for them, even where those terms restrict the recipient of that
+copy in ways the AGPL would otherwise not allow. This permission applies only
+while the Corresponding Source of that object code is available to its
+recipients under the AGPL, as section 6 requires, and the AGPL is complied with
+in every other respect. It covers no other store or means of distribution. The
+rest of the AGPL applies unchanged, and whoever receives such a copy keeps every
+right the AGPL gives them to the source.
 
 The veyq name, logos, icons and brand assets are not licensed under the AGPL
 unless explicitly stated otherwise. The AGPL grants you rights to the source,
