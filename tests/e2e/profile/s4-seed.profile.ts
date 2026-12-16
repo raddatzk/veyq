@@ -39,7 +39,7 @@ test('S4 seed: a Memory of 50 photos, saved as a download', async ({ browser }) 
   await page.getByRole('button', { name: `More actions for “${memory}”`, exact: true }).click({ timeout: 60_000 })
   await page.getByRole('menuitem', { name: 'Download', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: `Download “${memory}”` })
-  await expect(dialog.getByTestId('export-summary')).toHaveText(/^1 items, 50 files, /, { timeout: 60_000 })
+  await expect(dialog.getByTestId('export-summary')).toHaveText(/^1 item, 50 files, /, { timeout: 60_000 })
   // No save picker: the download goes through the Service Worker's route, which Playwright receives as a download.
   await page.evaluate(() => void delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker)
   const started = page.waitForEvent('download', { timeout: 30 * 60_000 })

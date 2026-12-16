@@ -332,7 +332,7 @@ test(
     for (const p of photos) expect(before.get(p.name), `${p.name} before the download`).toEqual({ location: p.shown, sha256: sha256(p.bytes) })
 
     await openSpace(page)
-    memoryZip = await downloadAsZip(page, memoryName, /^1 items, 3 files, /)
+    memoryZip = await downloadAsZip(page, memoryName, /^1 item, 3 files, /)
 
     const entries = readZip(memoryZip)
     const manifest = manifestOf(entries)
@@ -605,4 +605,4 @@ const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** The import dialog's dry run: the download's name, then what would be created where (the size in the reader's locale). */
 const importSummary = (name: string, nodes: number, target: string) =>
-  new RegExp(`^\\s*${literal(name)}\\s*${nodes} items, .+, will be added to “${literal(target)}”\\.\\s*$`)
+  new RegExp(`^\\s*${literal(name)}\\s*${nodes} ${nodes === 1 ? 'item' : 'items'}, .+, will be added to “${literal(target)}”\\.\\s*$`)
