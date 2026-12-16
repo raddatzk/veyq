@@ -166,21 +166,22 @@ refused it* and nothing is counted ([Storage and email](/run/storage-and-email/)
 Once a day — and once shortly after each start — the application reads the published releases and compares them
 with its own, on the instance itself
 ([ADR 0097](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0097-an-instance-looks-for-new-releases-and-mails-its-server-owner.md)).
-This is the one outbound request the application makes that you did not configure, and it is on by default, so that a
+This is the one outbound call the application makes that you did not configure, and it is on by default, so that a
 forgotten instance still hears of a security fix.
 
-- **What it asks.** An anonymous `GET` of the release list from `api.github.com`, and, for a new major only, that
-  release's `manifest.json` from `github.com` (a redirect to GitHub's download host). The request names no release
-  of yours and nothing about the instance's users; the source learns only that this address asks.
+- **What it asks.** Anonymous `GET`s of the release list from `api.github.com`, page by page (25 releases each, at most
+  40 pages), and, for a new major only, that release's `manifest.json` from `github.com` (a redirect to GitHub's
+  download host). No request names a release of yours and nothing about the instance's users; the source learns only
+  that this address asks.
 - **What it does with the answer.** Nothing but show it: the console's **Server → Release** lists every newer release
   — a newer one of your major, a planned new major with the day your major leaves the apps' window, an unscheduled
   major marked **urgent** — and `veyq-admin release` prints the same. Upgrading stays yours
   ([Upgrade](/run/upgrade/)). With the instance's own mail set up and confirmed, each notice is also mailed to
   you once ([Storage and email](/run/storage-and-email/#the-instances-own-mail-to-you)); until then the panel says,
   beside the switch, that finds are only shown, and `veyq-admin release` prints `noticesMailedTo` as null.
-- **When it fails.** A source that cannot be reached, answers slowly (10 s), too much or something that is not a
-  release list is logged as a warning and asked again the next day. Nothing waits on it. The panel shows when it
-  last succeeded.
+- **When it fails.** A source that cannot be reached, answers slowly (10 s a request, 5 minutes for the whole
+  check), too much or something that is not a release list is logged as a warning and asked again the next day. Nothing
+  waits on it. The panel shows when it last succeeded.
 - **A build without a release stamp** (a local image, a development run) checks nothing.
 
 **Switch it off** on **Server → Release**, or `veyq-admin release check off`: the application then makes no request

@@ -1,7 +1,7 @@
 # ADR 0164 — The phone and Mac apps ship as a signed APK and DMG on the release, and through the stores where a platform has no other way
 
 - Status: Accepted
-- Built: no
+- Built: partly (not built: everything but decision 7's permission, which `NOTICE` and `CONTRIBUTING.md` carry)
 - Date: 2026-12-16
 - Model: [native-apps](../crosscutting/native-apps.md)
 
@@ -26,8 +26,8 @@ the signer pinned in the tree. What differs:
   ([Google's FAQ](https://developer.android.com/developer-verification/guides/faq), read 2026-12-16).
 - **The App Store's terms restrict what a recipient may do with a copy**, and the AGPL (§ 10) lets a distributor add no
   restriction. A sole copyright holder may permit it all the same; once someone else's code is in, only every holder
-  together may. veyq takes contributions under AGPL-3.0-only and nothing wider
-  ([ADR 0095](0095-contributions-come-in-under-the-agpl-with-a-dco-sign-off.md) decision 1), and has one author so far.
+  together may. veyq takes contributions under AGPL-3.0-only, with no right to relicense
+  ([ADR 0095](0095-contributions-come-in-under-the-agpl-with-a-dco-sign-off.md)), and has one author so far.
 
 ## Decision
 
@@ -78,12 +78,10 @@ the signer pinned in the tree. What differs:
    delays that store and nothing else. A server major leaves only once the apps that speak it are in the stores
    (ADR 0085's release order).
 
-7. **An App Store permission, granted before the first outside contribution.** `NOTICE` gains an additional permission
-   under AGPL § 7: veyq's executables may be conveyed through Apple's App Store and TestFlight under Apple's terms, the
-   source staying available under the AGPL. `CONTRIBUTING.md` says a contribution comes in under the AGPL **with that
-   permission**, which replaces ADR 0095's "nothing wider" in this one point; relicensing stays as impossible as before.
-   Signal ships its iOS app under such a permission. That it suffices is our reading, not a reviewed answer. Every
-   library in the Apple app must be under a licence that allows the same, which a check of the dependency list holds.
+7. **An App Store permission on the AGPL**, granted before the first outside contribution: `NOTICE` holds its text, and
+   [ADR 0095](0095-contributions-come-in-under-the-agpl-with-a-dco-sign-off.md) decision 1 why it is needed and what it
+   does not allow. Every library in the Apple app must be under a licence that the App Store's terms do not break either,
+   which a check of the dependency list holds.
 
 8. **What the stores ask for, and our answer.**
    - **A login for the reviewer** (Apple 2.1): an instance reachable from the internet with a throwaway account and no

@@ -16,8 +16,9 @@
 # and the /acme volume it must be able to write (ADR 0071's silent failure: an unwritable /acme keeps Traefik up and
 # serving its default certificate). VEYQ_ACME_CASERVER already exists in the recipe for staging; nothing in the
 # production file is edited for this. Every other service, network, posture and secret is the operator's: this file
-# adds four services, gives Traefik's ACME client one CA to trust and the app the release stamp and check interval
-# of the release-check test double and the short erasure window (at `app`), and must never weaken what the recipe sets. The browser is a CLIENT of
+# adds four services, gives Traefik's ACME client one CA to trust, publishes Traefik on the host's loopback only (at
+# `traefik`), gives the app the release stamp and check interval of the release-check test double and the short erasure
+# window (at `app`), and must never weaken what the recipe sets. The browser is a CLIENT of
 # the instance — it publishes nothing and changes no operator service — and sits behind a profile, so `up` never
 # starts it.
 #
@@ -66,7 +67,7 @@ services:
   # the settings take only one (`instance.openapi.yaml`'s host pattern refuses a bare `mailpit`). The image has no
   # USER and would run as root; measured to run with the triple, a non-root uid and only /tmp writable.
   mailpit:
-    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true
@@ -80,6 +81,18 @@ services:
     depends_on:
       pebble:
         condition: service_started
+    # The recipe's two ports, on the host's loopback instead of every address. GitHub's hosted runners in Azure's westus2
+    # run an egress proxy of their own on 127.0.0.2:443 (`outbound-proxy`, actions/runner-images#15496), and on Linux a
+    # listener on ANY local address makes a bind of 0.0.0.0 on its port fail: from 2026-12-12 to 2026-12-16, 6 of the
+    # 20 lane jobs in that region were red at `install` ("failed to bind host port 0.0.0.0:443/tcp: address already in
+    # use"), and none of the 92 in any other. It listens from the VM's boot, so a retry on the same runner never helps.
+    # 127.0.0.1 is all a run needs (the certificate stage; the browser reaches Traefik on `edge`), and a laptop's run is
+    # off its LAN. `!override` because Compose would publish these BESIDE the recipe's; scripts read this file through
+    # scripts/compose_yaml.py, which keeps the tag, and scripts/stack_lane_selftest.py holds the list to the recipe's.
+    # Not the network option `host_binding_ipv4`: Docker Desktop ignores it (measured, engine 29.10.2).
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
     environment:
       # Traefik's ACME client (lego) must trust Pebble's own HTTPS listener: the orchestrator copies Pebble's minica
       # root out of the pinned image above into the run directory and names it here.

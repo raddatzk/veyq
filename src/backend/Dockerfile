@@ -27,7 +27,7 @@ RUN ./gradlew --no-daemon --console=plain -q :core:jsPackage
 
 # --- web -------------------------------------------------------------------------------------------------
 # Was `frontend/` — the surface is `src/web/` since the greenfield reset.
-FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS frontend-build
+FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS frontend-build
 # The install is a WORKSPACE install since cr-admin-web-extraction (ADR 0065): the lockfile lives at the repo
 # root and `src/web/` resolves `@veyq/crypto` through it, so the stage builds from /repo with src/web/ as a
 # workspace rather than treating it as a standalone project. The image mirrors the checkout under /repo (ADR 0106
@@ -43,7 +43,7 @@ RUN apt-get update \
 # pnpm itself, at exactly the version the root package.json pins in `packageManager` — the one npm install this image
 # runs (scripts/validate_pnpm_installs_gated.py holds the two equal). A layer of its own, above every COPY, so only a
 # pnpm bump rebuilds it.
-RUN npm install -g pnpm@12.23.0
+RUN npm install -g pnpm@12.28.0
 # The specs must land BEFORE the install: src/web/package.json has `"prepare": "pnpm run generate:api"`, which pnpm
 # runs as part of the install, and generate:api reads `../../contracts/api/*.openapi.yaml` relative to src/web/.
 # (Measured the hard way, under npm — with this COPY below the install, it fails with "spec file is not found".)
@@ -142,7 +142,7 @@ RUN ./gradlew --no-daemon quarkusBuild -x test
 # coreutils, no curl, no tar. `nonroot` is the variant whose default user is not root; the stage below sets its own
 # anyway. Pinned by the multi-arch index digest (amd64 + arm64, validate_image_pins.py's limits say how it was
 # checked); Renovate's `dockerfile` manager bumps the digest of the `nonroot` tag.
-FROM gcr.io/distroless/java25-debian13:nonroot@sha256:4618e7a1a1f5177222985347e1ffd503076f6be5837b89c8fd02800bd8551bde AS distroless-java
+FROM gcr.io/distroless/java25-debian13:nonroot@sha256:1824306a43ade0e23658a606e8b6bd4422778a5e5d437cfc7c4035dce32396ca AS distroless-java
 
 # Everything the runtime needs a shell for happens here, on the build JDK, and travels into the runtime as files: a
 # distroless stage can run nothing but `java`, so it has no `RUN`.

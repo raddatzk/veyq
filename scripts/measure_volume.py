@@ -70,11 +70,12 @@ from pathlib import Path
 from typing import Any
 
 try:
-    import yaml
+    import yaml  # noqa: F401 - asked for here, so its absence is named; compose_yaml reads the files
 except ModuleNotFoundError:  # pragma: no cover - same shape as the guards
     print("PyYAML is required (pip install pyyaml)", file=sys.stderr)
     sys.exit(2)
 
+import compose_yaml  # noqa: E402 - the overlay's reader: it keeps `!override`
 import repo_layout  # noqa: E402 - where the deployment files and the test harnesses live (ADR 0106)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -260,7 +261,7 @@ def fixtures(directory: Path) -> None:
 
 def measurement_overlay(source: Path, target: Path, cpuset: str, outside: str) -> None:
     """L1's overlay plus what measuring needs: the pin, the doubles off the pinned cores, Mailpit's API on loopback."""
-    doc = yaml.safe_load(source.read_text(encoding="utf-8"))
+    doc = compose_yaml.load(source.read_text(encoding="utf-8"))
     services = doc.setdefault("services", {})
     for name in RECIPE + ("volume-ownership",):
         services.setdefault(name, {})["cpuset"] = cpuset
@@ -275,7 +276,7 @@ def measurement_overlay(source: Path, target: Path, cpuset: str, outside: str) -
     if "garage" in services and not garage_env:
         services["garage"].pop("environment", None)
     target.write_text("# Written by scripts/measure_volume.py boot: tests/e2e/stack/docker-compose.e2e.yml plus the "
-                      "measurement's pins.\n" + yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+                      "measurement's pins.\n" + compose_yaml.dump(doc), encoding="utf-8")
 
 
 def boot(directory: Path, app: str, admin: str, cpuset: str, outside: str) -> None:
@@ -358,14 +359,14 @@ def invite_limit(inst: Instance, limit: str) -> None:
     """Decision 9, through the instance's environment as an operator sets it: the override file `veyqctl` lays over
     every command gains (or loses) the app's invite-limit variable, and `veyqctl start` recreates the app with it."""
     override = inst.home / "compose.override.yml"
-    doc = yaml.safe_load(override.read_text(encoding="utf-8"))
+    doc = compose_yaml.load(override.read_text(encoding="utf-8"))
     app = doc.setdefault("services", {}).setdefault("app", {})
     environment = app.setdefault("environment", {})
     if limit == "default":
         environment.pop(INVITE_ENV, None)
     else:
         environment[INVITE_ENV] = str(int(limit))
-    override.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    override.write_text(compose_yaml.dump(doc), encoding="utf-8")
     veyqctl = inst.home / "releases" / inst.state["release"] / "veyqctl"
     run([sys.executable, str(veyqctl), "--home", str(inst.home), "start"], capture=False, stdin=subprocess.DEVNULL,
         env={**name_only_env(), "VEYQ_UNSIGNED_LOCAL": "1"})
@@ -377,7 +378,7 @@ def invite_limit(inst: Instance, limit: str) -> None:
 
 def override_invite_limit(inst: Instance) -> str:
     """The invite limit the instance's override file sets now, as `invite_limit` takes it (`default` when it sets none)."""
-    doc = yaml.safe_load((inst.home / "compose.override.yml").read_text(encoding="utf-8")) or {}
+    doc = compose_yaml.load((inst.home / "compose.override.yml").read_text(encoding="utf-8")) or {}
     value = (((doc.get("services") or {}).get("app") or {}).get("environment") or {}).get(INVITE_ENV)
     return "default" if value is None else str(value)
 

@@ -30,9 +30,10 @@ sealed interface ReleaseCheckRun {
  * then hands the ones not mailed yet to [InstanceNoticeMailer], which sends only with confirmed instance mail.
  *
  * **Nothing waits on it.** It runs on the scheduler's own thread, never in a request or at startup; a failed run —
- * unreachable, slow past `veyq.release-check.timeout`, a status other than 200, an oversized or malformed answer — is
- * logged and a later run tries again (A2), failures in a row spacing the attempts out ([ReleaseCheckBackoff]). Nothing
- * it reads can make it act: a notice is all it ever writes.
+ * unreachable, slow past `veyq.release-check.timeout` or, all its requests together, past [WHOLE_CHECK_TIMEOUTS]
+ * times it, a status other than 200, an oversized or malformed answer — is logged and a later run tries again (A2),
+ * failures in a row spacing the attempts out ([ReleaseCheckBackoff]). Nothing it reads can make it act: a notice is
+ * all it ever writes.
  *
  * **Who checks: a stamped release only.** An unstamped build (no `VEYQ_VERSION`) and a `-SNAPSHOT` are on no release
  * line, so [check] returns before it reads its own setting — every local image, `quarkusDev` run and test lane stays
@@ -49,6 +50,7 @@ class ReleaseCheck(
 ) {
     private val log = Logger.getLogger(ReleaseCheck::class.java)
     private val http = BoundedGet(config.releaseCheck().timeout())
+    private val wholeCheck = config.releaseCheck().timeout().multipliedBy(WHOLE_CHECK_TIMEOUTS)
     private val backoff = ReleaseCheckBackoff(config.releaseCheck().every())
 
     @Scheduled(every = "{veyq.release-check.every}", concurrentExecution = Scheduled.ConcurrentExecution.SKIP)
@@ -107,12 +109,20 @@ class ReleaseCheck(
         return ReleaseCheckRun.Checked(new, mailed)
     }
 
-    private fun feedFor(source: String?): ReleaseFeed =
-        if (source == null) {
-            ReleaseFeed.GitHub(ReleaseFeed.GitHub.DEFAULT_LISTING, ReleaseFeed.GitHub.DEFAULT_DOWNLOADS, http)
+    /** The source for one check, whose time starts here. */
+    private fun feedFor(source: String?): ReleaseFeed {
+        val bounded = http.within(wholeCheck)
+        return if (source == null) {
+            ReleaseFeed.GitHub(ReleaseFeed.GitHub.DEFAULT_LISTING, ReleaseFeed.GitHub.DEFAULT_DOWNLOADS, bounded)
         } else {
-            ReleaseFeed.Mirror(URI.create(source), http)
+            ReleaseFeed.Mirror(URI.create(source), bounded)
         }
+    }
 
     private fun sourceName(source: String?): String = source ?: "the GitHub Releases"
+
+    private companion object {
+        /** Five minutes at the default ten seconds: forty list pages and a few manifests on a slow line. */
+        const val WHOLE_CHECK_TIMEOUTS = 30L
+    }
 }

@@ -1440,7 +1440,7 @@ def _edit(root: pathlib.Path, rel: str, old: str, new: str) -> None:
 
 
 def forge_web_twin_reworded(root: pathlib.Path) -> str:
-    _edit(root, "src/web/src/features/expenses/i18n.ts", "so they disappear from the Pot", "so they disappear from the pot")
+    _edit(root, "src/web/src/features/expenses/i18n.ts", "No entry names them.", "No Entry names them.")
     return "the web's expenses.people.removeConfirm reworded alone (must be REJECTED — twin-equal)"
 
 

@@ -5,9 +5,9 @@ Renovate's `postUpgradeTasks` run this, one subcommand per kind of follow-up, af
 `renovate.json5` names each call exactly in `allowedCommands`. Every subcommand reads the NEW version from the tree
 Renovate already edited, obtains the value that must move with it from the upstream's own published bytes, and writes
 it in place. Run twice, it writes the same bytes (the dates it records aside, which only move when a value does or
-when `helm` re-measures). Standard library only: it runs in Renovate's container (Python 3.12, no pip packages) and
-on the repository's Python 3.9. No language model anywhere, and no release-note prose is read beyond the one checksum
-`helm` parses out of it.
+when `helm` re-measures). Standard library only: it runs in Renovate's container (the newest stable
+Python, installed by the task's `installTools`; no pip packages) and on the repository's Python 3.9. No language model
+anywhere, and no release-note prose is read beyond the one checksum `helm` parses out of it.
 
   1. **helm** — the Helm tarball pin: `HELM_VERSION` and `HELM_SHA256` in the `env:` of `checks.yml`, `publish.yml`
      and `release.yml` (`validate_release_identity.py` holds the three equal). The SHA-256 of

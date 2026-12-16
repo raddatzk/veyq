@@ -146,6 +146,12 @@ jobs:
       - name: Lane L3 self-test
         run: .venv/bin/python scripts/stack_restore_selftest.py
 
+      # The stack lanes' host ports (scripts/stack_lane.py, the overlay's `ports:`): the recipe's ports on loopback in
+      # every override file a lane writes, and a taken port's holder named — on this runner's own Linux, whose hosted
+      # kin in one region hold 127.0.0.2:443.
+      - name: Stack lane self-test
+        run: .venv/bin/python scripts/stack_lane_selftest.py
+
       # Which staging images publish.yml's weekly retention deletes (scripts/staging_retention.py): proven on every
       # commit that could change it, before its next run deletes anything.
       - name: Staging retention self-test
@@ -214,6 +220,17 @@ jobs:
       # Flatpak's summary and description in English and German, which no platform's words test reads.
       - name: Words generator self-test
         run: python3 src/mobile/words/generate_words_selftest.py
+
+      # What a postUpgradeTask's `installTools: { python: {} }` (renovate.json5) needs of the image: that it can install
+      # Python and start pin_follow.py with it. Renovate 45's image dropped python3, this job stayed green on the bump
+      # (#108), and the follow-ups failed a week later inside green runs (#127, #133). It does not read renovate.json5:
+      # a new task that forgets `installTools` is not caught here.
+      - name: The follow-ups' Python installs in Renovate's image
+        run: |
+          set -euo pipefail
+          image="$(python3 scripts/pin_inventory.py --renovate-image)"
+          docker run --rm -v "${GITHUB_WORKSPACE}:/usr/src/app:ro" -w /usr/src/app --entrypoint bash "$image" \
+            -euc 'install-tool python && python3 scripts/pin_follow.py --help >/dev/null'
 
   backend:
     name: Backend checks
@@ -315,7 +332,7 @@ jobs:
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
 
@@ -324,7 +341,7 @@ jobs:
       # switches itself to the pinned version.
       - name: Install pnpm
         if: runner.environment == 'github-hosted'
-        run: npm install -g pnpm@12.23.0
+        run: npm install -g pnpm@12.28.0
 
       # The OpenAPI generator JAR (ADR 0057 §6), restored to the storageDir both openapitools.json name, so the install's
       # `generate:api` reads it from the cache instead of asking Maven Central in every job: several jobs start at once,
@@ -561,7 +578,7 @@ jobs:
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
 
@@ -570,7 +587,7 @@ jobs:
       # switches itself to the pinned version.
       - name: Install pnpm
         if: runner.environment == 'github-hosted'
-        run: npm install -g pnpm@12.23.0
+        run: npm install -g pnpm@12.28.0
 
       # Build the runnable fast-jar ONCE; the orchestrator boots it again per e2e file, because every suite
       # cold-births its own Server Owner and asserts setupRequired===true, and an instance has one.
@@ -671,7 +688,7 @@ jobs:
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
 
@@ -680,7 +697,7 @@ jobs:
       # switches itself to the pinned version.
       - name: Install pnpm
         if: runner.environment == 'github-hosted'
-        run: npm install -g pnpm@12.23.0
+        run: npm install -g pnpm@12.28.0
 
       - name: Build backend fast-jar
         working-directory: src/backend
@@ -1092,7 +1109,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
 
@@ -1101,7 +1118,7 @@ jobs:
       # switches itself to the pinned version.
       - name: Install pnpm
         if: runner.environment == 'github-hosted'
-        run: npm install -g pnpm@12.23.0
+        run: npm install -g pnpm@12.28.0
 
       # The OpenAPI generator JAR, cached and verified as `frontend`'s says.
       - name: Restore the OpenAPI generator JAR
@@ -1323,7 +1340,7 @@ jobs:
 
       - name: Set up Node
         if: steps.predecessor.outputs.ref != ''
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
 
@@ -1332,7 +1349,7 @@ jobs:
       # switches itself to the pinned version.
       - name: Install pnpm
         if: steps.predecessor.outputs.ref != '' && runner.environment == 'github-hosted'
-        run: npm install -g pnpm@12.23.0
+        run: npm install -g pnpm@12.28.0
 
       # The OpenAPI generator JAR, cached and verified as `frontend`'s says.
       - name: Restore the OpenAPI generator JAR
@@ -1355,7 +1372,7 @@ jobs:
         if: steps.predecessor.outputs.ref != ''
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: v3.1.5
+          cosign-release: v3.1.6
 
       - name: Set up Docker Buildx
         if: steps.predecessor.outputs.ref != '' && needs.version.outputs.kind != 'stage'
@@ -1560,7 +1577,7 @@ jobs:
 
       - name: Set up Node
         if: steps.selection.outputs.backups != ''
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
 
@@ -1569,7 +1586,7 @@ jobs:
       # switches itself to the pinned version.
       - name: Install pnpm
         if: steps.selection.outputs.backups != '' && runner.environment == 'github-hosted'
-        run: npm install -g pnpm@12.23.0
+        run: npm install -g pnpm@12.28.0
 
       # The OpenAPI generator JAR, cached and verified as `frontend`'s says.
       - name: Restore the OpenAPI generator JAR
@@ -1591,7 +1608,7 @@ jobs:
         if: steps.selection.outputs.backups != ''
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          cosign-release: v3.1.5
+          cosign-release: v3.1.6
 
       # The archive's OCI client, the pinned tarball archive.yml writes with (ORAS_VERSION and ORAS_SHA256 above;
       # validate_release_identity.py holds both copies equal), checked before it is extracted.

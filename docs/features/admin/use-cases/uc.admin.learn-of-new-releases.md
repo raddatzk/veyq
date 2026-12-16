@@ -14,7 +14,7 @@
 
 1. Once a day the instance reads the published releases from its source (by default the immutable GitHub Releases,
    [ADR 0096](../../../decisions/0096-veyqctl-manages-an-instance-from-immutable-releases.md)) and compares them with
-   its own release **locally**; the request names no release.
+   its own release **locally**; no request names the release it runs.
 2. The admin console's Server → Release panel, beside the running release
    ([uc.admin.identify-instance-release](uc.admin.identify-instance-release.md)), lists what was found: a newer
    release of the running major; a planned new major with the date the running major leaves the client window; an
@@ -42,7 +42,7 @@
 
 ## User impact
 
-None for members. The instance makes one outbound request a day unless switched off.
+None for members. The instance looks once a day, with a few outbound requests, unless switched off.
 
 ## Related
 

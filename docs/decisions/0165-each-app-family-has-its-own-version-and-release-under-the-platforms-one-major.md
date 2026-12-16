@@ -39,15 +39,19 @@ The server tolerates it already: an app is compatible by **major**, never by min
    - The server's minor keeps counting every commit.
 
 4. **A release of its own:** tag `<family>-v<major>.<minor>` (`android-v1.87`), an immutable GitHub Release with that
-   family's files, its own notes and its own signed `manifest.json`. The manifest names its family, and whoever reads one
-   refuses another line's, since one workflow identity signs them all. The server's manifest loses ADR 0139's `apps` key.
+   family's files, its own notes and its own signed `manifest.json`, which names the family. **App releases are promoted
+   and signed by a workflow of their own**, `app-release.yml`. Keyless signing names the workflow, so an app's manifest
+   can never pass for a server's: `veyqctl` accepts `release.yml`'s signature alone. The server's release loses ADR
+   0139's jobs and its manifest's `apps` key.
    - **An app release is never GitHub's "latest".** The install command of `veyqctl` downloads from
      `releases/latest/download`.
    - The `v…` tags stay the server's alone, which is what `veyqctl` and an instance's update check match.
 
 5. **Still one pipeline and a promoted snapshot.** Checks builds all families of a commit, a snapshot names and signs
    them, and a release promotes one line of a snapshot: bytes, signing job and provenance as in ADR 0139 decisions 7, 8
-   and 10. A family's release needs its commit's green Checks run, not a server release of that commit.
+   and 10. A family's release needs its commit's green Checks run, not a server release of that commit. It starts as the
+   server's does: a draft waits on the release page, written from the pull requests' notes, and the owner runs the
+   workflow.
 
 6. **A new major leaves the apps first.** Every family that is distributed publishes a version that speaks the new major
    before the server's release of it (ADR 0085 decision 2).
@@ -61,9 +65,10 @@ The server tolerates it already: an app is compatible by **major**, never by min
   promotions and no second build. The advisory names the fixed version per family.
 - "Which version do you have?" no longer says which code runs, unless the family is named with it. Decision 7 answers it.
 - Two numbers cannot be compared across families: Android 1.87 may be newer than Linux 1.90.
-- **The update check of instances already installed must be repaired first** (inbox #1446). It reads GitHub's release
-  list up to 1 MiB and gives up beyond it. App releases fill that list faster, and an instance that gave up tells its
-  Server Owner of no release any more. So the repair is in a server release before the first app release.
+- **A server release comes before the first app release.** An installed instance up to v1.318 reads GitHub's release
+  list in one answer of at most 1 MiB and then hears of nothing new; app releases fill that list faster. The repair reads
+  it in pages ([ADR 0097](0097-an-instance-looks-for-new-releases-and-mails-its-server-owner.md)) and helps only the
+  instances that have it.
 - **To rebuild, none of it run yet:** the desktop packages' way through `snapshot.py`, `promote.py`, `release_assets.py`
   and `release.yml`, with the guards that hold them, and the site's *Install the app* and *Verify it yourself*.
 

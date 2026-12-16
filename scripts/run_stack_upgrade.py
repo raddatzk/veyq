@@ -110,6 +110,7 @@ from typing import NamedTuple
 import stack_lane as lane  # the stack primitives lane L1 runs on (the run directory, Pebble, install, the browser)
 from stack_lane import Red, run
 
+import compose_yaml
 import repo_layout
 
 # The upgrade derivations (the predecessor resolution, the worktree build and the record check, the jar-level proof's
@@ -200,7 +201,7 @@ def override(workdir: Path) -> Path:
     """The run's override file: the overlay with its release check test double left out — the stub mirror service and
     the app's fixed release stamp, which would hold the instance at one release across the upgrade — and nothing
     else changed. Read from the overlay, never written a second time."""
-    doc = lane.yaml.safe_load(lane.OVERLAY.read_text(encoding="utf-8"))
+    doc = compose_yaml.load(lane.OVERLAY.read_text(encoding="utf-8"))
     services = doc["services"]
     if "release-mirror" not in services or not all(k in services["app"]["environment"] for k in RELEASE_CHECK_DOUBLE):
         raise Red("the overlay's release check test double moved (no `release-mirror`, or the app sets no "
@@ -210,7 +211,7 @@ def override(workdir: Path) -> Path:
         del services["app"]["environment"][key]
     path = workdir / "override.yml"
     path.write_text(f"# {lane.OVERLAY.relative_to(lane.ROOT)} without its release check test double "
-                    "(scripts/run_stack_upgrade.py, override).\n" + lane.yaml.safe_dump(doc, sort_keys=False),
+                    "(scripts/run_stack_upgrade.py, override).\n" + compose_yaml.dump(doc),
                     encoding="utf-8")
     return path
 

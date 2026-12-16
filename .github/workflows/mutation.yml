@@ -183,7 +183,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26"
 
@@ -192,7 +192,7 @@ jobs:
       # switches itself to the pinned version.
       - name: Install pnpm
         if: runner.environment == 'github-hosted'
-        run: npm install -g pnpm@12.23.0
+        run: npm install -g pnpm@12.28.0
 
       # The incremental report is the CI cache (ADR 0045 §4): Stryker re-tests only mutants whose code or
       # covering tests changed since the cached run. Restored best-effort (restore-keys), a fresh copy saved
