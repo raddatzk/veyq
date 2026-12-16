@@ -184,8 +184,11 @@ What a green run proves today stops short of what a Server Owner runs:
 - **The harness follows the operator's tool.** With [ADR 0096](0096-veyqctl-manages-an-instance-from-immutable-releases.md), L1 is `veyqctl install` and ADR 0091's L2 and L3 are
   `veyqctl upgrade` and `veyqctl restore`; a defect in the tool an operator runs is then a red lane, not a gap
   between the tool and a test that booted the stack its own way.
-- **Port 80/443 belong to the run.** The recipe publishes Traefik on them, so a local run needs them free; the admin
-  port is the run's own (`ADMIN_PORT`), never the developer's 8081.
+- **Port 80/443 belong to the run, on loopback.** The recipe publishes Traefik on them, so a local run needs them
+  free; the admin port is the run's own (`ADMIN_PORT`), never the developer's 8081. The overlay publishes them on
+  127.0.0.1 and not, as the recipe does, on every address: a hosted runner may hold 443 on another loopback address,
+  which refuses that bind (the overlay says how it was found). So no lane shows the recipe's ports answering on a
+  host's own address.
 - **A push gets slower** by a stack boot plus the suite, per architecture in parallel; each leg's budget is the
   stage map's ([How veyq is tested](../../site/src/content/docs/security/how-veyq-is-tested.md) § Where and when each
   stage runs, [ADR 0091](0091-one-pipeline-per-commit-a-release-promotes-a-tested-snapshot.md) decision 1). Speed is

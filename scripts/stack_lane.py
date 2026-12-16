@@ -29,11 +29,12 @@ from pathlib import Path
 from typing import Callable, NamedTuple
 
 try:
-    import yaml
+    import yaml  # noqa: F401 - asked for here, so its absence is named; compose_yaml reads the files
 except ModuleNotFoundError:  # pragma: no cover - same shape as the guards
     print("PyYAML is required (pip install pyyaml)", file=sys.stderr)
     sys.exit(2)
 
+import compose_yaml  # noqa: E402 - the overlay's reader, after the PyYAML check, which it needs too
 import repo_layout  # noqa: E402 - where the deployment files and the test harnesses live (ADR 0106)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -63,10 +64,13 @@ DOMAIN = "veyq.test"
 # Not the recipe's default 8081: on a developer's machine that port is the dev backend's, and a run must never answer
 # on a port the developer's own instance uses.
 ADMIN_PORT = int(os.environ.get("VEYQ_STACK_ADMIN_PORT", "18081"))
-# The recipe publishes Traefik on these, so they belong to the run (ADR 0090 § Consequences).
+# The run publishes Traefik and the admin UI on these, on 127.0.0.1 (the overlay says why not on every address), so
+# they belong to the run (ADR 0090 § Consequences).
 HOST_PORTS = (80, 443, ADMIN_PORT)
 WAIT_SECS = int(os.environ.get("VEYQ_STACK_WAIT_SECS", "300"))
 CERT_SECS = int(os.environ.get("VEYQ_STACK_CERT_SECS", "120"))
+# What Docker says when it cannot publish a port: a process of the host holds it, or another container.
+PORT_TAKEN = ("address already in use", "port is already allocated")
 ASSIGNMENT = re.compile(r"^([A-Z][A-Z0-9_]*)=(.*)$")
 
 
@@ -140,7 +144,28 @@ def host_untouched(before: dict, after: dict, project: str, torn_down: bool) -> 
           flush=True)
 
 
+def port_holders() -> str:
+    """Who holds the run's host ports, on ANY local address, for a red message: a holder on an address the run does not
+    ask can still refuse its bind (the overlay, at `traefik`). `ss` names another user's process only to root, so it is
+    asked through `sudo -n` first (a CI runner's needs no password; without one that fails at once and plain `ss`
+    answers). Never red itself: it explains a red."""
+    linux = ["ss", "-Htanp", " or ".join(f"sport = :{port}" for port in HOST_PORTS)]
+    asks = ([["sudo", "-n", *linux], linux] if shutil.which("ss")
+            else [["lsof", "-nP", *(f"-iTCP:{port}" for port in HOST_PORTS), "-sTCP:LISTEN"]])
+    for cmd in asks:
+        try:
+            answer = subprocess.run(cmd, text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=15)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        # lsof exits 1 when nothing matches; ss and sudo exit 0 unless they could not answer.
+        if answer.returncode == 0 or (cmd[0] == "lsof" and not answer.stderr.strip()):
+            return f"`{' '.join(cmd)}`:\n{answer.stdout.rstrip() or '(no socket on these ports now)'}"
+    return f"the holder is unknown: none of {', '.join(sorted({cmd[0] for cmd in asks}))} answered"
+
+
 def ports_free() -> None:
+    # Asked on 127.0.0.1, where the run publishes: a listener there or on every address answers, and one on another
+    # address alone does not stand in the run's way.
     taken = []
     for port in HOST_PORTS:
         with socket.socket() as s:
@@ -149,7 +174,7 @@ def ports_free() -> None:
                 taken.append(port)
     if taken:
         raise Red(f"host port(s) {taken} already answer; the recipe's Traefik needs 80/443 and the run's admin port "
-                  f"is {ADMIN_PORT}")
+                  f"is {ADMIN_PORT}. {port_holders()}")
 
 
 # ---------------------------------------------------------------- the release, pebble, install
@@ -166,7 +191,7 @@ def copy_out(image: str, files: dict[str, Path]) -> None:
 
 
 def overlay_image(service: str) -> str:
-    return yaml.safe_load(OVERLAY.read_text(encoding="utf-8"))["services"][service]["image"]
+    return compose_yaml.load(OVERLAY.read_text(encoding="utf-8"))["services"][service]["image"]
 
 
 def pebble_image() -> str:
@@ -268,7 +293,10 @@ def install(release: Release, workdir: Path, values: dict[str, str], pebble_id: 
             log.write(line)
         status = proc.wait()
     if status != 0:
-        raise Red(f"`veyqctl install` exited {status} — install.log in the run directory says why")
+        said = (workdir / "install.log").read_text(encoding="utf-8")
+        # Asked now, not at `evidence`: whoever took a port since preflight may be gone by then.
+        held = f". A host port was taken; {port_holders()}" if any(words in said for words in PORT_TAKEN) else ""
+        raise Red(f"`veyqctl install` exited {status} — install.log in the run directory says why{held}")
     installed = addressed(home)
     if installed.unsigned_local == verified:
         raise Red(f"`veyqctl install` recorded unsignedLocal={installed.unsigned_local}, not what this run asked for")
