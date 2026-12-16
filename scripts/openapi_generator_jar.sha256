@@ -19,4 +19,4 @@
 # identity. The value below is therefore trust-on-first-write, the same trust Gradle's verification metadata has.
 #
 # Format: `<version> <sha256>`, one per line. A bump adds the new line; the old one may go once nothing names it.
-7.27.0 db9c4b738727698748746144394cb7ee96512fe50166555baaeeca9311ee1dba
+7.28.0 5790e99b92fb0d3c423aebe524222fbb7b835e7088bafcc4f241f93f73845b00
