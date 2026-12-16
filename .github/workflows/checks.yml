@@ -334,7 +334,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
 
       - name: Validate the Gradle wrapper JAR
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -379,11 +378,22 @@ jobs:
         working-directory: src/packages/crypto
         run: pnpm run check
 
+      # The cache the other jobs that compile it restore (`web-e2e` says why), in the same Gradle home.
+      - name: Restore the core's Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle-core/caches
+            ~/.gradle-core/wrapper
+          key: gradle-core-js-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-core-js-${{ runner.os }}-${{ runner.arch }}-
+
       # The core's suite over the web's own @noble/* (its conformance over contracts/crypto/vectors/v1.json under Node),
       # before the web: the build writes `dist/` (Gradle's `:composition:jsPackage`), the check runs it.
       - name: Build and check the core compiled for JavaScript
         working-directory: src/packages/core-js
-        run: pnpm run build && pnpm run check
+        run: GRADLE_USER_HOME="$HOME/.gradle-core" pnpm run build && pnpm run check
 
       - name: Run frontend checks
         working-directory: src/web
@@ -427,7 +437,18 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+
+      # As `backend`'s, for its reasons, by src/mobile's build files: setup-java's `cache: gradle` has no restore key, so
+      # one edit to a Gradle file had every job here fetch everything at once, and Maven Central refused one (2026-12-16).
+      - name: Restore the Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-kotlin-core-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-kotlin-core-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Validate the Gradle wrapper JAR
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -1914,7 +1935,18 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+
+      # As `kotlin-core`'s; a first run starts from that job's, which holds the plugins and the JVM half.
+      - name: Restore the Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-native-${{ runner.os }}-${{ runner.arch }}-
+            gradle-kotlin-core-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Validate the Gradle wrapper JAR
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -1985,7 +2017,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+
+      # As `app-inputs`' (a key of its own by the runner's system).
+      - name: Restore the Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-native-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Validate the Gradle wrapper JAR
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
@@ -2020,7 +2062,18 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+
+      # `app-inputs`' own: the two resolve the same.
+      - name: Restore the Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-native-${{ runner.os }}-${{ runner.arch }}-
+            gradle-kotlin-core-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Validate the Gradle wrapper JAR
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
