@@ -874,7 +874,7 @@ jobs:
     name: Build ${{ matrix.image }} (${{ matrix.arch }})
     if: github.event_name == 'push'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25 # 14.1 min with an empty layer cache and Maven Central throttling (2026-12-16)
     needs:
       - version
     permissions:
@@ -1094,7 +1094,7 @@ jobs:
     name: Build ${{ matrix.image }} (${{ matrix.arch }}, pull request)
     if: github.event_name == 'pull_request'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25 # 14.1 min with an empty layer cache and Maven Central throttling (2026-12-16)
     needs:
       - version
     permissions:
@@ -1124,8 +1124,9 @@ jobs:
   # request, a local run, a push to another branch — writes to no registry, so there is nothing to pull: the lane builds
   # the two images in its own job, with `build`'s arguments and from its cache, records nothing and pushes nothing. A
   # pull request runs the amd64 leg only; every other run runs both architectures, since nothing else ever starts the
-  # arm64 image. It needs `build` only for a push's staged images: on a pull request `build` is skipped (its twin
-  # `build-local` builds), so its own status function accepts `build` skipped and gates on the rest.
+  # arm64 image. It needs both image builds, one of which every event skips, so its own status function accepts either
+  # skipped: `build` pushes what a staging run pulls, and `build-local` writes the cache a pull request's legs build from.
+  # Without that wait seven legs built the core at once, each from nothing, and Maven Central refused one (2026-12-16).
   stack:
     name: Stack lane L1 (${{ matrix.arch }}, ${{ matrix.domain }})
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
@@ -1138,9 +1139,11 @@ jobs:
       - version
       - frontend
       - build
+      - build-local
     if: >-
       !cancelled() && needs.version.result == 'success' && needs.frontend.result == 'success'
       && contains(fromJSON('["success", "skipped"]'), needs.build.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.build-local.result)
     permissions:
       contents: read
       packages: read # a staging run pulls the staged images by digest
@@ -1361,9 +1364,11 @@ jobs:
       - version
       - frontend
       - build
+      - build-local
     if: >-
       !cancelled() && needs.version.result == 'success' && needs.frontend.result == 'success'
       && contains(fromJSON('["success", "skipped"]'), needs.build.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.build-local.result)
     permissions:
       contents: read
       packages: read # a staging run pulls the staged images by digest
