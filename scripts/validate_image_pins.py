@@ -68,6 +68,8 @@ except ModuleNotFoundError:  # pragma: no cover - same shape as the other guards
     print("PyYAML is required (pip install pyyaml)", file=sys.stderr)
     sys.exit(2)
 
+import compose_yaml  # noqa: E402 - lane L1's overlay carries Compose's `!override`, which plain PyYAML refuses
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WORKFLOW = ROOT / ".github/workflows/checks.yml"
 
@@ -143,7 +145,7 @@ for rel in files:
     if name.endswith((".yml", ".yaml")):
         text = path.read_text()
         try:
-            docs = list(yaml.safe_load_all(text))
+            docs = list(compose_yaml.load_all(text))
         except yaml.YAMLError as exc:
             if not helm_template(rel, charts):
                 # The line fallback was written for Helm templates; for any other file it would be a silent pass

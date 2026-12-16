@@ -7,7 +7,7 @@ stack swept for every value the browser typed.** `checks.yml`'s `stack` job runs
 installs it the way the Run area does, through the release's own `veyqctl`, never through this repository's copy of
 the recipe:
 
-  0. **preflight** — ports 80, 443 and the admin port free, the Playwright library the image's version, the host's
+  0. **preflight** — ports 80, 443 and the admin port free on 127.0.0.1 (where the overlay publishes them, and why), the Playwright library the image's version, the host's
      containers and volumes recorded; then **browser image** — the Playwright image the overlay pins, pulled by its
      digest when the host does not hold it yet, timed on its own (a fresh CI runner always pulls it).
   1. **assets** — the candidate becomes a release: `scripts/release_assets.py` (the publish's producer) writes it into
@@ -120,7 +120,9 @@ app's own routers, plugin attached, are the ones every later stage reaches the i
 cannot build answers 404 there — but nothing asserts the port the app then resolves (before the moderation CR nothing
 keeps or returns it). The browser reaches Traefik on the run's
 `edge` network, not through the host's published :443 — the published ports themselves are exercised by the
-certificate stage only. The host check compares before and after: it
+certificate stage only, and on the host's loopback: the overlay replaces the recipe's every-address publish, so that
+the recipe's entries open on a host's own address is not shown here (`stack_lane_selftest.py` holds the two port lists
+equal). The host check compares before and after: it
 cannot tell this run's touch from another process's on the same host in the same window, so a red there names the
 container and leaves the attribution to the reader; and a container created AND removed by someone during the run is
 invisible to it. The sweep proves absence for what the suite TYPED (and the text inside the photo it uploaded), not for

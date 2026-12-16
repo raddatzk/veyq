@@ -140,6 +140,12 @@ jobs:
       - name: Lane L3 self-test
         run: .venv/bin/python scripts/stack_restore_selftest.py
 
+      # The stack lanes' host ports (scripts/stack_lane.py, the overlay's `ports:`): the recipe's ports on loopback in
+      # every override file a lane writes, and a taken port's holder named — on this runner's own Linux, whose hosted
+      # kin in one region hold 127.0.0.2:443.
+      - name: Stack lane self-test
+        run: .venv/bin/python scripts/stack_lane_selftest.py
+
       # Which staging images publish.yml's weekly retention deletes (scripts/staging_retention.py): proven on every
       # commit that could change it, before its next run deletes anything.
       - name: Staging retention self-test

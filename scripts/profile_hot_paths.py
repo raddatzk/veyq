@@ -112,11 +112,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 try:
-    import yaml
+    import yaml  # noqa: F401 - asked for here, so its absence is named; compose_yaml reads the files
 except ModuleNotFoundError:  # pragma: no cover - same shape as the guards
     print("PyYAML is required (pip install pyyaml)", file=sys.stderr)
     sys.exit(2)
 
+import compose_yaml  # noqa: E402 - the overlay's reader: it keeps `!override`
 import repo_layout  # noqa: E402 - where the deployment files and the test harnesses live (ADR 0106)
 import run_stack_e2e as stack  # noqa: E402 - lane L1's own stages, so the instance is installed as L1 installs it
 
@@ -193,7 +194,7 @@ def with_recording(tool_options: str, recording: str) -> str:
 
 def profile_overlay(source: Path, target: Path, jfr_dir: Path, canary: str) -> None:
     """L1's overlay plus the app's recording and the canary; nothing else of L1's instance changes."""
-    doc = yaml.safe_load(source.read_text(encoding="utf-8"))
+    doc = compose_yaml.load(source.read_text(encoding="utf-8"))
     app = doc.setdefault("services", {}).setdefault("app", {})
     environment = app.setdefault("environment", {})
     if not isinstance(environment, dict):
@@ -203,7 +204,7 @@ def profile_overlay(source: Path, target: Path, jfr_dir: Path, canary: str) -> N
     environment[CANARY_VAR] = canary
     app.setdefault("volumes", []).append(f"{jfr_dir}:{JFR_MOUNT}")
     target.write_text("# Written by scripts/profile_hot_paths.py: tests/e2e/stack/docker-compose.e2e.yml plus the app's "
-                      "JFR recording and the canary it must not contain.\n" + yaml.safe_dump(doc, sort_keys=False),
+                      "JFR recording and the canary it must not contain.\n" + compose_yaml.dump(doc),
                       encoding="utf-8")
 
 
@@ -234,10 +235,10 @@ def control_recording(installed: stack.Installed, recording: Path) -> None:
     """The same recording minus the filter: the instance's override file gains the unfiltered options, the app is
     recreated with them, and stopped once healthy — the recording the filter is measured against."""
     override = installed.home / "compose.override.yml"
-    doc = yaml.safe_load(override.read_text(encoding="utf-8"))
+    doc = compose_yaml.load(override.read_text(encoding="utf-8"))
     environment = doc["services"]["app"]["environment"]
     environment["JAVA_TOOL_OPTIONS"] = with_recording(environment["JAVA_TOOL_OPTIONS"], jfr_options(recording.name, filtered=False))
-    override.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    override.write_text(compose_yaml.dump(doc), encoding="utf-8")
     sh([*installed.compose, "up", "-d", "--no-deps", "--force-recreate", "app"], env=stack.name_only_env())
     say(f"control: app recreated without the filter, healthy after {wait_healthy(installed.compose):.0f}s")
     stop_app(installed.compose, recording)
