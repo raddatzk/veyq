@@ -7,7 +7,7 @@
 # The web's search is the Kotlin core's (ADR 0155 decision 6): `@veyq/core-js`'s `dist/` is Gradle's output, never
 # committed, so it is compiled here and copied into the web's stage below. On the backend's JDK image (one image, one
 # version: validate_image_pins.py): the core's `jvmToolchain(21)` binds only its JVM compilations, and only
-# `:core:jsPackage` runs — no JVM compile, no Android SDK, no Kotlin/Native and none of Kotlin's own Node, Yarn or npm
+# `:composition:jsPackage` runs — no JVM compile, no Android SDK, no Kotlin/Native and none of Kotlin's own Node, Yarn or npm
 # (src/mobile/build.gradle.kts refuses a build that reaches one). Python runs the core's two generators (theme, words).
 FROM eclipse-temurin:25-jdk-jammy@sha256:43d6f1775a0660b561c1c42edfdf8538a89672a040961acb3730c3ccc53c53de AS core-js-build
 RUN apt-get update \
@@ -23,7 +23,7 @@ COPY src/web/src/styles/base.css /repo/src/web/src/styles/base.css
 COPY src/web/webp-encoder/libwebp.pin /repo/src/web/webp-encoder/libwebp.pin
 COPY src/mobile /repo/src/mobile
 WORKDIR /repo/src/mobile
-RUN ./gradlew --no-daemon --console=plain -q :core:jsPackage
+RUN ./gradlew --no-daemon --console=plain -q :composition:jsPackage
 
 # --- web -------------------------------------------------------------------------------------------------
 # Was `frontend/` — the surface is `src/web/` since the greenfield reset.

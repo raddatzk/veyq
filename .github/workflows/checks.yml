@@ -620,6 +620,12 @@ jobs:
         # The registry half is asked once per commit, by `frontend`.
         run: python3 scripts/pnpm_install_no_deprecated.py --skip-registry-check
 
+      # The web's sources import the Kotlin core compiled for JavaScript, whose `dist/` is never committed (ADR 0155
+      # decision 6): a job that runs them from the checkout compiles it first, as the app image does.
+      - name: Compile the core for JavaScript
+        working-directory: src/packages/core-js
+        run: pnpm run build
+
       # Docker-free: who owns the config-secret key a restore places, and that an unplaceable one is refused
       # before the first write. Beside the rehearsal below, which drives the same tool as one user end to end.
       - name: Backup tool self-test (the restored key's owner)
@@ -721,6 +727,12 @@ jobs:
       - name: Install frontend dependencies
         # The seeder (src/web/scripts/fuzz-seed.mts) runs on web's generated client; the registry half is `frontend`'s.
         run: python3 scripts/pnpm_install_no_deprecated.py --skip-registry-check
+
+      # The web's sources import the Kotlin core compiled for JavaScript, whose `dist/` is never committed (ADR 0155
+      # decision 6): a job that runs them from the checkout compiles it first, as the app image does.
+      - name: Compile the core for JavaScript
+        working-directory: src/packages/core-js
+        run: pnpm run build
 
       - name: Fuzz the API against a live backend
         run: python3 scripts/run_api_fuzz.py
@@ -1357,6 +1369,13 @@ jobs:
           ref="$(sed -n 's/^predecessor=//p' "${RUNNER_TEMP}/resolve.log" | tail -n 1)"
           echo "ref=${ref}" >> "$GITHUB_OUTPUT"
 
+      - name: Set up Java
+        if: steps.predecessor.outputs.ref != ''
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
       - name: Set up Node
         if: steps.predecessor.outputs.ref != ''
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -1384,6 +1403,13 @@ jobs:
       - name: Install dependencies
         if: steps.predecessor.outputs.ref != ''
         run: python3 scripts/pnpm_install_no_deprecated.py --skip-registry-check
+
+      # The web's sources import the Kotlin core compiled for JavaScript, whose `dist/` is never committed (ADR 0155
+      # decision 6): a job that runs them from the checkout compiles it first, as the app image does.
+      - name: Compile the core for JavaScript
+        if: steps.predecessor.outputs.ref != ''
+        working-directory: src/packages/core-js
+        run: pnpm run build
 
       # The starting release's own veyqctl verifies its manifest and both images with cosign, and refuses one older than
       # its floor: the version publish.yml signs with (scripts/validate_release_identity.py holds the three equal).
@@ -1594,6 +1620,13 @@ jobs:
           backups="$(sed -n 's/^backups=//p' "${RUNNER_TEMP}/resolve.log" | tail -n 1)"
           echo "backups=${backups}" >> "$GITHUB_OUTPUT"
 
+      - name: Set up Java
+        if: steps.selection.outputs.backups != ''
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
       - name: Set up Node
         if: steps.selection.outputs.backups != ''
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -1620,6 +1653,13 @@ jobs:
       - name: Install dependencies
         if: steps.selection.outputs.backups != ''
         run: python3 scripts/pnpm_install_no_deprecated.py --skip-registry-check
+
+      # The web's sources import the Kotlin core compiled for JavaScript, whose `dist/` is never committed (ADR 0155
+      # decision 6): a job that runs them from the checkout compiles it first, as the app image does.
+      - name: Compile the core for JavaScript
+        if: steps.selection.outputs.backups != ''
+        working-directory: src/packages/core-js
+        run: pnpm run build
 
       # The archive's signature is verified with the cosign publish.yml signs with (validate_release_identity.py holds
       # every installer of it equal).

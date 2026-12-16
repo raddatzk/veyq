@@ -1913,7 +1913,7 @@ def prepare_predecessor(ref: str | None, workdir: Path, *, jar: bool = True,
     reason that is not the upgrade. It is the predecessor's own package manager: `pnpm install --frozen-lockfile` where
     it carries a `pnpm-lock.yaml`, `npm ci` where it predates the move to pnpm (2026-11-03) and carries a
     `package-lock.json` — so a proof across that move installs each side as its own CI did. Its output goes to
-    `predecessor-install.log` / `predecessor-gradle.log` in the run directory.
+    `predecessor-install.log` / `predecessor-core-js.log` / `predecessor-gradle.log` in the run directory.
     """
     asked, commit = resolve_predecessor(ref)
     tree = workdir / "predecessor"
@@ -1931,6 +1931,11 @@ def prepare_predecessor(ref: str | None, workdir: Path, *, jar: bool = True,
     else:
         install = ["npm", "ci", "--no-audit", "--no-fund"]
     steps = [("install", install, tree)]
+    # Its web sources import its own core compiled for JavaScript, whose `dist/` no commit carries (ADR 0155 decision 6);
+    # a predecessor from before that package has none.
+    core_js = tree / repo_layout.rel(repo_layout.CORE_JS)
+    if (core_js / "package.json").is_file():
+        steps.append(("core-js", ["pnpm", "run", "build"], core_js))
     if jar:
         steps.append(("gradle", ["./gradlew", "--no-daemon", "--console=plain", "quarkusBuild"], backend))
     for label, cmd, cwd in steps:

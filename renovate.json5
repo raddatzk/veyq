@@ -54,7 +54,7 @@
     {
       customType: "regex",
       description: "oras, the backup archive's OCI client: `ORAS_VERSION` in the `env:` of archive.yml (which writes the archive), checks.yml (whose lane L3 reads it, and whose apps-stage stages the desktop apps' packages), publish.yml and app-release.yml (which name them). Its SHA-256 follows (pin_follow.py oras).",
-      managerFilePatterns: ["/^\\.github/workflows/(archive|checks|publish|release)\\.yml$/"],
+      managerFilePatterns: ["/^\\.github/workflows/(app-release|archive|checks|publish)\\.yml$/"],
       matchStrings: ["ORAS_VERSION: (?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
       depNameTemplate: "oras",
       packageNameTemplate: "oras-project/oras",

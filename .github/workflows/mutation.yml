@@ -182,6 +182,12 @@ jobs:
           # The meta-check diffs against the PR base to see whether a mutate-scope file changed.
           fetch-depth: 0
 
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -220,6 +226,12 @@ jobs:
         # (mirrors the pipeline's frontend job). openapi-generator needs Java, pre-installed on ubuntu-latest.
         # The registry half is asked once per commit, by the pipeline's `frontend` job.
         run: python3 scripts/pnpm_install_no_deprecated.py --skip-registry-check
+
+      # The web's sources import the Kotlin core compiled for JavaScript, whose `dist/` is never committed (ADR 0155
+      # decision 6): a job that runs them from the checkout compiles it first, as the app image does.
+      - name: Compile the core for JavaScript
+        working-directory: src/packages/core-js
+        run: pnpm run build
 
       # TWO gates, not one, since the suite was split across packages (cr-admin-web-extraction, ADR 0065).
       # Stryker's test runner is the project's own vitest and neither project collects the other's suites, so
