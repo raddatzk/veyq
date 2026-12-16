@@ -2,9 +2,16 @@
 .github
 .idea
 .vscode
-.DS_Store
+**/.DS_Store
 
 **/.gradle
+# What building src/mobile on the host leaves beside its sources. The app image copies that directory whole, so one such
+# file rebuilt every layer after it: a lane that had compiled the core first built its image anew (9 min, for 10 s).
+**/.kotlin
+**/__pycache__
+src/mobile/local.properties
+src/mobile/windows/**/bin
+src/mobile/windows/**/obj
 **/build
 **/dist
 **/dist-cli
