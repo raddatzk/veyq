@@ -251,8 +251,11 @@ def powershell(script: str, forward: list[str] | None = None, quiet: bool = Fals
         # no cmd.exe between: CreateProcess's line holds 32767 characters
         if not quiet:
             print(f"+ powershell <{len(script.splitlines())} lines>", flush=True)
+        # a runner's step is PowerShell 7, whose PSModulePath this process inherits: Windows PowerShell under it would
+        # look for its own modules (the certificates') in 7's, so it gets none and makes its default
+        env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
         done = subprocess.run([POWERSHELL_EXE, "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded],
-                              input=given, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                              input=given, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
         sys.stdout.write(done.stdout.decode(CODE_PAGE, errors="replace").replace("\r\n", "\n"))
         sys.stdout.flush()
         return done.returncode
@@ -621,6 +624,14 @@ BUILD_DRIVE = "\n".join([
 ])
 
 
+def bridge_tests_here(*options: str) -> None:
+    """Veyq.Bridge.Tests on this host, before anything goes to the Windows one: the wire's C# half, with no DLL. A host
+    that is itself the Windows one leaves it out: there the wrapper's test wants the DLL, which the run after it is
+    given (red on the first run on GitHub, 2026-12-16)."""
+    if sys.platform != "win32":
+        dotnet("test", "--project", BRIDGE_TESTS, *options, "--no-restore")
+
+
 def build() -> int:
     dll = generate()
     for project in PROJECTS:
@@ -628,7 +639,7 @@ def build() -> int:
     gated = [deprecation_gate(project) for project in PROJECTS]
     if not all(gated):
         return 1
-    dotnet("test", "--project", BRIDGE_TESTS, "--no-restore")
+    bridge_tests_here()
     push_tree(dll)
     windows = REMOTE_MOBILE / "windows"
     return powershell(host_script(
@@ -775,7 +786,7 @@ def package(sign: str | None, smoke: bool, prebuilt: bool = False) -> int:
         dotnet("restore", "--locked-mode", project)
     if not all([deprecation_gate(project) for project in PROJECTS]):
         return 1
-    dotnet("test", "--project", BRIDGE_TESTS, "-c", "Release", "--no-restore")
+    bridge_tests_here("-c", "Release")
     push_tree(dll)
     windows = REMOTE_MOBILE / "windows"
     appx_dir = REMOTE_PACKAGE / "AppPackages"

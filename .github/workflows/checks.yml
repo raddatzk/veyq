@@ -2053,6 +2053,10 @@ jobs:
     timeout-minutes: 90 # an estimate until the first run replaces it
     permissions:
       contents: read
+    # No Gradle process outlives its step: the links' daemon kept 3.2 GB while the bridge's tests linked beside it in one of
+    # their own (4.2 GB, measured on a Mac), and twice the runner was shut down there (2026-12-16).
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

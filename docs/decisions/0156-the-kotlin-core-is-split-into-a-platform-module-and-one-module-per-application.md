@@ -776,3 +776,11 @@ names were the implementation session's and are not kept.
     red without it and green with it, through the repository check, the bundle and the smoke start.
     `core-test-binaries` did not get to its links: Maven Central refused it the Kotlin plugin, the fifth job it threw
     out that day, so both builds ask Google's mirror of it first (ADR 0057 decision 6).
+82. **2026-12-16 — The first MSIX and the test binaries on GitHub (continues 81).** The DLL linked on Linux imports
+    what the Mac's does, and in the Windows VM the bridge's 7 tests, the app's 90 and the unsigned package were green
+    with it. On GitHub the `msix` job was red before it: `run.py package` runs the bridge's tests on its own host
+    first, without the DLL, and there that host is the Windows one; it now leaves that run out on Windows.
+    `core-test-binaries` linked every test binary (19 and 30 minutes) and then lost its runner twice in the bridge's
+    tests, whose two debug links ran beside the idle Gradle daemon of the step before (3.2 and 4.2 GB measured on a
+    Mac; that memory was the cause is our reading, the log says only that the runner was shut down); the job now keeps
+    no daemon. The macOS and iOS tests were green, 32 minutes.
