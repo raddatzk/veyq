@@ -1,10 +1,9 @@
 # ADR 0139 — The desktop apps ship as a Flatpak bundle and an MSIX, built in Checks and promoted with the release
 
 - Status: Accepted
-- Built: partly (written, none of it run yet: decision 10's Checks jobs, its first GitHub run owed and with it the x86_64 bundle of decision 1; the snapshot's, the retention's and the promotion's part with decision 8's `apps`; decision 7's signing job, whose signer — the certificate and the environment's secrets — is the owner's step before the first release that carries a package)
+- Built: partly (written, none of it run yet: decision 10's Checks jobs, its first GitHub run owed and with it the x86_64 bundle of decision 1; the snapshot's, the retention's and the release's part (`app-release.yml`, ADR 0165); decision 7's signing job, whose signer — the certificate and the environment's secrets — is the owner's step before the first release that carries a package)
 - Date: 2026-11-13
 - Model: [native-apps](../crosscutting/native-apps.md)
-- Replaced in part: decisions 8 to 11, where they put the packages on the server's release, its manifest and its version, by [ADR 0165](0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md) (not built)
 
 ## Context
 
@@ -41,7 +40,8 @@ What constrains the choice:
    the gtk-rs norm). The manifest names the branch (`runtime-version: '51'`); a pin file beside it
    (`src/mobile/linux/flatpak/runtime.pins`) names, per architecture, the commit of the Platform, the Sdk and the Rust
    extension a build installs (`flatpak update --commit=`), and a guard holds the two together
-   (`validate_build_input_pins.py`). A person's machine runs whatever commit of branch 51 Flathub serves — the runtime's
+   (`validate_build_input_pins.py`). **Flathub keeps a commit for about ten days only** (measured 2026-12-16: a pin a month
+   old answered 404), so the pins as they are hold a build for that long; how they last is open (inbox #1448). A person's machine runs whatever commit of branch 51 Flathub serves — the runtime's
    ABI is stable within a branch; moving to 52 is a pin bump, done when 51 nears its end of life.
 
 3. **The sandbox gets the least that works.** `--share=network` (the API and the store's URLs); `--socket=wayland`,
@@ -123,15 +123,13 @@ What constrains the choice:
    2026-11-13): its PFX and password are that environment's secrets. A self-builder signs with their own (`run.py package --sign <pfx>`, the password from the environment). The
    manifest's `Publisher` must equal the certificate's subject, so it is a build input defaulting to the release's; a
    self-built package has its own package family and installs beside, not over, the released one. Snapshots are not
-   Windows-signed; they are cosign-signed like everything else (decision 8).
+   Windows-signed; they are cosign-signed like everything else (decision 10).
 
-8. **Both packages carry the release's provenance: its cosign identity and the signed manifest.** Each package is listed
-   by sha256 in `manifest.json` under a key of its own, **`apps`** (name → sha256), never under `assets`: `veyqctl`
-   downloads every `assets` entry into an instance and the lanes attest the asset set's hash, and an app package is
-   neither the recipe nor installed by a lane. `veyqctl` reads named keys only, so it ignores `apps` — no `veyqctl`
-   change, no new floor. Each package also gets a `cosign sign-blob` bundle, as `veyqctl` does, so a person verifies one
-   file without the manifest. The Flatpak bundle carries no GPG signature of its own: it has no repository to be
-   verified against (decision 9).
+8. **Both packages carry their release's provenance: its cosign identity and the signed manifest.** Each is a file of its
+   family's own release ([ADR 0165](0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md)),
+   whose `manifest.json` lists it by sha256, and each has a `cosign sign-blob` bundle, as `veyqctl` does, so a person
+   verifies one file without the manifest. The server's release and its manifest name no app. The Flatpak bundle carries
+   no GPG signature of its own: it has no repository to be verified against (decision 9).
 
 9. **Distribution is the release file; updates are the next release's file.** A bundle installs with `flatpak install
    --user <file>`; the GNOME runtime comes from Flathub, which every Flatpak desktop has — the bundle names it
@@ -155,18 +153,16 @@ What constrains the choice:
     `ghcr.io/<owner>/veyq-apps:build-<sha>-<platform>`, an OCI artifact cosign signs by digest at snapshot exactly as an
     image — by a fourth job, `apps-stage`, on a push alone, which takes the three as the build jobs' artifacts and
     checks out nothing, so the token that can write meets no code of the commit and the jobs that run that code hold no
-    write (refined while building it, 2026-11-13; `validate_release_identity.py` holds it); the snapshot names and signs them, staging retention deletes their staging tags with the images', and the
-    promotion verifies the snapshot signature, re-tags and signs under the release identity, pulls the files, signs the
-    MSIX (decision 7), writes `apps` into the manifest before the manifest is signed, `cosign sign-blob`s each package
-    and attaches them. A pull request builds and smoke-runs all three and stages nothing. **As built** (2026-11-13): the
-    snapshot names each artifact `<version>-SNAPSHOT-<platform>` and `sha-<commit>-<platform>` (ORAS tags the manifest
-    `apps-stage` pushed, after `scripts/snapshot.py` held the staging tags to the run's `app-digests` and refused a name
-    another run took) and signs it by digest; a release names it `<version>-<platform>` — no channel: a person takes a
-    package from its release. The promotion runs `check` (which verifies the packages as the snapshot's and refuses,
-    before any write, when the signer's certificate is not committed), then `apps` (pulls them by digest, read only),
-    then `msix-sign` on Windows, then `promote` — the Windows signature before the names and the files, so the manifest
-    is produced and signed once, after every byte it lists exists. A snapshot of a commit whose checks.yml has no
-    `apps-stage` is released without packages.
+    write (refined while building it, 2026-11-13; `validate_release_identity.py` holds it); the snapshot names and signs them, staging retention deletes their staging tags with the images', and an app release
+    (`app-release.yml`, one family at a time) verifies the snapshot signature, pulls the files, signs the MSIX (decision
+    7), writes and signs the manifest and a bundle per file, names and signs the packages under its own identity and
+    attaches the files. A pull request builds and smoke-runs all three and stages nothing. **As built** (2026-12-16): the
+    snapshot names each artifact `<version>-SNAPSHOT-<platform>` and `sha-<commit>-<platform>`, the tree's version (ORAS
+    tags the manifest `apps-stage` pushed, after `scripts/snapshot.py` held the staging tags to the run's `app-digests`
+    and refused a name another run took) and signs it by digest; a release names it `<family's version>-<platform>` — no
+    channel: a person takes a package from its release. `check` refuses, before any write, a package that is not the
+    snapshot's and, for Windows, a signer's certificate that is not committed; the Windows signature comes before the
+    names and the files, so the manifest is produced and signed once, after every byte it lists exists.
 
 11. **One command per platform, the same in CI and on a developer's machine.** `python3 src/mobile/linux/run.py flatpak
     [--arch x86_64|aarch64]` — the Kotlin and generation steps on the host, then flatpak-builder in a container pinned by
@@ -175,8 +171,8 @@ What constrains the choice:
     `src/mobile/build/linux/flatpak/veyq-<version>-<arch>.flatpak`; and `python3 src/mobile/windows/run.py package
     [--sign <pfx>]`. CI runs the same verbs split where its hosts split them: each `run.py inputs` on macOS, then
     `flatpak --prebuilt` and `package --prebuilt` on the package's own runner (`VEYQ_WINDOWS_SSH=local` there: the
-    runner is the Windows host). Both take the version from the tree as the pipeline counts it (`scripts/release_assets.py`'s
-    `tree_release`, the one implementation). "Reproducible" means **one command over pinned inputs** — the runtime and
+    runner is the Windows host). Both take the version from the tree as their family's version (`scripts/app_family.py`, ADR
+    0165 decision 3). "Reproducible" means **one command over pinned inputs** — the runtime and
     SDK by commit, the container by digest, crates by `Cargo.lock`, NuGet by its lock files, Gradle by its verification
     metadata — not bytes identical across two builds (an OSTree commit and a ZIP carry times); that is why a release
     carries the tested bytes and never rebuilds (decision 10).
@@ -192,9 +188,8 @@ What constrains the choice:
     first install — imported into the computer's (Local Machine) *Trusted People* store, the store Windows checks a
     sideloaded package's self-signed certificate against (measured on the test VM, ADR 0123's Consequences, the MSIX).
     **The release carries that public half as a file of its own, `veyq.cer`,** checked like a package (decision 8):
-    listed by sha256 under the manifest's `apps` and given a `cosign sign-blob` bundle, so a person verifies the
-    certificate they are about to trust against the release identity before trusting it — not built, with the
-    promotion. The certificate is made by its owner, with the release's signing environment; its key and password
+    listed by sha256 in the Windows release's manifest and given a `cosign sign-blob` bundle, so a person verifies the
+    certificate they are about to trust against the app release identity before trusting it. The certificate is made by its owner, with the release's signing environment; its key and password
     are never in the tree, its public half is (decision 7: the tree's pin of the signer). Android's and Apple's identifiers are decided with their own distribution.
 
 ## Consequences
@@ -206,8 +201,8 @@ What constrains the choice:
 - **Owed by a person, not this record:** the release certificate (`CN=veyq`, decision 12): made, its public half
   committed as `src/mobile/windows/veyq.cer`, its PFX and password stored as the secrets `MSIX_PFX_BASE64` and
   `MSIX_PFX_PASSWORD` of the GitHub environment `msix-signing`, whose protection rules allow `main` and `release/*`
-  only — the steps in `infra/README.md` § Cutting a release. Until then a promotion of a snapshot that staged packages
-  is refused at `check`, by name, before it writes anything.
+  only — the steps in `infra/README.md` § Cutting a release. Until then a Windows release is refused at `check`, by
+  name, before it writes anything.
 - **One central dependency:** a Flatpak desktop fetches the GNOME runtime from Flathub. It is said where the bundle is
   offered, with the offline way around it.
 - **What the docs site says.** [Install the app](../../site/src/content/docs/getting-started/install-the-app.mdx) (EN and
