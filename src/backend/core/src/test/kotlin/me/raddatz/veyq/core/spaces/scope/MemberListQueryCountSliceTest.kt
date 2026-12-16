@@ -34,7 +34,7 @@ class MemberListQueryCountSliceTest {
         val one = seedMemberScope(ScopeEntity.GROUP)
         val many = seedMemberScope(ScopeEntity.GROUP)
         addMembers(many.scopeId, 60)
-        val list = { userId: String, scopeId: String, size: Int ->
+        fun list(userId: String, scopeId: String, size: Int) {
             given().header("Authorization", bearer(userId))
                 .`when`().get("/api/scopes/$scopeId/members")
                 .then().statusCode(200).body("size()", equalTo(size))

@@ -140,8 +140,10 @@ class ConfigSecretSeal(config: VeyqConfig) {
         Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use {
             it.write(base64Key.toByteArray(Charsets.UTF_8))
         }
-        // Best-effort 0600 (owner read/write only); a no-op on a non-POSIX filesystem.
+        // Best-effort 0600 (owner read/write only): a filesystem that cannot (a non-POSIX one) keeps the key usable, and
+        // the log says that its mode is whatever the filesystem gave it.
         runCatching { Files.setPosixFilePermissions(path, setOf(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE)) }
+            .onFailure { log.warnf("Could not restrict the config-secret key at %s to its owner (mode 0600): %s", path, it.toString()) }
     }
 
     companion object {

@@ -246,7 +246,8 @@ class ShareMediaHandler(
         // passes: its items then answer `node_not_found` (the dispatcher takes live nodes only).
         if (!guestWrites.supports(target.kind)) return ShareMediaCompleteOutcome.NotContributable
         // The batch's answer (the contract's top-level 409); the write's own check is each attach's, below.
-        when (QuarkusTransaction.requiringNew().call { epochs.check(gated.scopeId, target.nodeId, nodeEpoch) }) {
+        val verdict: NodeEpochGate.Verdict = QuarkusTransaction.requiringNew().call { epochs.check(gated.scopeId, target.nodeId, nodeEpoch) }
+        when (verdict) {
             NodeEpochGate.Verdict.OK -> Unit
             NodeEpochGate.Verdict.STALE -> return ShareMediaCompleteOutcome.StaleEpoch
             NodeEpochGate.Verdict.PENDING -> return ShareMediaCompleteOutcome.RekeyPending

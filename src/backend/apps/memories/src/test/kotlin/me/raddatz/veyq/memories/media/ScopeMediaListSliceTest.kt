@@ -140,7 +140,8 @@ class ScopeMediaListSliceTest {
         MediaSeed.photos(small.scopeId, seedNode(small.scopeId, MemoriesNodeKinds.MEMORY, wrappedContentKey = CONTENT_KEY), 1)
         val big = seedMemberScope()
         repeat(3) { MediaSeed.photos(big.scopeId, seedNode(big.scopeId, MemoriesNodeKinds.MEMORY, wrappedContentKey = CONTENT_KEY), 20) }
-        val list = { u: String, s: String, size: Int -> read(u, s).then().statusCode(200).body("media.size()", equalTo(size)).extract().header("ETag") }
+        fun list(u: String, s: String, size: Int): String? =
+            read(u, s).then().statusCode(200).body("media.size()", equalTo(size)).extract().header("ETag")
         // warm: the session and the gate's first reads are not the list's
         list(small.userId, small.scopeId, 1)
         list(big.userId, big.scopeId, 60)

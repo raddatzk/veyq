@@ -16,7 +16,6 @@ import java.net.SocketException
 import java.util.logging.Handler
 import java.util.logging.Level
 import java.util.logging.LogRecord
-import kotlin.concurrent.thread
 
 /**
  * A failed send logs the mail's kind and the SMTP reply code, never the recipient (ADR 0092 § 3) — neither as a
@@ -36,7 +35,7 @@ class SmtpDeliveryLogTest {
     @Test
     fun aRefusedRecipientIsLoggedByKindAndCodeNeverByAddress() {
         ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
-            thread(isDaemon = true) { refuseEveryRecipient(server) }
+            Thread { refuseEveryRecipient(server) }.apply { isDaemon = true; start() }
             val transport = SmtpTransport(
                 host = "127.0.0.1", port = server.localPort, username = null,
                 passwordCiphertext = null, passwordNonce = null, passwordFingerprint = null, tls = false,

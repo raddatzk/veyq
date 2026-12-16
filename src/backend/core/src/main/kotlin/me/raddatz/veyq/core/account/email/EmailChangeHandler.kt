@@ -102,7 +102,7 @@ class EmailChangeHandler(
         secretKeyProofSignature: String,
     ): EmailChangeRequestOutcome {
         if (tenant == null) return EmailChangeRequestOutcome.TenantNotFound
-        val gate = QuarkusTransaction.requiringNew().call<Gate> {
+        val gate: Gate = QuarkusTransaction.requiringNew().call {
             gateAndStore(userId, presentedAccessToken, tenant, newEmail, authPublicKey, attestationSignature, secretKeyProofSignature)
         }
         val stored = when (gate) {

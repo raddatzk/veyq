@@ -102,8 +102,7 @@ class MediaRekeyHandler(private val rekey: RekeyHandler) {
     /** One page of the node's sealed media and every bucket name; the node may be trashed. */
     fun list(userId: String, scopeId: String, nodeId: String, since: ItemsCursor?, limit: Int): MediaRekeyListOutcome {
         rekey.refusal(userId, scopeId, READ, nodeId)?.let { return MediaRekeyListOutcome.Refused(it as HttpFailure) }
-        NodeEntity.findById(nodeId)?.takeIf { it.scopeId == scopeId }
-            ?: return MediaRekeyListOutcome.Refused(RekeyOutcome.NotFound)
+        if (NodeEntity.findById(nodeId)?.scopeId != scopeId) return MediaRekeyListOutcome.Refused(RekeyOutcome.NotFound)
         val buckets = MediaRekeyRows.buckets(scopeId, nodeId)
         // A contributor's primary names its identity (owner `share:{id}`); a WRITE_ONLY one is not among [buckets].
         val contributors = buckets.filter { it.isPrimary }
