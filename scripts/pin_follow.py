@@ -32,7 +32,7 @@ anywhere, and no release-note prose is read beyond the one checksum `helm` parse
      `<url>.sha256` and the hash of the zip itself (streamed, never kept). The wrapper JAR is left alone on purpose: a
      newer distribution runs under an older JAR (`src/backend/` runs 9.9.2 under 9.9.0's), and
      `scripts/gradle_wrapper_jar.sha256` pins the JAR that is there.
-  5. **oras** — the oras tarball pin of `archive.yml`, `checks.yml`, `publish.yml` and `release.yml`: `ORAS_VERSION` and
+  5. **oras** — the oras tarball pin of `archive.yml`, `checks.yml`, `publish.yml` and `app-release.yml`: `ORAS_VERSION` and
      `ORAS_SHA256` in each one's `env:` (the OCI client the backup archive is pushed with, and lane L3 reads it with; the
      desktop apps' packages are staged, named and released with, ADR 0139), one version in all. The SHA-256 of
      `oras_<X.Y.Z>_linux_amd64.tar.gz` is obtained three ways and taken only when all three agree: the line naming that
@@ -112,7 +112,7 @@ JAR_PIN_FILE = "scripts/openapi_generator_jar.sha256"
 # The workflows that install oras (the backup archive's OCI client): archive.yml writes the archive, checks.yml's lane L3
 # reads it. The sentence above archive.yml's pin says how it was measured.
 ORAS_WORKFLOWS = (".github/workflows/archive.yml", ".github/workflows/checks.yml", ".github/workflows/publish.yml",
-                  ".github/workflows/release.yml")
+                  ".github/workflows/app-release.yml")
 ORAS_WORKFLOW = ORAS_WORKFLOWS[0]
 
 # --- upstream addresses ------------------------------------------------------------------------------------------------

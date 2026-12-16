@@ -57,8 +57,31 @@ val generateWords = tasks.register<GenerateWords>("generateWords") {
     kotlinDir.set(layout.buildDirectory.dir("generated/words/kotlin"))
 }
 
+// The build *About veyq* names (ADR 0165): the family, its version (`dev` here: a release's build is ADR 0164's) and the
+// commit, which is the task's input, so a new commit writes it anew.
+abstract class GenerateStamp : DefaultTask() {
+    @get:InputFile abstract val script: RegularFileProperty
+    @get:Input abstract val commit: Property<String>
+    @get:OutputDirectory abstract val outDir: DirectoryProperty
+    @get:javax.inject.Inject abstract val exec: ExecOperations
+
+    @TaskAction
+    fun generate() {
+        exec.exec { commandLine("python3", script.get().asFile.absolutePath, "stamp", "android", outDir.file("BuildStamp.kt").get().asFile.absolutePath) }
+    }
+}
+
+val generateStamp = tasks.register<GenerateStamp>("generateStamp") {
+    group = "veyq"
+    description = "Writes the app's version and commit for About veyq."
+    script.set(rootDir.resolve("../../scripts/app_family.py"))
+    commit.set(providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText)
+    outDir.set(layout.buildDirectory.dir("generated/stamp/kotlin"))
+}
+
 androidComponents {
     onVariants { variant ->
+        variant.sources.kotlin?.addGeneratedSourceDirectory(generateStamp, GenerateStamp::outDir)
         variant.sources.res?.addGeneratedSourceDirectory(generateThemeRes, GenerateThemeRes::outDir)
         variant.sources.res?.addGeneratedSourceDirectory(generateWords, GenerateWords::resDir)
         variant.sources.kotlin?.addGeneratedSourceDirectory(generateWords, GenerateWords::kotlinDir)

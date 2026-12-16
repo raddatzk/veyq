@@ -475,11 +475,11 @@ def oras_checks(version: str = NEW_ORAS) -> str:
 
 
 ORAS_CHECKS = pf.ORAS_WORKFLOWS[1]
-ORAS_APPS = pf.ORAS_WORKFLOWS[2:]  # publish.yml and release.yml: the desktop apps' packages are named with the same oras
+ORAS_APPS = pf.ORAS_WORKFLOWS[2:]  # publish.yml and app-release.yml: the desktop apps' packages are named with the same oras
 
 
 def oras_apps(version: str = NEW_ORAS) -> str:
-    """publish.yml's or release.yml's copy of the pin, beside its Helm pin, no sentence of its own."""
+    """publish.yml's or app-release.yml's copy of the pin, beside its Helm pin, no sentence of its own."""
     return (f"name: Apps\nenv:\n  HELM_VERSION: v4.3.2\n  ORAS_VERSION: {version}\n  ORAS_SHA256: {sha(1)}\n\n"
             "jobs:\n  promote:\n    steps:\n      - run: echo \"${ORAS_VERSION}\"\n")
 
@@ -510,7 +510,7 @@ with tempfile.TemporaryDirectory() as scratch:
     check("oras: the agreed sum is written", refusal is None and f"ORAS_SHA256: {ORAS_SHA}\n" in after, str(refusal))
     check("oras: ... into checks.yml's copy too, and nothing else of it changes",
           snapshot(root)[ORAS_CHECKS] == oras_checks().replace(sha(1), ORAS_SHA), snapshot(root)[ORAS_CHECKS])
-    check("oras: ... and into publish.yml's and release.yml's copies, nothing else of them changed",
+    check("oras: ... and into publish.yml's and app-release.yml's copies, nothing else of them changed",
           all(snapshot(root)[rel] == oras_apps().replace(sha(1), ORAS_SHA) for rel in ORAS_APPS),
           str({rel: snapshot(root)[rel] for rel in ORAS_APPS}))
     check("oras: the Measured sentence names the new version and today",

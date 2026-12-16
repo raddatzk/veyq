@@ -427,6 +427,10 @@ struct SettingsView: View {
                     Label(say(.projectDonate), systemImage: "heart")
                 }
                 .accessibilityIdentifier("settings-about-donate")
+                // which build this is (ADR 0165)
+                LabeledContent(say(.aboutVersion, BuildStamp.family, BuildStamp.release), value: BuildStamp.commit)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("settings-about-version")
             } header: {
                 Text(say(.aboutTitle))
             } footer: {

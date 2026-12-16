@@ -322,6 +322,7 @@ def generate(target: str) -> Path:
         "--tests", "*WireTest*", cwd=repo_layout.MOBILE)
     run(sys.executable, str(WORDS / "generate_words.py"), "--gettext", str(GENERATED / "linux" / "words"))
     run(sys.executable, str(THEME / "generate_theme.py"), "--gtk", str(GENERATED / "linux" / "theme"))
+    write_stamp(release=False)
     lib_dir = repo_layout.MOBILE / "bridge" / "build" / "bin" / (target[0].lower() + target[1:]) / "debugShared"
     if not (lib_dir / "libveyq.so").exists():
         sys.exit(f"no library at {lib_dir / 'libveyq.so'}")
@@ -515,13 +516,19 @@ def runtime_pins(flatpak_arch: str) -> dict[str, str]:
     return pins
 
 
+def write_stamp(release: bool) -> None:
+    """The build *About veyq* names (ADR 0165): the version in the package, `dev` else."""
+    run(sys.executable, str(ROOT / "scripts" / "app_family.py"), "stamp", "linux", *(["--release"] if release else []),
+        str(GENERATED / "linux" / "stamp" / "stamp.rs"))
+
+
 def tree_version() -> tuple[str, str]:
-    """The tree's `<major>.<minor>` as the pipeline counts it (release_assets.tree_release, the one count) and the
-    commit's date, `YYYY-MM-DD`: what the metainfo's one release says, the same for the same commit."""
-    import release_assets  # noqa: E402 - scripts/, on sys.path above
+    """The Linux family's `<major>.<minor>` (ADR 0165, app_family.version, the one count) and the commit's date,
+    `YYYY-MM-DD`: what the metainfo's one release says, the same for the same commit."""
+    import app_family  # noqa: E402 - scripts/, on sys.path above
     date = subprocess.run(["git", "log", "-1", "--format=%cs", "HEAD"], cwd=ROOT, capture_output=True, text=True,
                           check=True).stdout.strip()
-    return release_assets.tree_release(ROOT), date
+    return app_family.version("linux", ROOT), date
 
 
 def release_library(target: str) -> Path:
@@ -559,6 +566,7 @@ def flatpak(flatpak_arch: str, prebuilt: bool = False, smoke: bool = False) -> i
         sys.exit(f"--prebuilt finds no {', '.join(str(p.relative_to(ROOT)) for p in missing)}: run `run.py inputs` first"
                  if prebuilt else f"no {', '.join(map(str, missing))}")
 
+    write_stamp(release=True)
     # The inputs the manifest's `type: dir` sources name, written anew each run.
     staged, vendor = FLATPAK_OUT / "inputs", FLATPAK_OUT / "vendor"
     shutil.rmtree(staged, ignore_errors=True)

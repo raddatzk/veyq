@@ -152,12 +152,20 @@ jobs:
       - name: Stack lane self-test
         run: .venv/bin/python scripts/stack_lane_selftest.py
 
+      # What moves which app family's version (scripts/app_family.py, ADR 0165 decision 3), over a throwaway history.
+      - name: App family self-test
+        run: .venv/bin/python scripts/app_family_selftest.py
+
+      # An app family's release (scripts/app_release.py, run by app-release.yml): every refusal, against a fake registry.
+      - name: App release self-test
+        run: .venv/bin/python scripts/app_release_selftest.py
+
       # Which staging images publish.yml's weekly retention deletes (scripts/staging_retention.py): proven on every
       # commit that could change it, before its next run deletes anything.
       - name: Staging retention self-test
         run: .venv/bin/python scripts/staging_retention_selftest.py
 
-      # How release.yml's `msix-sign` holds a signed MSIX to the staged one and to the committed certificate
+      # How app-release.yml's `msix-sign` holds a signed MSIX to the staged one and to the committed certificate
       # (scripts/msix_sign.py, ADR 0139 decision 7): proven on every commit, not first on the day of a release.
       - name: MSIX signing self-test
         run: .venv/bin/python scripts/msix_sign_selftest.py
@@ -740,6 +748,7 @@ jobs:
       major: ${{ steps.veyq-version.outputs.major }}
       version: ${{ steps.veyq-version.outputs.version }}
       kind: ${{ steps.veyq-version.outputs.kind }}
+      apps: ${{ steps.app-versions.outputs.apps }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -804,6 +813,16 @@ jobs:
           echo "major=${major}" >> "$GITHUB_OUTPUT"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "kind=${kind}" >> "$GITHUB_OUTPUT"
+
+      # Each app family's own version (ADR 0165 decision 3), counted from the same history: per package its staging
+      # platform, version, file name and media type, which `apps-stage`, a job without a checkout, stages by.
+      - name: Count the app families' versions
+        id: app-versions
+        run: |
+          set -euo pipefail
+          packages="$(python3 scripts/app_family.py stage)"
+          echo "$packages"
+          { echo "apps<<PACKAGES"; echo "$packages"; echo "PACKAGES"; } >> "$GITHUB_OUTPUT"
 
   # The image build of a PUSH (`build-local` below is a pull request's, with the same matrix and steps). Only the version,
   # not the tests (ADR 0091 decision 2): the build starts beside the surface checks instead of after them. The Docker
@@ -1972,7 +1991,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # the bundle's name and the metainfo's release are the tree's version, counted over the whole history
+          # the bundle's name and the metainfo's release are the Linux family's version, counted over the whole history
           fetch-depth: 0
 
       - name: Fetch the inputs app-inputs built
@@ -2022,7 +2041,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # the package's version is the tree's, counted over the whole history
+          # the package's version is the Windows family's, counted over the whole history
           fetch-depth: 0
 
       - name: Set up .NET
@@ -2100,17 +2119,16 @@ jobs:
           REGISTRY: ghcr.io/${{ github.repository_owner }}
           ACTOR: ${{ github.actor }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ needs.version.outputs.version }}
+          PACKAGES: ${{ needs.version.outputs.apps }}
         run: |
           set -euo pipefail
           oras() { "${RUNNER_TEMP}/oras/oras" "$@"; }
           cd "${RUNNER_TEMP}/apps"
-          # exactly the three packages of this version, each under its platform's name with its media type
-          declare -A media=(
-            ["veyq-${VERSION}-x86_64.flatpak"]="flatpak-x86_64 application/vnd.flatpak"
-            ["veyq-${VERSION}-aarch64.flatpak"]="flatpak-aarch64 application/vnd.flatpak"
-            ["veyq-${VERSION}-x64.msix"]="msix-x64 application/msix"
-          )
+          # exactly the packages src/mobile/families.json names, each at its family's version, under its platform's name
+          declare -A media=()
+          while read -r platform version file type; do
+            media[$file]="${platform} ${version} ${type}"
+          done <<< "$PACKAGES"
           found="$(printf '%s\n' * | LC_ALL=C sort | tr '\n' ' ')"
           wanted="$(printf '%s\n' "${!media[@]}" | LC_ALL=C sort | tr '\n' ' ')"
           if [[ "$found" != "$wanted" ]]; then
@@ -2120,8 +2138,8 @@ jobs:
           printf '%s' "$TOKEN" | oras login ghcr.io --username "$ACTOR" --password-stdin
           mkdir -p "${RUNNER_TEMP}/app-digests"
           for file in "${!media[@]}"; do
-            read -r platform type <<< "${media[$file]}"
-            digest="$(oras push --artifact-type application/vnd.veyq.app-package.v1 --annotation "org.opencontainers.image.version=${VERSION}" --annotation "org.opencontainers.image.revision=sha-${GITHUB_SHA}" --format go-template='{{.digest}}' "${REGISTRY}/veyq-apps:build-${GITHUB_SHA}-${platform}" "${file}:${type}")"
+            read -r platform version type <<< "${media[$file]}"
+            digest="$(oras push --artifact-type application/vnd.veyq.app-package.v1 --annotation "org.opencontainers.image.version=${version}" --annotation "org.opencontainers.image.revision=sha-${GITHUB_SHA}" --format go-template='{{.digest}}' "${REGISTRY}/veyq-apps:build-${GITHUB_SHA}-${platform}" "${file}:${type}")"
             if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
               echo "ORAS pushed ${file} and named no digest: '${digest}'" >&2
               exit 1

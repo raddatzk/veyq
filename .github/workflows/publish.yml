@@ -457,8 +457,10 @@ jobs:
   # refreshes the draft after a note was corrected in its pull request (ADR 0091 decision 5, refined 2026-11-23). Either way the tag
   # must exist first — after a green `snapshot-tag`, or because `kind` is `none` — and the script refuses unless
   # `snapshot-<version>` names the commit.
+  # Beside the server's, one draft per app family that has something new (ADR 0165 decision 5), which app-release.yml
+  # releases: on the tag it will get, its target the snapshot's commit.
   release-draft:
-    name: Write the release draft
+    name: Write the release drafts
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs:
@@ -486,29 +488,29 @@ jobs:
           set -euo pipefail
           python3 scripts/release_notes.py draft --repository "$GITHUB_REPOSITORY" --version "$VERSION" \
             --commit "$COMMIT" --branch "$GITHUB_REF_NAME" --out "${RUNNER_TEMP}/draft" | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "action=$(jq -r .action "${RUNNER_TEMP}/draft/plan.json")" >> "$GITHUB_OUTPUT"
-          echo "draft_id=$(jq -r .draft_id "${RUNNER_TEMP}/draft/plan.json")" >> "$GITHUB_OUTPUT"
 
-      # The one write: a draft created, or this script's own untouched draft moved onto the new snapshot. Never
-      # `draft: false` — publishing is release.yml's alone.
-      - name: Write the draft
-        if: steps.plan.outputs.action == 'create' || steps.plan.outputs.action == 'update'
+      # The writes, one per line that needs one: a draft created, or this script's own untouched draft moved onto the new
+      # snapshot. Never `draft: false` — publishing is the release workflows' alone.
+      - name: Write the drafts
         env:
-          ACTION: ${{ steps.plan.outputs.action }}
-          DRAFT_ID: ${{ steps.plan.outputs.draft_id }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          payload="${RUNNER_TEMP}/draft/payload.json"
-          if [[ "$(jq -r .draft "$payload")" != "true" ]]; then
-            echo "::error::the payload is not a draft — publishing is release.yml's alone" >&2
-            exit 1
-          fi
-          if [[ "$ACTION" == "create" ]]; then
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/releases" --input "$payload" --jq .html_url
-          else
-            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${DRAFT_ID}" --input "$payload" --jq .html_url
-          fi
+          for plan in "${RUNNER_TEMP}"/draft/*/plan.json; do
+            ACTION="$(jq -r .action "$plan")"
+            DRAFT_ID="$(jq -r .draft_id "$plan")"
+            payload="$(dirname "$plan")/payload.json"
+            if [[ "$ACTION" != "create" && "$ACTION" != "update" ]]; then continue; fi
+            if [[ "$(jq -r .draft "$payload")" != "true" ]]; then
+              echo "::error::the payload is not a draft — publishing is the release workflows' alone" >&2
+              exit 1
+            fi
+            if [[ "$ACTION" == "create" ]]; then
+              gh api --method POST "repos/${GITHUB_REPOSITORY}/releases" --input "$payload" --jq .html_url
+            else
+              gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${DRAFT_ID}" --input "$payload" --jq .html_url
+            fi
+          done
 
   # The staging images Checks pushes (`build-<sha>-<arch>`, one per push, image and architecture; and each desktop app's
   # package as `veyq-apps:build-<sha>-<platform>`, ADR 0139 decision 10, one artifact with no children) are deleted 30 days

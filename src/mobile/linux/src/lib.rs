@@ -8,6 +8,10 @@
 pub mod applications;
 pub mod bridge;
 pub mod core_ui;
+/// The build *About veyq* names (ADR 0165), written by `scripts/app_family.py stamp`.
+pub mod stamp {
+    include!(concat!(env!("OUT_DIR"), "/stamp.rs"));
+}
 
 /// One module per application, named by the core's application ids (`ApplicationId`): what draws only that application's
 /// kinds and screens.

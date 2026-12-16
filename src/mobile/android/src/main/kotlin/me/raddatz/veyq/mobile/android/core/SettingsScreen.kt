@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Delete
@@ -324,7 +325,8 @@ fun SettingsScreen(
 
 /**
  * *About veyq* (core's `SettingsSection.ABOUT`, ADR 0124 decisions 5 and 7): the project's two links, each opening the
- * project's website in the system's browser, outside the app — the one place this app asks for a donation (no banner).
+ * project's website in the system's browser, outside the app — the one place this app asks for a donation (no banner) —,
+ * then which build this is (ADR 0165).
  */
 private fun LazyListScope.about(context: android.content.Context) {
     header(me.raddatz.veyq.mobile.search.SettingsSection.ABOUT.id, { stringResource(R.string.about_title) }, { stringResource(R.string.about_sub) })
@@ -347,6 +349,16 @@ private fun LazyListScope.about(context: android.content.Context) {
             trailingContent = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
             colors = listColors(),
             modifier = Modifier.clickable { open(url) }.testTag("settings-about-donate"),
+        )
+    }
+    item(key = "about-version") {
+        val build = me.raddatz.veyq.mobile.android.BuildStamp
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.about_version, build.FAMILY, build.RELEASE)) },
+            supportingContent = { Text(build.COMMIT) },
+            leadingContent = { Icon(Icons.Outlined.Info, null) },
+            colors = listColors(),
+            modifier = Modifier.testTag("settings-about-version"),
         )
     }
 }

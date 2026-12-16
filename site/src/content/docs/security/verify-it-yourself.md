@@ -10,6 +10,7 @@ sources:
   - docs/decisions/0040-coverage-gaps-and-http-not-a-surface.md
   - docs/decisions/0057-release-identity-and-deployment-recipe.md
   - docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md
+  - docs/decisions/0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md
 ---
 
 Every check below lives in the repository and can be run from a checkout. This page says what each one pins,
@@ -317,19 +318,29 @@ does (ADR 0057 § Consequences).
 
 ### The desktop app's packages
 
-**Built, not yet run:** the workflows that stage, sign and attach the packages are written, and no release carries
-an app package yet
+**Built, not yet run:** the workflows that stage, sign and release the packages are written, and no app is released yet
 ([ADR 0139](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md)
-decisions 7, 8 and 10; what a person is told is [Install the app](/getting-started/install-the-app/)). From the first
-release that does, its packages — `veyq-<major>.<minor>-x86_64.flatpak`, `…-aarch64.flatpak` and `…-x64.msix` — are
-the bytes a Checks push run built, smoke-ran and staged, never built again, and each is verified two ways:
+decisions 7 and 10; what a person is told is [Install the app](/getting-started/install-the-app/)). The app for Linux and
+the app for Windows each have a version and a release of their own, apart from the server's, on the tags
+`linux-v<version>` and `windows-v<version>`
+([ADR 0165](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md)).
+The packages — `veyq-<version>-x86_64.flatpak`, `…-aarch64.flatpak` and `…-x64.msix` — are the bytes a Checks push run
+built, smoke-ran and staged, never built again, and each is verified two ways:
 
-- **Its own bundle.** Each package gets a cosign bundle of its own, signed under the release identity, so one file
-  verifies alone: the `cosign verify-blob` that [Verify a release](/run/verify-a-release/) runs on `veyqctl`, with the
-  package in `veyqctl`'s place.
-- **The signed manifest.** `manifest.json` lists each package by sha256 under a key of its own, `apps` — never under
-  `assets`, which `veyqctl` downloads into an instance and the lanes attest. Verify the manifest as that page does,
-  then compare `sha256sum <package>` with its entry under `apps`.
+- **Its own bundle.** Each file of an app's release has a cosign bundle beside it, so one file verifies alone:
+
+  ```sh
+  cosign verify-blob veyq-<version>-x86_64.flatpak --bundle veyq-<version>-x86_64.flatpak.bundle \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    --certificate-identity-regexp '^https://github\.com/raddatzk/veyq/\.github/workflows/app-release\.yml@refs/heads/(main|release/[0-9]+\.x)$'
+  ```
+
+- **The signed manifest.** The release's `manifest.json` names the app's `family`, its `release` and each file's sha256
+  under `files`. Verify the manifest with the same command, then compare `sha256sum <package>` with its entry.
+
+**An app's signature is not the server's.** Apps are signed by `app-release.yml`, the server by `release.yml`, so
+`veyqctl` and the command in [Verify a release](/run/verify-a-release/) refuse an app's manifest, and the command above
+refuses the server's.
 
 **The MSIX carries a second signature, Windows'.** Windows installs a package only signed, and the signature lives
 inside the file, so signing changes its bytes. Checks builds and tests it unsigned; the release signs the staged
@@ -338,7 +349,7 @@ byte for byte the tested one's, every payload file with it, and unless its one s
 the repository as `src/mobile/windows/veyq.cer` — a key swapped in
 without a reviewed commit signs nothing
 ([`scripts/msix_sign.py`](https://github.com/raddatzk/veyq/blob/main/scripts/msix_sign.py)). So the Windows signature
-adds trust for Windows and changes no payload byte; the sha256 under `apps` is the signed file's, and each Flatpak
+adds trust for Windows and changes no payload byte; the sha256 under `files` is the signed file's, and each Flatpak
 bundle's is the staged file's, which the promotion compares. That signing leaves the block map unchanged is measured
 on a development certificate and a PFX
 ([ADR 0123](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0123-the-apps-share-a-kotlin-multiplatform-core-under-native-ui.md)'s
@@ -347,8 +358,8 @@ no repository to be verified against, so the cosign bundle and the manifest are 
 
 **The certificate Windows is asked to trust.** The release's signer is a self-signed certificate of the project's own,
 subject `CN=veyq` (ADR 0139 decisions 7 and 12), which a person adds to their computer's *Trusted People* before the
-first install ([Install the app](/getting-started/install-the-app/#windows)). Its public half comes with the release as
-`veyq.cer`, verified like a package: its own cosign bundle under the release identity, and its sha256 under `apps`;
+first install ([Install the app](/getting-started/install-the-app/#windows)). Its public half comes with the Windows release as
+`veyq.cer`, verified like a package: its own cosign bundle under the same identity, and its sha256 under `files`;
 it is the same file as the repository's `src/mobile/windows/veyq.cer`. Check it that way before trusting it — the
 import is trust in whoever holds the key, and nothing revokes it
 ([Known limitations](/security/known-limitations/#the-desktop-app-flathubs-runtime-windows-trust-no-auto-update)). No

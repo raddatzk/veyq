@@ -336,12 +336,11 @@ gh workflow run publish.yml --ref main               # the tip's snapshot now, a
   repository's own workflows read it, which a package their token created grants (remembered from GHCR's defaults,
   not measured — the first publish shows it).
 - **The desktop app's Windows signer** (built, never run: [ADR 0139](../docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md)
-  decisions 7 and 12). `release.yml`'s `msix-sign` job signs the staged MSIX on Windows with **the project's own
+  decisions 7 and 12). `app-release.yml`'s `msix-sign` job signs the staged MSIX on Windows with **the project's own
   self-signed certificate, subject `CN=veyq`** (the owner, 2026-11-13), and refuses unless the payload and the block
   map are unchanged and the signer is the certificate committed as `src/mobile/windows/veyq.cer`
-  (`scripts/msix_sign.py`). Until that file exists, a promotion of a snapshot that staged the app packages is refused at
-  `check`, by name, before it writes anything. **Setting it up — the owner's, once, before the first release that
-  carries the app:**
+  (`scripts/msix_sign.py`). Until that file exists, a Windows release is refused at `check`, by name, before it writes
+  anything. **Setting it up — the owner's, once, before the first Windows release:**
   1. Make the certificate on a Windows machine you trust, its key exportable, valid as long as released packages
      should install (the signature carries no timestamp, so a package installs only while its certificate is valid):
      ```powershell
@@ -392,7 +391,8 @@ per release:
    refuses a draft that still has a **Needs a note** section. An edited draft is never overwritten: a later Publish leaves it, with a notice, until it
    is released or deleted — so a draft from an older week waits for you rather than moving on. A fix release on
    `release/<major>.x`, and the first release of a major, get no draft: write one on their snapshot's tag by hand.
-   Leave no other draft lying around: the promotion releases exactly one draft and refuses when there are several.
+   Leave no other draft of the server lying around: the promotion releases exactly one and refuses when there are
+   several. An app's draft beside it is another line's (below).
 2. **GitHub → Actions → Release → Run workflow**, on the branch the snapshot came from: `main`, or `release/<major>.x`
    for a fix of a previous major. Tick `unscheduled_major` only for an unscheduled major (ADR 0085 decision 4).
 3. **Watch the run.** `check` decides — every refusal names what it saw, and the `refused` job writes it into the
@@ -414,6 +414,22 @@ and the next run accepts and completes them. A `<major>.<minor>` tag that names 
 a release name is never replaced. One case needs your hand: should `promote` report that a release name it just set is
 not the tested digest (Buildx copying an index differently from its documentation), delete that `<major>.<minor>` tag
 of that package in GHCR before running again.
+
+**An app family's release** ([ADR 0165](../docs/decisions/0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md);
+written, not run yet) goes the same way, apart from the server's and in any order beside it, but **not before a server
+release that reads GitHub's release list in pages** (ADR 0097):
+
+1. **Read the family's draft**, `veyq for Linux <version>` on `linux-v<version>`. The same Publish writes it when the
+   family changed since its last release, from the items under **The apps** and the family's own heading. **Needs a note**
+   means nobody wrote one: write it, or delete the draft if there is nothing to tell. The tag does not exist yet, and the
+   draft's target is the snapshot's commit: leave both as they are.
+2. **GitHub → Actions → App release → Run workflow**, on `main`, the family.
+3. `check` decides and, on a refusal, the draft says why. Windows' MSIX is signed, the files get their manifest and
+   bundles, the tag is set and the draft is published last, never as GitHub's *latest*.
+
+```sh
+gh workflow run app-release.yml --ref main -f family=linux
+```
 
 **V1 is `1.0`** (owner 2026-11-10). It was entered the way any first major is: a `0.<n>` release first (v0.2480, the
 last of major 0), then one commit setting `VERSION` to `1` **and** the `release:` line of

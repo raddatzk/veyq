@@ -416,6 +416,11 @@
     "en": "About veyq",
     "de": "Über veyq"
   },
+  "about_version": {
+    "note": "under About veyq: which build this is (ADR 0165); {1} the app family's name (Linux), {2} its version, `dev` in a developer's build",
+    "en": "veyq for {1} {2}",
+    "de": "veyq für {1} {2}"
+  },
   "about_sub": {
     "note": "under About veyq's heading: the links open the project's website in the browser",
     "en": "veyq is free and open source. These open the project's website in your browser.",

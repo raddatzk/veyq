@@ -89,6 +89,11 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import app_family  # noqa: E402 - the families' file: which packages the apps have
+
+ROOT = app_family.ROOT
+
 # The attestation every stack lane writes, per architecture; the promotion verifies it by this type. A name, not a URL
 # anything fetches. `scripts/validate_release_identity.py` holds `publish.yml`'s attest step to it.
 PREDICATE_TYPE = "https://veyq.app/attestations/stack-lane/v1"
@@ -352,17 +357,13 @@ RESTORE_JOB_NAME = "Stack lane L3 ({arch}, {shard})"  # checks.yml's `stack-rest
 RESTORE_JOB = "stack-restore"
 BUILD_IMAGES = ("veyq", "veyq-admin", "veyq-tools")  # checks.yml's build matrix; validate_release_identity.py holds it
 LANE_IMAGES = ("veyq", "veyq-admin")  # what lane L1 installs, and so what each lane record names
-# The desktop apps' packages (ADR 0139 decision 10): one OCI artifact per platform in this package, pushed by checks.yml's
-# `apps-stage` as `build-<commit>-<platform>`, each carrying one file — its name here, `{version}` the tree's release.
-# A snapshot names each `<version>-SNAPSHOT-<platform>` and `sha-<commit>-<platform>`, a release `<version>-<platform>`.
-# validate_release_identity.py holds the stage step's platforms and file names to these.
+# The apps' packages (ADR 0139 decision 10): one OCI artifact per platform in this package, pushed by checks.yml's
+# `apps-stage` as `build-<commit>-<platform>`, each carrying one file. A snapshot, the tree's, names each
+# `<version>-SNAPSHOT-<platform>` and `sha-<commit>-<platform>`; an app family's release names its own
+# `<family's version>-<platform>` (scripts/app_release.py, ADR 0165). src/mobile/families.json lists the platforms.
 APP_PACKAGE = "veyq-apps"
 APP_ARTIFACT_TYPE = "application/vnd.veyq.app-package.v1"
-APP_PLATFORMS = {
-    "flatpak-x86_64": "veyq-{version}-x86_64.flatpak",
-    "flatpak-aarch64": "veyq-{version}-aarch64.flatpak",
-    "msix-x64": "veyq-{version}-x64.msix",
-}
+APP_PLATFORMS = tuple(app_family.platforms(json.loads((ROOT / app_family.FILE).read_text(encoding="utf-8"))))
 
 
 def read_app_digests(directory: pathlib.Path) -> dict[str, str]:

@@ -5,6 +5,7 @@ sources:
   - docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md
   - docs/crosscutting/native-apps.md
   - src/mobile/desktop-identity.json
+  - docs/decisions/0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md
   - docs/features/account/enablers/en.account.key-model.md
   - docs/decisions/0149-the-apps-take-memories-rest-a-memory-re-keyed-downloaded-and-copied-its-marks-filter-and-contributions-and-tiles-the-webs-rules-in-the-core.md
   - docs/decisions/0150-a-received-link-opens-in-the-app-as-its-guest-the-share-pages-rules-in-the-core-a-kept-link-a-bookmark-the-app-opened-by-a-veyq-link-that-carries-nothing.md
@@ -30,9 +31,10 @@ resetting a forgotten password, [importing a download](/spaces/download-and-impo
 On Linux and Windows the app has no place in the system's share menu: drop photos and videos onto a Memory instead
 ([Share into veyq](/getting-started/share-into-veyq/)).
 
-No veyq release carries the app yet. From the first one that does, its files are on the
-[release page](https://github.com/raddatzk/veyq/releases), marked as a preview, and the steps below are how you
-install them.
+The app is not released yet. Once it is, its files are on the
+[release page](https://github.com/raddatzk/veyq/releases), and the steps below are how you install them. Linux and
+Windows each have releases of their own, **veyq for Linux** and **veyq for Windows**, apart from the server's, so their
+version numbers differ.
 :::
 
 ## What your computer needs
@@ -124,7 +126,6 @@ once, as administrator, before the first install; updates need no new step.
    Get-FileHash .\veyq.cer
    ```
 
-   No release carries the certificate and its entry yet; the first one that carries the app will.
 3. Open **PowerShell as administrator** (right-click the Start button, **Terminal (Admin)**), go to that folder and
    add the certificate to the computer's *Trusted People*:
 
@@ -201,6 +202,7 @@ the app says so. The link the browser hands the app names the server and the pla
 ## Is the file really veyq's?
 
 Every release names its files and signs them, so you can check that a file is the one veyq published before you
-install it: [Verify it yourself](/security/verify-it-yourself/#verifying-a-signed-release). You can also build the app
+install it: [Verify it yourself](/security/verify-it-yourself/#the-desktop-apps-packages). **Settings**, **About veyq**
+says which version you have. You can also build the app
 yourself from veyq's source code, with one command per system
 ([ADR 0139](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md)).

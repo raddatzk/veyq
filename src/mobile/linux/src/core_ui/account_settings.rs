@@ -1130,7 +1130,7 @@ impl Page {
     }
 
     /// *About veyq* (core's `SettingsSection::About`, ADR 0124 decisions 5 and 7): the project's two links, each opening the
-    /// project's website in the browser.
+    /// project's website in the browser, then which build this is.
     fn about(self: &Rc<Self>) -> adw::PreferencesGroup {
         let group = adw::PreferencesGroup::builder().title(words::about_title()).description(words::about_sub()).build();
         for (title, url, icon, name) in [
@@ -1146,6 +1146,14 @@ impl Page {
             row.connect_activated(move |r| crate::core_ui::received::launch(r, &url));
             group.add(&row);
         }
+        // which build this is (ADR 0165)
+        let version = adw::ActionRow::builder()
+            .title(words::about_version(crate::stamp::FAMILY, crate::stamp::RELEASE))
+            .subtitle(crate::stamp::COMMIT)
+            .subtitle_selectable(true)
+            .build();
+        version.set_widget_name("settings-about-version");
+        group.add(&version);
         group
     }
 

@@ -712,6 +712,11 @@ internal sealed class AccountSettingsPage : IDisposable
             link.Click += (_, _) => ReceivedView.Launch(url);
             _sections.Children.Add(link);
         }
+        // which build this is (ADR 0165)
+        var version = new TextBlock { Text = Words.AboutVersion(BuildStamp.Family, BuildStamp.Release), TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetAutomationId(version, "settings-about-version");
+        _sections.Children.Add(version);
+        _sections.Children.Add(new TextBlock { Text = BuildStamp.Commit, IsTextSelectionEnabled = true });
     }
 
     private void DrawSignOut()

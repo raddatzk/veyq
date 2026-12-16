@@ -18,7 +18,7 @@ options:
   # script runs; each target's pre-build script keeps its own current (ADR 0161 decision 3). The manifest's words
   # (the usage descriptions: InfoPlist.xcstrings, and InfoPlist.xcconfig, the app's config file) exist before the
   # project does, since a build reads its config files before any script runs.
-  preGenCommand: python3 ../words/generate_words.py --apple-strings build/generated/app/Words.xcstrings --apple-swift build/generated/app/Msg+Words.swift --apple-infoplist build/generated/app && python3 ../words/generate_words.py --apple-strings build/generated/share/Words.xcstrings --apple-swift build/generated/share/Msg+Words.swift && python3 ../words/generate_words.py --apple-strings build/generated/tv/Words.xcstrings --apple-swift build/generated/tv/Msg+Words.swift
+  preGenCommand: python3 ../words/generate_words.py --apple-strings build/generated/app/Words.xcstrings --apple-swift build/generated/app/Msg+Words.swift --apple-infoplist build/generated/app && python3 ../words/generate_words.py --apple-strings build/generated/share/Words.xcstrings --apple-swift build/generated/share/Msg+Words.swift && python3 ../words/generate_words.py --apple-strings build/generated/tv/Words.xcstrings --apple-swift build/generated/tv/Msg+Words.swift && python3 ../../../scripts/app_family.py stamp apple build/generated/app/BuildStamp.swift build/generated/share/BuildStamp.swift
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -54,6 +54,10 @@ targets:
         buildPhase: resources
       # Each word as `Msg.<name>` in Swift: the core's `Msg` is a class Swift reaches through its companion (inbox #1341).
       - path: build/generated/app/Msg+Words.swift
+        optional: true
+        buildPhase: sources
+      # The build *About veyq* names (ADR 0165): family, version, commit.
+      - path: build/generated/app/BuildStamp.swift
         optional: true
         buildPhase: sources
       # The usage descriptions in English and German (the permission prompts), from the same catalog.
@@ -92,6 +96,12 @@ targets:
         script: |
           # The web's colour roles, its brand mark and the app icon into the asset catalog (ADR 0123 decision 7).
           python3 "$SRCROOT/../theme/generate_theme.py" --apple-assets "$SRCROOT/Veyq/Assets.xcassets"
+      - name: Write the build's stamp
+        basedOnDependencyAnalysis: false
+        outputFiles: ["$(SRCROOT)/build/generated/app/BuildStamp.swift"]
+        script: |
+          # `dev` and the commit: a release's build is ADR 0164's.
+          python3 "$SRCROOT/../../../scripts/app_family.py" stamp apple "$SRCROOT/build/generated/app/BuildStamp.swift"
       - name: Generate the words
         basedOnDependencyAnalysis: false
         outputFiles: ["$(SRCROOT)/build/generated/app/Words.xcstrings", "$(SRCROOT)/build/generated/app/Msg+Words.swift", "$(SRCROOT)/build/generated/app/InfoPlist.xcstrings"]
@@ -159,6 +169,9 @@ targets:
       - path: build/generated/share/Msg+Words.swift
         optional: true
         buildPhase: sources
+      - path: build/generated/share/BuildStamp.swift
+        optional: true
+        buildPhase: sources
     preBuildScripts:
       - name: Build VeyqCore
         basedOnDependencyAnalysis: false
@@ -174,6 +187,12 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           python3 "$SRCROOT/../theme/generate_theme.py" --apple-assets "$SRCROOT/Veyq/Assets.xcassets"
+      - name: Write the build's stamp
+        basedOnDependencyAnalysis: false
+        outputFiles: ["$(SRCROOT)/build/generated/share/BuildStamp.swift"]
+        script: |
+          # `dev` and the commit: a release's build is ADR 0164's.
+          python3 "$SRCROOT/../../../scripts/app_family.py" stamp apple "$SRCROOT/build/generated/share/BuildStamp.swift"
       - name: Generate the words
         basedOnDependencyAnalysis: false
         outputFiles: ["$(SRCROOT)/build/generated/share/Words.xcstrings", "$(SRCROOT)/build/generated/share/Msg+Words.swift"]

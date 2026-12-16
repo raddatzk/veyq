@@ -684,7 +684,7 @@ Restore. The Use pages:
     without it the install is refused `0x800B0109`, unelevated the import is refused, and the install itself needs no
     elevation (measured with UAC on, ADR 0123's Consequences, the MSIX). Their Windows then trusts every package that
     certificate's key signs under `CN=veyq`, not only the one they checked, and nothing revokes it (remembered from the
-    MSIX trust model, not measured). The release attaching `veyq.cer` under `apps` with a cosign bundle, and signing the
+    MSIX trust model, not measured). The Windows release attaching `veyq.cer` with a cosign bundle, and signing the
     MSIX with that certificate only, is written and has not run (ADR 0139 decision 7): the certificate, the signing
     environment and the first Publish dispatch are the owner's, and so is the decision whether the signature stays
     without a timestamp (inbox #913).

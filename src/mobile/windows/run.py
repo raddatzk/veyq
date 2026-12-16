@@ -523,6 +523,12 @@ def tree_tar(entries: dict[Path, str], exclude: set[str]) -> bytes:
     return buf.getvalue()
 
 
+def write_stamp(release: bool) -> None:
+    """The build *About veyq* names (ADR 0165): the version in the package, `dev` else."""
+    run(sys.executable, str(ROOT / "scripts" / "app_family.py"), "stamp", "windows", *(["--release"] if release else []),
+        str(GENERATED / "stamp" / "windows" / "BuildStamp.g.cs"))
+
+
 def generate(kind: str = "debug") -> Path:
     """Writes what the C# is built from but never keeps — the bridge's types and samples, the words, the theme — and
     links the DLL of [kind] (`debug`, `release`: the package's); returns the DLL."""
@@ -530,6 +536,7 @@ def generate(kind: str = "debug") -> Path:
     run("./gradlew", ":bridge:generateBindings", link, ":bridge:jvmTest", "--tests", "*WireTest*", cwd=repo_layout.MOBILE)
     run(sys.executable, str(WORDS / "generate_words.py"), "--resw", str(GENERATED / "words" / "windows"))
     run(sys.executable, str(THEME / "generate_theme.py"), "--winui", str(GENERATED / "theme" / "windows"))
+    write_stamp(release=False)
     dll = DLL_DIR[kind] / "veyq.dll"
     if not dll.exists():
         sys.exit(f"no DLL at {dll}")
@@ -546,6 +553,7 @@ def push_tree(dll: Path) -> None:
         GENERATED / "bridge": "src/mobile/build/generated/bridge",
         GENERATED / "words" / "windows": "src/mobile/build/generated/words/windows",
         GENERATED / "theme" / "windows": "src/mobile/build/generated/theme/windows",
+        GENERATED / "stamp" / "windows": "src/mobile/build/generated/stamp/windows",
         **({GENERATED / "msix": "src/mobile/build/generated/msix"} if (GENERATED / "msix").is_dir() else {}),
         WORDS / "words.json": "src/mobile/words/words.json",
         # the web's Emergency Kit fixtures (fake data), which KitDrawingTest draws
@@ -662,10 +670,9 @@ def msix_publisher() -> str:
 
 
 def msix_version() -> tuple[str, str]:
-    """The tree's `<major>.<minor>` as the pipeline counts it (release_assets.tree_release, the one count) and the
-    package's four-part version `<major>.<minor>.0.0` (each part at most 65535; the revision 0, as a store requires)."""
-    import release_assets  # noqa: E402 - scripts/, on sys.path above
-    version = release_assets.tree_release(ROOT)
+    """The Windows family's `<major>.<minor>` (ADR 0165, app_family.version, the one count) and the package's four-part version `<major>.<minor>.0.0` (each part at most 65535; the revision 0, as a store requires)."""
+    import app_family  # noqa: E402 - scripts/, on sys.path above
+    version = app_family.version("windows", ROOT)
     if not re.fullmatch(r"[0-9]+\.[0-9]+", version) or any(int(part) > 65535 for part in version.split(".")):
         sys.exit(f"the version {version} is no <major>.<minor> of two parts of at most 65535 each")
     return version, f"{version}.0.0"
@@ -743,6 +750,7 @@ def package(sign: str | None, smoke: bool, prebuilt: bool = False) -> int:
         sys.exit(f"--prebuilt finds no {', '.join(str(p.relative_to(ROOT)) for p in missing)}: run `run.py inputs` first"
                  if prebuilt else f"no {', '.join(map(str, missing))}")
     fill_manifest(four_part)
+    write_stamp(release=True)
     for project in PROJECTS:
         dotnet("restore", "--locked-mode", project)
     if not all([deprecation_gate(project) for project in PROJECTS]):

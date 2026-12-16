@@ -65,6 +65,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="$(VeyqWords)Words.g.cs" Link="Words.g.cs" />
+    <!-- The build *About veyq* names (ADR 0165): run.py writes it. -->
+    <Compile Include="$(VeyqGenerated)stamp/windows/BuildStamp.g.cs" Link="BuildStamp.g.cs" />
     <PRIResource Include="$(VeyqWords)Strings/**/*.resw" Link="Strings/%(RecursiveDir)%(Filename)%(Extension)" />
     <Page Include="$(VeyqTheme)Theme.xaml" Link="Theme.xaml" />
     <Content Include="$(VeyqTheme)veyq.ico" Link="veyq.ico" CopyToOutputDirectory="PreserveNewest" />

@@ -1,7 +1,7 @@
 //! Reads what the app is built from but does not keep (ADR 0123's Consequences, the bridge and the Linux app): the bridge's Rust
 //! types and the words' Rust and gettext catalogs and the theme, all generated under `$VEYQ_GENERATED` (run.py mounts
 //! `src/mobile/build/generated` there), and links `libveyq.so` from `$VEYQ_LIB_DIR`. Into `OUT_DIR` it writes:
-//! `bridge.rs` and `words.rs` as they are, `locale/<lang>/LC_MESSAGES/veyq.mo` (msgfmt), and `veyq.gresource`
+//! `bridge.rs`, `words.rs` and `stamp.rs` (the build *About veyq* names, ADR 0165) as they are, `locale/<lang>/LC_MESSAGES/veyq.mo` (msgfmt), and `veyq.gresource`
 //! (glib-compile-resources over the theme and the app's own symbolic icons in `icons/` beside this file — those Adwaita
 //! draws none of, such as an item mark's heart —, under the app's resource base path, where libadwaita finds `style.css`
 //! and GtkApplication the icons).
@@ -32,6 +32,7 @@ fn main() {
     copy(&generated.join("bridge/bridge.rs"), &out.join("bridge.rs"));
     let words = generated.join("linux/words");
     copy(&words.join("words.rs"), &out.join("words.rs"));
+    copy(&generated.join("linux/stamp/stamp.rs"), &out.join("stamp.rs"));
 
     let locale = out.join("locale");
     for po in entries(&words).into_iter().filter(|p| p.extension().is_some_and(|e| e == "po")) {

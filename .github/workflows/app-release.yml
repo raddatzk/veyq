@@ -1,0 +1,470 @@
+name: App release
+
+# One app family's release (ADR 0165): the packages a snapshot carries get the family's own version, signature and GitHub
+# Release. Nothing is built: they are the bytes Checks built and tested. The server's release is release.yml's.
+#
+#   1. GitHub's release page → read the family's draft, which `publish.yml`'s `release-draft` writes from the pull
+#      requests' notes when the family has something new (`<family>-v<major>.<minor>`) → edit what needs it → Save draft.
+#   2. Actions → App release → Run workflow, on `main` (`release/<major>.x` for a fix of a previous major), the family.
+#
+# This file is the APP RELEASE identity: keyless signing names the workflow that signed, so what it signs verifies as an
+# app release and never as a server's, whose verification pins release.yml. scripts/app_release.py states the identity;
+# scripts/validate_release_identity.py holds the documented one to it.
+#
+# Jobs, each with only what it writes:
+#   check     contents: write (listing a draft needs push access; it writes nothing), packages: read
+#             — scripts/app_release.py decides; every refusal is named in the run and, by `refused`, in the draft.
+#   pull      packages: read — the planned packages, by digest.
+#   msix-sign contents: read, and the environment `msix-signing`, whose secrets are the MSIX's signer (ADR 0139 decisions
+#             7 and 12) — for Windows alone, so no other family's release touches that environment.
+#   sign      packages: write, id-token: write — `<version>-<platform>` on the packages, the release signature, the
+#             manifest, and a bundle for every file.
+#   publish   contents: write — the git tag, the files onto the draft, the draft published LAST, never as GitHub's
+#             `latest`: that is the server's, which `veyqctl`'s install reads.
+#   refused   contents: write — on a failure before publication: the git tag removed and why written into the draft.
+on:
+  workflow_dispatch:
+    inputs:
+      family:
+        description: "The app family to release (its draft must exist)"
+        type: choice
+        options:
+          - linux
+          - windows
+        required: true
+
+# One run per family at a time; a second family waits for nothing.
+concurrency:
+  group: veyq-app-release-${{ inputs.family }}
+  cancel-in-progress: false
+
+permissions: {}
+
+# The oras of checks.yml, publish.yml and archive.yml; validate_release_identity.py holds every copy equal
+# (`pin_follow.py oras` rewrites them all).
+env:
+  ORAS_VERSION: v1.4.0
+  ORAS_SHA256: d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1
+
+jobs:
+  check:
+    name: Check the draft and the packages it names
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # GitHub lists draft releases only to push access; this job writes nothing
+      packages: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+      commit: ${{ steps.check.outputs.commit }}
+      name: ${{ steps.check.outputs.name }}
+      release_id: ${{ steps.check.outputs.release_id }}
+      msix: ${{ steps.check.outputs.msix }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The family's count and every release tag need the whole history.
+          fetch-depth: 0
+
+      # The decisions are proven before they decide.
+      - name: App release self-test
+        run: |
+          python3 scripts/app_family_selftest.py
+          python3 scripts/app_release_selftest.py
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+
+      - name: Read the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[]' > "${RUNNER_TEMP}/releases.jsonl"
+          echo "$(wc -l < "${RUNNER_TEMP}/releases.jsonl") release(s), drafts among them: $(jq -r 'select(.draft) | .tag_name' "${RUNNER_TEMP}/releases.jsonl" | paste -sd, -)"
+
+      - name: Decide the release
+        id: check
+        env:
+          REGISTRY: ghcr.io/${{ github.repository_owner }}
+          FAMILY: ${{ inputs.family }}
+        run: |
+          set -euo pipefail
+          python3 scripts/app_release.py check --family "$FAMILY" --releases "${RUNNER_TEMP}/releases.jsonl" \
+            --ref "$GITHUB_REF_NAME" --repository "$GITHUB_REPOSITORY" --registry "$REGISTRY" \
+            --out "${RUNNER_TEMP}/promotion"
+
+      # The plan for the next jobs, and on a refusal the draft and the reason for `refused`.
+      - name: Keep the decision
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: promotion
+          path: ${{ runner.temp }}/promotion/
+          if-no-files-found: warn
+          retention-days: 30
+
+  pull:
+    name: Pull the snapshot's packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: check
+    permissions:
+      packages: read
+    steps:
+      - name: Fetch the decision
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: promotion
+          path: ${{ runner.temp }}/promotion
+
+      - name: Install ORAS
+        run: |
+          set -euo pipefail
+          tarball="oras_${ORAS_VERSION#v}_linux_amd64.tar.gz"
+          curl -fsSL -o "${RUNNER_TEMP}/${tarball}" "https://github.com/oras-project/oras/releases/download/${ORAS_VERSION}/${tarball}"
+          echo "${ORAS_SHA256}  ${RUNNER_TEMP}/${tarball}" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/oras"
+          tar -xzf "${RUNNER_TEMP}/${tarball}" -C "${RUNNER_TEMP}/oras" oras
+          "${RUNNER_TEMP}/oras/oras" version
+
+      # By the digests `check` verified; ORAS checks each file against its manifest.
+      - name: Pull the packages by digest
+        env:
+          REGISTRY: ghcr.io/${{ github.repository_owner }}
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          oras() { "${RUNNER_TEMP}/oras/oras" "$@"; }
+          printf '%s' "$TOKEN" | oras login ghcr.io --username "$ACTOR" --password-stdin
+          mkdir -p "${RUNNER_TEMP}/packages"
+          for digest in $(jq -r '.packages[]' "${RUNNER_TEMP}/promotion/plan.json"); do
+            oras pull -o "${RUNNER_TEMP}/packages" "${REGISTRY}/veyq-apps@${digest}"
+          done
+
+      - name: Keep the packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages/
+          if-no-files-found: error
+          retention-days: 30
+
+  # The release's Windows signature (ADR 0139 decision 7): the staged, unsigned MSIX signed with the project's own
+  # certificate, whose PFX and password are the secrets of the environment `msix-signing` and reach this job alone
+  # (decision 12; making them and the environment's protection rules are the owner's, infra/README.md § Cutting a
+  # release). scripts/msix_sign.py takes signtool from the build's pinned NuGet package, writes the PFX for the one
+  # call and deletes it, and refuses unless signing added only the signature and changed no payload byte and no byte of
+  # AppxBlockMap.xml, and unless the signer is the certificate committed as src/mobile/windows/veyq.cer (subject
+  # `msixPublisher`). It holds no registry token and no OIDC token: the key meets nothing else that writes.
+  msix-sign:
+    name: Sign the MSIX with the release's certificate
+    if: needs.check.outputs.msix == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    needs:
+      - check
+      - pull
+    environment: msix-signing
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch the staged package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+
+      - name: Sign the MSIX, holding its payload and its signer
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          VEYQ_MSIX_PFX_BASE64: ${{ secrets.MSIX_PFX_BASE64 }}
+          VEYQ_MSIX_PFX_PASSWORD: ${{ secrets.MSIX_PFX_PASSWORD }}
+          PYTHONUTF8: "1"
+        run: python scripts/msix_sign.py sign --msix "$env:RUNNER_TEMP\packages\veyq-$env:VERSION-x64.msix" --out "$env:RUNNER_TEMP\signed"
+
+      - name: Keep the signed MSIX and its certificate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: msix-signed
+          path: ${{ runner.temp }}/signed/
+          if-no-files-found: error
+          retention-days: 30
+
+  sign:
+    name: Name and sign the release (no build)
+    # `msix-sign` is skipped for every family but Windows; a skip that should not be leaves the MSIX unsigned, and the
+    # manifest refuses a release without `veyq.cer`.
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.pull.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.msix-sign.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs:
+      - check
+      - pull
+      - msix-sign
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless cosign signing via GitHub OIDC: the app release identity
+    env:
+      REGISTRY: ghcr.io/${{ github.repository_owner }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch the decision
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: promotion
+          path: ${{ runner.temp }}/promotion
+
+      - name: Fetch the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/files
+
+      # Over the staged one: the release attaches the signed MSIX, and its certificate beside it.
+      - name: Take the signed MSIX in place of the staged one
+        if: needs.check.outputs.msix == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: msix-signed
+          path: ${{ runner.temp }}/files
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+
+      - name: Install ORAS
+        run: |
+          set -euo pipefail
+          tarball="oras_${ORAS_VERSION#v}_linux_amd64.tar.gz"
+          curl -fsSL -o "${RUNNER_TEMP}/${tarball}" "https://github.com/oras-project/oras/releases/download/${ORAS_VERSION}/${tarball}"
+          echo "${ORAS_SHA256}  ${RUNNER_TEMP}/${tarball}" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/oras"
+          tar -xzf "${RUNNER_TEMP}/${tarball}" -C "${RUNNER_TEMP}/oras" oras
+          "${RUNNER_TEMP}/oras/oras" version
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Before anything is named: the files are the planned ones, or nothing is written.
+      - name: Write the family's manifest
+        run: python3 scripts/app_release.py manifest --dir "${RUNNER_TEMP}/files" --plan "${RUNNER_TEMP}/promotion/plan.json"
+
+      # `<version>-<platform>` on exactly the artifact `check` verified as the snapshot's, read back, then signed.
+      - name: Name and sign the packages (keyless)
+        env:
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          oras() { "${RUNNER_TEMP}/oras/oras" "$@"; }
+          printf '%s' "$TOKEN" | oras login ghcr.io --username "$ACTOR" --password-stdin
+          for platform in $(jq -r '.packages | keys[]' "${RUNNER_TEMP}/promotion/plan.json"); do
+            digest="$(jq -r --arg p "$platform" '.packages[$p]' "${RUNNER_TEMP}/promotion/plan.json")"
+            oras tag "${REGISTRY}/veyq-apps@${digest}" "${VERSION}-${platform}"
+            got="$(oras manifest fetch --descriptor "${REGISTRY}/veyq-apps:${VERSION}-${platform}" | jq -r .digest)"
+            if [[ "$got" != "$digest" ]]; then
+              echo "${REGISTRY}/veyq-apps:${VERSION}-${platform} is ${got}, not the snapshot's ${digest}" >&2
+              exit 1
+            fi
+            echo "Signing ${REGISTRY}/veyq-apps@${digest} (${platform})"
+            cosign sign --yes "${REGISTRY}/veyq-apps@${digest}"
+          done
+
+      # Every file and the manifest that lists it, each into its own `<name>.bundle`.
+      - name: Sign the release's files (keyless)
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}/files"
+          for name in manifest.json $(jq -r '.files | keys[]' manifest.json); do
+            cosign sign-blob --yes --bundle "${name}.bundle" "$name"
+          done
+
+      - name: Keep the release's files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/files/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    name: Publish the draft as the release (last)
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.sign.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs:
+      - check
+      - sign
+    permissions:
+      contents: write # the git tag and the GitHub Release; nothing in the registry
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+      tagged: ${{ steps.tag.outputs.tagged }}
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+      VERSION: ${{ needs.check.outputs.version }}
+      NAME: ${{ needs.check.outputs.name }}
+      COMMIT: ${{ needs.check.outputs.commit }}
+      RELEASE_ID: ${{ needs.check.outputs.release_id }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch the release's files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/files
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+
+      # Every file as a person will check it, before any of them reaches GitHub: its bundle under the app release
+      # identity, its sha256 in the manifest, and nothing beside them.
+      - name: Verify the files as a person will
+        run: |
+          set -euo pipefail
+          pinned="$(python3 scripts/app_release.py identity --repository "$GITHUB_REPOSITORY")"
+          issuer="$(sed -n 's/^issuer=//p' <<< "$pinned")"
+          identity="$(sed -n 's/^identity=//p' <<< "$pinned")"
+          cd "${RUNNER_TEMP}/files"
+          for name in manifest.json $(jq -r '.files | keys[]' manifest.json); do
+            cosign verify-blob --bundle "${name}.bundle" --certificate-oidc-issuer "$issuer" \
+              --certificate-identity-regexp "$identity" "$name"
+          done
+          jq -r '.files | to_entries[] | "\(.value)  \(.key)"' manifest.json | sha256sum --check --strict -
+          listed="$( { jq -r '.files | keys[]' manifest.json; echo manifest.json; } | sed 'p; s/$/.bundle/' | sort)"
+          present="$(find . -maxdepth 1 -type f -printf '%f\n' | sort)"
+          if [[ "$listed" != "$present" ]]; then
+            echo "listed [${listed//$'\n'/ }], present [${present//$'\n'/ }]" >&2
+            exit 1
+          fi
+
+      # Through the REST API, never `git push` (release.yml's `publish` says why). On another commit it is red.
+      - name: Tag the released commit
+        id: tag
+        run: |
+          set -euo pipefail
+          existing="$(git ls-remote origin "refs/tags/${TAG}" | cut -f1)"
+          if [[ -n "$existing" ]]; then
+            echo "refs/tags/${TAG} exists already, on ${existing}" >&2
+            exit 1
+          fi
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+            --raw-field "ref=refs/tags/${TAG}" --raw-field "sha=${COMMIT}" > /dev/null
+          echo "tagged=true" >> "$GITHUB_OUTPUT"
+
+      # While it is a draft: an immutable release takes no asset once it is published (ADR 0096 decision 3).
+      - name: Attach the files to the draft
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "${RUNNER_TEMP}/files"/*
+          attached="$(gh api "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" --jq '.assets[].name' | sort)"
+          expected="$(find "${RUNNER_TEMP}/files" -maxdepth 1 -type f -printf '%f\n' | sort)"
+          if [[ "$attached" != "$expected" ]]; then
+            echo "the draft carries [${attached//$'\n'/ }], not [${expected//$'\n'/ }]" >&2
+            exit 1
+          fi
+
+      # LAST. `make_latest=false`: GitHub's latest release is the server's, which an install of `veyqctl` downloads.
+      - name: Publish the release
+        id: publish
+        run: |
+          set -euo pipefail
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${RELEASE_ID}" -F draft=false -f make_latest=false \
+            -f name="veyq for ${NAME} ${VERSION}" > "${RUNNER_TEMP}/published.json"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          echo "published $(jq -r '.html_url' "${RUNNER_TEMP}/published.json"), immutable: $(jq -r '.immutable' "${RUNNER_TEMP}/published.json")"
+          if [[ "$(jq -r '.immutable' "${RUNNER_TEMP}/published.json")" != "true" ]]; then
+            echo "::warning::${TAG} is published but NOT immutable — switch on immutable releases in the repository's settings (ADR 0096 decision 3)"
+          fi
+
+  refused:
+    name: Write into the draft why it was not released
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      - check
+      - pull
+      - msix-sign
+      - sign
+      - publish
+    if: >-
+      always() && needs.publish.outputs.published != 'true'
+      && (needs.check.result == 'failure' || needs.pull.result == 'failure' || needs.msix-sign.result == 'failure'
+      || needs.sign.result == 'failure' || needs.publish.result == 'failure')
+    permissions:
+      contents: write # the draft's notes, and the git tag this run set before it failed
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.check.outputs.tag }}
+      TAGGED: ${{ needs.publish.outputs.tagged }}
+      RESULTS: "check ${{ needs.check.result }}, pull ${{ needs.pull.result }}, msix-sign ${{ needs.msix-sign.result }}, sign ${{ needs.sign.result }}, publish ${{ needs.publish.result }}"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch the decision
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: promotion
+          path: ${{ runner.temp }}/promotion
+
+      # Nothing is published, so the git tag goes back. What was written to the registry, a run again accepts.
+      - name: Take the tag back
+        if: env.TAGGED == 'true'
+        run: git push origin --delete "refs/tags/${TAG}"
+
+      - name: Write why into the draft
+        run: |
+          set -euo pipefail
+          dir="${RUNNER_TEMP}/promotion"
+          if [[ ! -f "${dir}/notify.json" ]]; then
+            echo "no draft to write into (the run failed before it read one): ${RUN_URL}"
+            exit 0
+          fi
+          reason="${dir}/refusal.txt"
+          if [[ ! -s "$reason" ]]; then
+            printf 'a job failed (%s); its log says where. Nothing was published.\n' "$RESULTS" > "${RUNNER_TEMP}/reason.txt"
+            reason="${RUNNER_TEMP}/reason.txt"
+          fi
+          for id in $(jq -r '.[]' "${dir}/notify.json"); do
+            gh api "repos/${GITHUB_REPOSITORY}/releases/${id}" --jq '.body // ""' > "${RUNNER_TEMP}/body.md"
+            python3 scripts/promote.py note --body "${RUNNER_TEMP}/body.md" --reason "$reason" --run "$RUN_URL" \
+              > "${RUNNER_TEMP}/new-body.md"
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${id}" -F body=@"${RUNNER_TEMP}/new-body.md" > /dev/null
+            echo "wrote why into draft ${id}"
+          done

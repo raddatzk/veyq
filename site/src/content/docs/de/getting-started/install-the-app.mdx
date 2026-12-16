@@ -5,6 +5,7 @@ sources:
   - docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md
   - docs/crosscutting/native-apps.md
   - src/mobile/desktop-identity.json
+  - docs/decisions/0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md
   - docs/features/account/enablers/en.account.key-model.md
   - docs/decisions/0149-the-apps-take-memories-rest-a-memory-re-keyed-downloaded-and-copied-its-marks-filter-and-contributions-and-tiles-the-webs-rules-in-the-core.md
   - docs/decisions/0150-a-received-link-opens-in-the-app-as-its-guest-the-share-pages-rules-in-the-core-a-kept-link-a-bookmark-the-app-opened-by-a-veyq-link-that-carries-nothing.md
@@ -32,9 +33,10 @@ Noch nicht dabei sind Einladungen und die Mitglieder eines Bereichs, die Nutzung
 weiter den Browser. Unter Linux und Windows steht die App nicht im Teilen-Menü des Systems: Zieh Fotos und Videos
 stattdessen auf eine Erinnerung ([In veyq teilen](/de/getting-started/share-into-veyq/)).
 
-Noch keine Version von veyq enthält die App. Ab der ersten, die sie enthält, liegen ihre Dateien auf der
-[Seite der Versionen](https://github.com/raddatzk/veyq/releases), als Vorschau gekennzeichnet, und die Schritte unten
-sind der Weg, sie zu installieren.
+Die App ist noch nicht veröffentlicht. Sobald sie es ist, liegen ihre Dateien auf der
+[Seite der Versionen](https://github.com/raddatzk/veyq/releases), und die Schritte unten sagen, wie du sie installierst.
+Linux und Windows haben dort eigene Versionen, **veyq for Linux** und **veyq for Windows**, getrennt von denen des
+Servers. Ihre Versionsnummern unterscheiden sich deshalb.
 :::
 
 ## Was dein Computer braucht
@@ -131,7 +133,6 @@ brauchen keinen neuen Schritt.
    Get-FileHash .\veyq.cer
    ```
 
-   Noch trägt keine Version das Zertifikat und seinen Eintrag; die erste mit der App wird es tun.
 3. Öffne **PowerShell als Administrator** (Rechtsklick auf die Start-Schaltfläche, **Terminal (Administrator)**), geh
    in diesen Ordner und füge das Zertifikat den *Vertrauenswürdigen Personen* des Computers hinzu:
 
@@ -212,7 +213,7 @@ Browser der App gibt, nennt den Server und die Stelle mit ihrer Nummer, nie eine
 ## Ist die Datei wirklich die von veyq?
 
 Jede Version nennt ihre Dateien und signiert sie, sodass du vor der Installation prüfen kannst, ob eine Datei die ist,
-die veyq veröffentlicht hat: [Verify it yourself](/de/security/verify-it-yourself/#verifying-a-signed-release) (auf
-Englisch). Du kannst die App auch selbst aus dem Quellcode von veyq bauen, mit einem Befehl je System
+die veyq veröffentlicht hat: [Verify it yourself](/de/security/verify-it-yourself/#the-desktop-apps-packages) (auf
+Englisch). Welche Version du hast, steht unter **Einstellungen**, **Über veyq**. Du kannst die App auch selbst aus dem Quellcode von veyq bauen, mit einem Befehl je System
 ([ADR 0139](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md),
 auf Englisch).

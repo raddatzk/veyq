@@ -1,7 +1,7 @@
 # ADR 0165 — Each app family has its own version and release, under the platform's one major
 
 - Status: Accepted
-- Built: no
+- Built: partly (not run yet: `app-release.yml` and the apps' drafts, both owed to GitHub; *About veyq*'s line not yet seen on Windows; no family's package but the desktops'; on Android and Apple *About veyq* says `dev` until [ADR 0164](0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md) builds their releases)
 - Date: 2026-12-16
 - Model: [release-and-deployment](../crosscutting/release-and-deployment.md)
 
@@ -31,9 +31,12 @@ The server tolerates it already: an app is compatible by **major**, never by min
 
 3. **A family's minor counts the commits that touch that family** since `VERSION` changed: its own directory and what it
    is built from (the core, the applications' modules, the composition, the words, the theme, the contracts; for the
-   desktops the bridge). The paths of each family stand in one file, which the version is computed from. Nobody keeps a
-   number by hand, and a commit that changes nothing in a family leaves its version as it is. Documentation and tests of
-   no family are in no list.
+   desktops the bridge). The paths of each family stand in one file, `src/mobile/families.json`, which the version is computed from
+   (`scripts/app_family.py`). Nobody keeps a
+   number by hand, and a commit that changes nothing in a family leaves its version as it is. Documentation and tests
+   count for no family.
+   - The count takes every commit of a merge's both sides (git's `--full-history`): git's shorter default could let a
+     merge lower it.
    - The count can fall when a path moves or leaves the list. **A release refuses a version that is not higher than the
      family's last one**; a store would refuse it anyway, later and less clearly.
    - The server's minor keeps counting every commit.
@@ -69,8 +72,14 @@ The server tolerates it already: an app is compatible by **major**, never by min
   list in one answer of at most 1 MiB and then hears of nothing new; app releases fill that list faster. The repair reads
   it in pages ([ADR 0097](0097-an-instance-looks-for-new-releases-and-mails-its-server-owner.md)) and helps only the
   instances that have it.
-- **To rebuild, none of it run yet:** the desktop packages' way through `snapshot.py`, `promote.py`, `release_assets.py`
-  and `release.yml`, with the guards that hold them, and the site's *Install the app* and *Verify it yourself*.
+- **A pull request's release note names the apps apart:** what someone notices in one stands under **The apps** or the
+  family's name, and reaches that family's draft alone (`scripts/release_notes.py`). A family that changed and has no
+  such item gets a draft that cannot be released until a person writes one or throws it away.
+- **What the docs site says.** [Install the app](../../site/src/content/docs/getting-started/install-the-app.mdx) (EN and DE)
+  says that Linux and Windows have releases of their own, and [Verify it yourself](../../site/src/content/docs/security/verify-it-yourself.md)
+  gives the command and the identity an app's file verifies under.
+- **A release moves no other line:** each family's workflow runs in a queue of its own, and a Linux release never
+  touches the environment that holds the Windows signer.
 
 ## Alternatives considered
 
