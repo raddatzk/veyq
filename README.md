@@ -204,9 +204,10 @@ Found a vulnerability? See [SECURITY.md](SECURITY.md) — please don't open a pu
 
 ## Contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Everything stays AGPL-3.0-only, with a DCO
-sign-off on every commit and no CLA.
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Everything comes in under AGPL-3.0-only
+together with the App Store permission in [NOTICE](NOTICE), with a DCO sign-off on every commit and no CLA.
 
 ## License
 
-[AGPL-3.0-only](LICENSE). Brand assets are excluded — see [NOTICE](NOTICE).
+[AGPL-3.0-only](LICENSE), with one additional permission for Apple's App Store. Brand assets are excluded. Both are in
+[NOTICE](NOTICE).
