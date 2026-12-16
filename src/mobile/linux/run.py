@@ -623,7 +623,11 @@ def flatpak(flatpak_arch: str, prebuilt: bool = False, smoke: bool = False) -> i
         # and a host directory under Docker Desktop is a slow one); only the bundle lands in the tree's build/
         f"--state-dir=/veyq/state/flatpak-builder --default-branch=stable --repo=/veyq/state/repo "
         f"/veyq/state/build-dir {APP_ID}.yml; "
-        f"echo '+ flatpak-builder-lint manifest'; {lint} manifest {APP_ID}.yml; "
+        # its manifest check runs flatpak-builder, which makes its state directory where the manifest lies; inside the
+        # linter's sandbox root writes only to what root owns, and on a Linux host that directory is the user's (a
+        # runner's, red on the first run on GitHub, 2026-12-16; Docker Desktop hides it), so it is made out here
+        f"echo '+ flatpak-builder-lint manifest'; mkdir -p .flatpak-builder; {lint} manifest {APP_ID}.yml; "
+        f"rm -rf .flatpak-builder; "
         f"echo '+ flatpak-builder-lint repo'; {lint} repo /veyq/state/repo; "
         f"flatpak build-bundle --arch={flatpak_arch} --runtime-repo={FLATHUB} /veyq/state/repo {bundle} {APP_ID} stable; "
         f"ls -l {bundle}"

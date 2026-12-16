@@ -768,3 +768,11 @@ names were the implementation session's and are not kept.
     compiler's Linux bundle was in no verification metadata (its SHA-256 now is, the digest JetBrains' GitHub release
     names), and the Kotlin compiler overflowed x86-64 Linux's 1 MB thread stack on the bridge's longest test
     (`-Xss4m`, `gradle.properties`).
+81. **2026-12-16 — What the first runs on Linux showed (closes 80's open proof).** `app-inputs` linked the three
+    release libraries on GitHub's x86-64 Linux runner, the job 27 minutes of its 90. Both Flatpaks were then built
+    there for the first time and failed at `flatpak-builder-lint manifest`: it makes its state directory beside the
+    manifest, in a directory the runner's user owns, which root inside the linter's sandbox may not write to and
+    Docker Desktop hides. `run.py flatpak` now makes that directory itself; reproduced locally with a foreign owner,
+    red without it and green with it, through the repository check, the bundle and the smoke start.
+    `core-test-binaries` did not get to its links: Maven Central refused it the Kotlin plugin, the fifth job it threw
+    out that day, so both builds ask Google's mirror of it first (ADR 0057 decision 6).

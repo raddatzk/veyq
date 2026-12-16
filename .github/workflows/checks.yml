@@ -322,7 +322,8 @@ jobs:
   frontend:
     name: Frontend checks (crypto, core-js, web, admin-web)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 11 and 13 minutes since it compiles the core too, and cancelled at 15 with its tests still passing (2026-12-16).
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
