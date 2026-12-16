@@ -3,6 +3,7 @@
 - Status: Accepted
 - Built: yes
 - Date: 2026-10-16
+- Replaced in part: decision 1's "nothing wider", for the App Store permission alone, by [ADR 0164](0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md) (not built)
 
 ## Context
 

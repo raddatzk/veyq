@@ -796,6 +796,7 @@ Restore. The Use pages:
   were seen opened, refused, recorded, restored and deleted only.
 - **The apps' CI jobs** (Checks' `app-inputs`, `flatpak`, `msix`, `apps-stage`; ADR 0139 decision 10) are written and have
   never run on GitHub: the first push to `main` proves them (inbox #914). Android's and Apple's apps have none.
+- **Android's and Apple's distribution** is decided, nothing of it built ([ADR 0164](../decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md), inbox #884).
 - **The core's own tests on the JVM** run in Checks' `kotlin-core` (every module but `:bridge`, a JDK alone) and the
   bridge's in `app-inputs` (inbox #1085): written, measured only by running their commands locally, never run on GitHub.
   The core's native tests (inbox #1102): `app-inputs` runs `macosArm64Test` and links the Linux and Windows test

@@ -1,0 +1,145 @@
+# ADR 0164 — The phone and Mac apps ship as a signed APK and DMG on the release, and through the stores where a platform has no other way
+
+- Status: Accepted
+- Built: no
+- Date: 2026-12-16
+- Model: [native-apps](../crosscutting/native-apps.md)
+
+## Context
+
+[ADR 0139](0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md)
+decided how the Linux and Windows apps reach a person and left Android's and Apple's to their own record (inbox #884).
+Those apps run from a developer's build only: no release key, no Apple team in `project.yml`, the version fixed at
+`0.1.0` / `1` on both, and no CI job builds either.
+
+What ADR 0139 rests on binds here too: a package anyone can build and install without a store, bytes a Checks run tested
+and a release only signs ([ADR 0091](0091-one-pipeline-per-commit-a-release-promotes-a-tested-snapshot.md) decision 5),
+the signer pinned in the tree. What differs:
+
+- **Apple lets no one install an iPhone, iPad or Apple TV app from a file.** The EU's web distribution asks the
+  developer for one of: a fee waiver (closed to individuals), a D&B risk rating, a stock listing, venture capital, a
+  USD 1,000,000 letter of credit, an audit, or a million installs a year
+  ([Apple](https://developer.apple.com/support/web-distribution-eu/), read 2026-12-16).
+- **Android is closing.** From 2027 a certified device installs an app only if a developer with a verified identity
+  registered its package; until then that binds store installs in a few countries. What stays for an unregistered app
+  is `adb` and an "advanced flow" the person sets up once, with a day's wait
+  ([Google's FAQ](https://developer.android.com/developer-verification/guides/faq), read 2026-12-16).
+- **The App Store's terms restrict what a recipient may do with a copy**, and the AGPL (§ 10) lets a distributor add no
+  restriction. A sole copyright holder may permit it all the same; once someone else's code is in, only every holder
+  together may. veyq takes contributions under AGPL-3.0-only and nothing wider
+  ([ADR 0095](0095-contributions-come-in-under-the-agpl-with-a-dco-sign-off.md) decision 1), and has one author so far.
+
+## Decision
+
+1. **Channels.**
+
+   | Platform | On the release | Store |
+   |---|---|---|
+   | Android, Android TV | `veyq-<version>.apk`, signed | Google Play |
+   | macOS | `veyq-<version>.dmg`, Developer ID signed and notarized | none |
+   | iPhone, iPad, Apple TV | none: Apple offers no way | App Store, TestFlight first |
+
+   The release file comes first where a platform allows one; a store is added on top. No Mac App Store: it demands the
+   sandbox, which the Mac app does not run in. F-Droid is a later topic of its own: it publishes a developer's own
+   signature only for a reproducible build, and none of our builds is one.
+
+2. **Two Android signatures, the release's key never at Google.** The APK is signed by a key of the project's own. Play
+   signs with a key Google generates, and gets an upload key that signs nothing a person installs. Google would accept
+   a copy of our key, and a person could then move between the two without reinstalling; but Google could then sign an
+   APK that replaces the release's, and the release's file is the one for people who trust no store. The cost: moving
+   from one to the other means uninstalling, which loses the device's trust, its offline store and any write not yet
+   sent. The install page says so.
+
+3. **Identity and version come from the tree.** The id is `app.veyq` on every platform of this record, permanent once
+   people install it. Android and Apple each have a version and a release of their own
+   ([ADR 0165](0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md)); "the release" in this record is that one. Android's
+   `versionCode` and Apple's build number are `major × 1 000 000 + minor`, so they rise with every release of `main`.
+   A fix on an older major's release branch goes to no store: its number would be lower, and the newer app speaks the
+   older major anyway ([ADR 0085](0085-one-major-moved-on-a-yearly-train.md) decision 5).
+
+4. **Built unsigned in Checks, signed at promotion, the payload held unchanged**, as ADR 0139 decisions 7 and 10 do it
+   for the MSIX. Checks builds the release variants, smoke-runs a copy signed with a throwaway key, and stages them
+   beside the desktop packages.
+   - **APK:** `apksigner`, schemes v2 and v3 only (minSdk 31 needs no v1). The job refuses unless every ZIP entry is
+     byte-identical to the staged file's and the signer is the certificate committed in the tree.
+   - **Apple:** signing rewrites each executable and adds a provisioning profile, so "unchanged" has to be defined: every
+     other file byte-identical, each executable equal once its signature is removed. Whether an unsigned archive can be
+     signed this way with its entitlements is **not measured**, and it is the first thing the build phase measures. If
+     it cannot, this decision comes back; a rebuild at promotion is not the silent fallback.
+   - The APK and the DMG are listed in their family's signed manifest and get a `cosign sign-blob` bundle.
+
+5. **Each key in a GitHub environment only its own job names:** `android-signing` (the release key), `play-store` (the
+   upload key and a service account) and `apple-signing` (the certificates and an App Store Connect API key), each open
+   to `main` and `release/*` alone. **The Android release key is also kept offline in two places:** lost, no installed APK
+   can ever be updated again, and the package cannot be registered with Google.
+
+6. **A store never holds up a release.** The upload runs after the promotion, in jobs of their own. Every release goes to
+   TestFlight and to a Play testing track by itself; sending one to everybody is the owner's click. A refused review
+   delays that store and nothing else. A server major leaves only once the apps that speak it are in the stores
+   (ADR 0085's release order).
+
+7. **An App Store permission, granted before the first outside contribution.** `NOTICE` gains an additional permission
+   under AGPL § 7: veyq's executables may be conveyed through Apple's App Store and TestFlight under Apple's terms, the
+   source staying available under the AGPL. `CONTRIBUTING.md` says a contribution comes in under the AGPL **with that
+   permission**, which replaces ADR 0095's "nothing wider" in this one point; relicensing stays as impossible as before.
+   Signal ships its iOS app under such a permission. That it suffices is our reading, not a reviewed answer. Every
+   library in the Apple app must be under a licence that allows the same, which a check of the dependency list holds.
+
+8. **What the stores ask for, and our answer.**
+   - **A login for the reviewer** (Apple 2.1): an instance reachable from the internet with a throwaway account and no
+     real content. It exists for the review alone, and nothing else depends on it.
+   - **User content** (Apple 1.2 asks for a filter, a report, a block and a contact). Built, each instance's
+     own: reporting, moderation, a moderator's block of a guest and the Server Owner's of a member's sign-in
+     ([ADR 0093](0093-a-report-opens-one-window-for-the-moderator-and-a-hold-copies-never-blocks.md) § 6). No server-side filter is possible, since the server sees ciphertext.
+     We say that in the review notes; no scan on the device is built to please a review.
+   - **Encryption:** veyq encrypts with standard algorithms from its own libraries, not the system's, so Apple asks for
+     a French declaration before the app is offered in France
+     ([Apple](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption/)).
+     French law asks it of whoever supplies cryptography in France, by any channel, unless an exemption applies
+     ([décret 2007-663](https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000000646995)). So it is filed once, for veyq as a
+     whole, server included, as [Debian](https://www.debian.org/legal/anssi.fr.html) did. Whether an exemption covers veyq
+     is open. Until it is filed, the App Store listing leaves France out.
+   - **Android's media permissions** (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`) need Google's approval. The reason is real:
+     the system picker strips a photo's place and name. If Google refuses, the Play build alone uses the picker and the
+     app says what is lost.
+   - **A privacy policy** at a public address, covering the app (the site's, with inbox #942).
+
+## Consequences
+
+- **The store accounts are a person's, not an organization's.** So Apple shows the owner's legal name as the seller and
+  Google the account's legal name, and Play first asks for a test with 12 people over 14 days. Apple costs USD 99 a
+  year, Google USD 25. An organization would need a legal entity with a D-U-N-S number.
+- **The owner declares no trader** under the EU's Digital Services Act, so no address or phone number is published for
+  that reason. The declaration is about the person's activity, so it is looked at again if veyq ever earns money: a paid
+  app, a paid service, or hosting sold under the name.
+- **France waits.** The declaration of decision 8 is not filed and has no date. Until it is, the App Store listing leaves
+  France out. Whether the releases on GitHub need it too is open, and is not settled by waiting.
+- **Owed by the owner before anything is listed:** the two accounts, the Android key, the Apple certificates, the three
+  environments, and the registration of `app.veyq` with Google.
+- **Before the APK is offered:** inbox #1441. On Android 17 the app reaches no server on a home network, which is where a
+  self-hosted one stands.
+- **A self-built Android app gets harder from 2027 on.** Someone who builds `app.veyq` with their own key cannot register
+  it: they use `adb`, the advanced flow, or an id and account of their own. The docs say so; nothing of ours can lift it.
+- **On an iPhone, Apple is a party to the delivery.** It can withhold an app, pull it, and delivers the bytes itself; on
+  Play, Google signs them. Neither is the instance's operator, so [ADR 0026](0026-client-trust-tiers.md)'s tier stands,
+  but a person trusts the store as well. *Known limitations* names it with the first listing. Who wants no store on an
+  iPhone builds the app with their own Apple account, or uses the web client.
+- **The Mac app can enrol the device trust only once a team signs it**: the ad-hoc build never does (native-apps
+  § Platforms), so its first Developer ID build is also the first pass of that.
+- **Updates:** the stores update by themselves. The APK and the DMG are replaced by hand, as the desktop packages are
+  (inbox #883).
+- **Order of building:** the version from the tree and release builds in Checks; the APK; the DMG; TestFlight; Play; the
+  App Store. Each is usable without the next.
+
+## Alternatives considered
+
+- **Stores only.** Rejected: a person could then install veyq on no device without Apple's or Google's consent, though
+  Android and macOS do not force that.
+- **One Android key for the release and Play.** Rejected for decision 2's reason. It is the more convenient answer, and
+  the only one of the two that cannot be taken back: a key Google has seen stays seen.
+- **An alternative marketplace or web distribution in the EU.** Rejected: the conditions above, and it would reach the EU
+  alone.
+- **Leaving iPhones to the web client.** The way to avoid decision 7 entirely. Rejected: offline content, the share sheet
+  and a client the operator does not serve exist only in the app.
+- **The Mac App Store beside the DMG.** Rejected for now: the sandbox changes the file access, the Keychain and the
+  camera path of an app that has none of it today, for a second way to the same Mac.

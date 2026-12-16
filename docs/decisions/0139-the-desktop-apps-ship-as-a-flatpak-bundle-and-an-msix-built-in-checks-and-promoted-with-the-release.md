@@ -4,6 +4,7 @@
 - Built: partly (written, none of it run yet: decision 10's Checks jobs, its first GitHub run owed and with it the x86_64 bundle of decision 1; the snapshot's, the retention's and the promotion's part with decision 8's `apps`; decision 7's signing job, whose signer — the certificate and the environment's secrets — is the owner's step before the first release that carries a package)
 - Date: 2026-11-13
 - Model: [native-apps](../crosscutting/native-apps.md)
+- Replaced in part: decisions 8 to 11, where they put the packages on the server's release, its manifest and its version, by [ADR 0165](0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md) (not built)
 
 ## Context
 

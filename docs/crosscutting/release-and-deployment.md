@@ -370,4 +370,6 @@ check is logged and retried with a back-off, and blocks nothing.
   environment `msix-signing`, signs the MSIX and holds payload, block map and signer, `scripts/msix_sign.py`;
   `promote` names them `<version>-<platform>`, signs them and lists them under `apps`). Owed besides: the certificate
   and the environment's secrets (the owner's, `infra/README.md` § Cutting a release). The first release to carry them is
-  the first after both, marked preview.
+  the first after both, marked preview. **Decided since, not built:** each app family gets a version and a release of its
+  own, under the platform's one major ([ADR 0165](../decisions/0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md)),
+  so the packages leave the server's release and its manifest.
