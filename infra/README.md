@@ -351,7 +351,7 @@ gh workflow run publish.yml --ref main               # the tip's snapshot now, a
      Export-Certificate -Cert $c -FilePath veyq.cer
      ```
   2. Commit `veyq.cer` as `src/mobile/windows/veyq.cer` (public: the tree's pin of the signer;
-     `python3 scripts/msix_sign.py certificate` prints its subject and thumbprint and refuses another subject).
+     `python3 scripts/msix_sign.py certificate` prints its subject and SHA-256 and refuses another subject).
   3. Create the environment: GitHub → Settings → Environments → **New environment** `msix-signing`; under *Deployment
      branches and tags*, **Selected branches**: `main` and `release/*` (the branches a release is promoted from); a
      required reviewer if each signing should wait for one.

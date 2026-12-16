@@ -12,7 +12,7 @@ public half of the release's certificate, committed by its owner when the certif
 reach the signing job only as secrets of the GitHub environment `msix-signing` (VEYQ_MSIX_PFX_BASE64,
 VEYQ_MSIX_PFX_PASSWORD). **certificate** refuses unless that file is one X.509 certificate whose subject, as Windows
 writes it, is `msixPublisher` of `src/mobile/desktop-identity.json` — the MSIX's `Publisher` must equal its signer's
-subject or Windows refuses the package — and prints its SHA-1 thumbprint.
+subject or Windows refuses the package — and prints its SHA-256.
 
 **compare** holds a signed package to the staged one it was signed from. An MSIX is a ZIP, and signing adds exactly
 `AppxSignature.p7x` and `AppxMetadata/CodeIntegrity.cat` and rewrites `[Content_Types].xml` (measured 2026-11-13 on a
@@ -178,9 +178,9 @@ def signer_id(der: bytes) -> tuple[bytes, bytes]:
     return der[issuer[1]:issuer[3]], der[serial[1]:serial[3]]
 
 
-def thumbprint(der: bytes) -> str:
-    """Windows' own name for a certificate, to compare by eye; nothing here is decided by it."""
-    return hashlib.sha1(der, usedforsecurity=False).hexdigest().upper()
+def fingerprint(der: bytes) -> str:
+    """The certificate's SHA-256, which is `veyq.cer`'s own in the release's manifest."""
+    return hashlib.sha256(der).hexdigest()
 
 
 def signers(p7x: bytes) -> list[tuple[bytes, bytes]]:
@@ -256,8 +256,8 @@ def compare(unsigned: pathlib.Path, signed: pathlib.Path, cert_der: bytes | None
             p7x = s.read(SIGNATURE)
             found = signers(p7x)
             if found != [signer_id(cert_der)] or cert_der not in p7x:
-                raise Refused(f"{signed.name} is not signed by the committed certificate (thumbprint "
-                              f"{thumbprint(cert_der)}) alone: the PFX the signing job received holds another one")
+                raise Refused(f"{signed.name} is not signed by the committed certificate (sha256 "
+                              f"{fingerprint(cert_der)}) alone: the PFX the signing job received holds another one")
         return hashlib.sha256(u.read(BLOCK_MAP)).hexdigest()
 
 
@@ -327,7 +327,7 @@ def sign(msix: pathlib.Path, out: pathlib.Path) -> None:
     finally:
         shutil.rmtree(work, ignore_errors=True)
     (out / CERTIFICATE_ASSET).write_bytes(cert_der)
-    print(f"msix_sign: {signed.name} signed by {subject(cert_der)} (thumbprint {thumbprint(cert_der)}); "
+    print(f"msix_sign: {signed.name} signed by {subject(cert_der)} (sha256 {fingerprint(cert_der)}); "
           f"{BLOCK_MAP} byte-identical (sha256 {block_map}), every payload file unchanged")
 
 
@@ -347,12 +347,12 @@ def main() -> int:
     try:
         if args.command == "certificate":
             der = certificate(args.certificate)
-            print(f"msix_sign: {subject(der)}, thumbprint {thumbprint(der)}")
+            print(f"msix_sign: {subject(der)}, sha256 {fingerprint(der)}")
         elif args.command == "compare":
             der = None if args.certificate is None else der_of(args.certificate.read_bytes())
             block_map = compare(args.unsigned, args.signed, der)
             print(f"msix_sign: {args.signed.name} is {args.unsigned.name} signed"
-                  f"{'' if der is None else f' by {subject(der)} ({thumbprint(der)})'}; {BLOCK_MAP} sha256 {block_map}")
+                  f"{'' if der is None else f' by {subject(der)} (sha256 {fingerprint(der)})'}; {BLOCK_MAP} sha256 {block_map}")
         else:
             sign(args.msix, args.out)
     except Refused as e:

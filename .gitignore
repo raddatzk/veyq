@@ -327,3 +327,6 @@ site/.astro/
 
 # The root launcher's per-checkout ports (settings.gradle.kts): a worktree's own, never shared.
 /local.properties
+
+# Python's compiled modules.
+__pycache__/
