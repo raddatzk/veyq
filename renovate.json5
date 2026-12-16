@@ -12,6 +12,10 @@
 // renovate.yml's allowed commands) where published bytes suffice, or by the Renovate follow
 // (.github/workflows/renovate-follow*.yml, scripts/renovate_follow.py) where the bumped tree must be executed — the
 // Gradle metadata, the WebP encoder, the fuzzer's lock — which never happens in Renovate's job.
+//
+// Every task that runs pin_follow.py carries `installTools: { python: {} }`: Renovate's image has had no python3 since
+// 45 (44.262.1 had Ubuntu's 3.12), and without it the task fails as `spawn python3 ENOENT` while the run stays green and
+// the pull request arrives without its checksum (#127, #133). `pins` in checks.yml proves the pinned image can do it.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
 
@@ -251,6 +255,7 @@
       // The tarball's SHA-256, read three ways and required equal, into all three workflows.
       postUpgradeTasks: {
         commands: ["python3 scripts/pin_follow.py helm"],
+        installTools: { python: {} },
         fileFilters: [".github/workflows/*.yml"],
         executionMode: "branch",
       },
@@ -262,6 +267,7 @@
       // The tarball's SHA-256, read three ways and required equal: its checksums file, its bytes, GitHub's asset digest.
       postUpgradeTasks: {
         commands: ["python3 scripts/pin_follow.py oras"],
+        installTools: { python: {} },
         fileFilters: [".github/workflows/archive.yml", ".github/workflows/checks.yml"],
         executionMode: "branch",
       },
@@ -278,6 +284,7 @@
       // The JAR's SHA-256, checked against Maven Central's .sha1 and .md5, into scripts/openapi_generator_jar.sha256.
       postUpgradeTasks: {
         commands: ["python3 scripts/pin_follow.py openapi-generator-jar"],
+        installTools: { python: {} },
         fileFilters: ["scripts/openapi_generator_jar.sha256"],
         executionMode: "branch",
       },
@@ -287,6 +294,7 @@
       matchManagers: ["gradle-wrapper"],
       postUpgradeTasks: {
         commands: ["python3 scripts/pin_follow.py gradle-distribution"],
+        installTools: { python: {} },
         fileFilters: ["**/gradle/wrapper/gradle-wrapper.properties"],
         executionMode: "branch",
       },
@@ -308,6 +316,7 @@
       matchFileNames: ["scripts/requirements-release.txt"],
       postUpgradeTasks: {
         commands: ["python3 scripts/pin_follow.py pypi-hashes scripts/requirements-release.txt"],
+        installTools: { python: {} },
         fileFilters: ["scripts/requirements-release.txt"],
         executionMode: "branch",
       },

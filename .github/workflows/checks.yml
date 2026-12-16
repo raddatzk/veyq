@@ -205,6 +205,17 @@ jobs:
       - name: Compare the pins with the extraction
         run: python3 scripts/pin_inventory.py --report "${RUNNER_TEMP}/renovate-report/renovate-report.json"
 
+      # What a postUpgradeTask's `installTools: { python: {} }` (renovate.json5) needs of the image: that it can install
+      # Python and start pin_follow.py with it. Renovate 45's image dropped python3, this job stayed green on the bump
+      # (#108), and the follow-ups failed a week later inside green runs (#127, #133). It does not read renovate.json5:
+      # a new task that forgets `installTools` is not caught here.
+      - name: The follow-ups' Python installs in Renovate's image
+        run: |
+          set -euo pipefail
+          image="$(python3 scripts/pin_inventory.py --renovate-image)"
+          docker run --rm -v "${GITHUB_WORKSPACE}:/usr/src/app:ro" -w /usr/src/app --entrypoint bash "$image" \
+            -euc 'install-tool python && python3 scripts/pin_follow.py --help >/dev/null'
+
   backend:
     name: Backend checks
     runs-on: ubuntu-latest

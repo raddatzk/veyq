@@ -164,6 +164,10 @@ archived, release 44.257.9 of 2026-11-21, and `renovatebot/github-action` v46.3.
      `distributionUrl` alone (read in the pinned image's `gradle-wrapper/artifacts.js`: "Not allowed to execute
      gradle"); `pin_follow.py gradle-distribution` writes `distributionSha256Sum` from services.gradle.org's `.sha256`
      and the zip's own hash, required equal. The wrapper JAR stays as it is.
+   - **The tasks bring their Python** (`installTools: { python: {} }`, 2026-12-16): Renovate 45's image has no `python3`,
+     44's had Ubuntu's. Renovate asks Containerbase for the newest stable one when a task runs, so the job that holds
+     the key runs an interpreter no digest of ours pins. Not the `-full` image, which would pin it: there
+     Renovate uses the image's own tools, so its pnpm, not the one `packageManager` names, would write the lockfile.
    - **The follow's commit is authored as the App's bot**, so the follow's gate still sees a branch only Renovate wrote
      and Renovate still rebases it. Its push starts the derive again, which sees its own commit at the head and skips.
    - **The root launcher's metadata is followed too**: Dependabot never reached the root wrapper, Renovate does. A cold
