@@ -150,8 +150,9 @@ What constrains the choice:
    feed: each needs a host and a long-lived signing key, and a store gives it if one is wanted.
 
 10. **Built in Checks, staged as OCI artifacts, promoted like the images.** Checks gains three jobs: **`app-inputs`** on
-    macOS (the one host the Kotlin side has been built on, and the only one that renders the icons): Gradle's wrapper
-    validation, the three release libraries, the bridge's Rust and C#, the words and the theme, as one run artifact;
+    x86-64 Linux (on macOS until 2026-12-16; **`app-icons`** still renders Windows' icons there, the one host that does,
+    [ADR 0156](0156-the-kotlin-core-is-split-into-a-platform-module-and-one-module-per-application.md) decision log 80):
+    Gradle's wrapper validation, the three release libraries, the bridge's Rust and C#, the words and the theme, as one run artifact;
     **`flatpak`** on an x86-64 and an arm64 Linux runner, each architecture natively, in decision 11's container:
     the bundle built, linted (`flatpak-builder-lint`'s manifest and repo checks) and installed, the app started headless
     until it logs its sign-in; **`msix`** on x64 Windows: the locked restores and the deprecation gate, both test

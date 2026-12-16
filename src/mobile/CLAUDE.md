@@ -492,7 +492,7 @@ A Gradle build of its own, run through its own wrapper.
 - `./gradlew jvmTest macosArm64Test` — every core module's tests (`:core`, `:apps:*`, `:composition`; a module's own:
   `:apps:memories:jvmTest`; the JVM half is Checks' `kotlin-core` job on every commit, a JDK only,
   `./gradlew --no-daemon --continue jvmTest -x :bridge:jvmTest`, and `:bridge:jvmTest`, which links the bridge's native
-  libraries, runs in `core-test-binaries` on macOS — inbox #1085; the native half: `core-apple` runs `--continue
+  libraries, runs in `core-test-binaries` — inbox #1085; the native half: `core-apple` runs `--continue
   macosArm64Test`, `core-test-binaries` links the Linux and Windows test binaries, `linux/run.py test-inputs` and `windows/run.py
   test-inputs`, which `kotlin-core-linux` (x86-64 and arm64, each natively) and `kotlin-core-windows` (x64) run with
   `run.py test --prebuilt`, inbox #1102; `core-apple` runs `iosSimulatorArm64Test` too, `tvosSimulatorArm64Test` runs on a developer's Mac, #1130 — a simulator's process gets a test variable only as `SIMCTL_CHILD_<name>`, which the build sends beside each), among them the suite against `contracts/crypto/vectors/v1.json` (with its
@@ -752,7 +752,7 @@ A Gradle build of its own, run through its own wrapper.
     `session SignIn`, and uninstalls it with its data; `--prebuilt` takes what `inputs` left in the tree instead of
     running Gradle and the generators.
   - `inputs [--arch …]` is `flatpak`'s half outside the sandbox alone: the release libraries (both architectures by
-    default), the bridge's Rust, the words and the theme. CI's `app-inputs` job runs it on macOS and the `flatpak` job
+    default), the bridge's Rust, the words and the theme. CI's `app-inputs` job runs it on x86-64 Linux and the `flatpak` job
     runs `flatpak --prebuilt --smoke` on each architecture's runner (ADR 0139 decision 10).
 
   With `VEYQ_LIVE=http://veyq.localhost:8080`, `test --tests '*LiveSignInTest*'` and `bridge` sign in as the seeded
@@ -1601,6 +1601,10 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
   wrapper's Gradle distribution alone if its download times out: it is no dependency. After any build-script edit run
   one task with `--warning-mode all`: the build says only "deprecated features were used" (`val bridgedMain by
   getting` was one, for Gradle 10).
+- A Kotlin bump also owes the line of the compiler CI's Linux jobs download, which a Mac never fetches and so never
+  writes: `kotlin-native-prebuilt-<version>-linux-x86_64.tar.gz`, its SHA-256 the digest JetBrains' GitHub release
+  names for that file (`gh api repos/JetBrains/kotlin/releases/tags/v<version>`). Without it `app-inputs` and
+  `core-test-binaries` are red on "Dependency verification failed" (2026-12-16).
 - What Linux and Windows share is `bridgedMain` (`bridgedTest`), between `nativeMain` and `linuxMain`/`mingwMain`, in
   `core` and `:bridge` alike: what was `linuxMain`'s (`nfc`/`nfkd`, the wall clock, `Exports.kt`) lives there, and each
   target's own set brings only its Ktor engine. Its metadata compiles (`:core:compileBridgedMainKotlinMetadata`) are the

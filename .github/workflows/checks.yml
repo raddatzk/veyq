@@ -411,9 +411,8 @@ jobs:
     # part. A JDK is all it needs: `:android` configures without an Android SDK (no `local.properties`, no
     # `ANDROID_HOME`; measured 2026-11-22) and none of its tasks is in the graph, no device, no Xcode, no Kotlin/Native.
     # The one module left out is `:bridge`: its `jvmTest` reads the headers of the bridge's Linux and Windows libraries,
-    # so it links them, and their C libraries are built on a Mac (core/sodium/build_libsodium.py builds Apple's slices
-    # too) — `core-test-binaries` runs it, where that toolchain already is. The live cases skip without `VEYQ_LIVE`. The budget
-    # is an estimate until the first run replaces it: locally 3.9 min through scripts/run_pipeline.py, a fresh clone over
+    # so it links them over C libraries Kotlin/Native's toolchain builds — `core-test-binaries` runs it, where that
+    # toolchain already is. The live cases skip without `VEYQ_LIVE`. The budget is an estimate until the first run replaces it: locally 3.9 min through scripts/run_pipeline.py, a fresh clone over
     # a warm Gradle cache, under a load of 13–25 (2026-11-23); a cold cache resolves every dependency first, as
     # `backend`'s first run did.
     runs-on: ubuntu-latest
@@ -1890,18 +1889,19 @@ jobs:
 
   # ---- The desktop apps' packages (ADR 0139 decision 10) -------------------------------------------------------------
   # Built from the same tree by the same commands a developer runs (decision 11), each on the host it needs: the
-  # Kotlin side and the icons on macOS (`app-inputs`: Kotlin/Native cross-compiles, Quick Look renders), the Flatpak on
+  # Kotlin side on x86-64 Linux (`app-inputs`: Kotlin/Native cross-compiles), Windows' icons on macOS (`app-icons`), the Flatpak on
   # each Linux architecture natively (`flatpak`: flatpak-builder runs the GNOME SDK, no emulation), the MSIX on Windows
   # x64 (`msix`). Each package is built, tested, installed and started to its sign-in before it counts, and kept as an
   # artifact of this run; on a push that stages, `apps-stage` pushes them unsigned as `veyq-apps:build-<sha>-<platform>`
   # for the snapshot to name and sign. A pull request builds and smoke-runs all three and stages nothing. The budgets
   # are estimates until the first run replaces them.
   app-inputs:
-    name: Desktop app inputs (macOS)
-    runs-on: macos-latest
-    # An estimate still: the first run (2026-12-16) was cancelled 38 min in, 36 of them this job's Linux half on a cold
-    # cache, the Windows half begun. The core's tests were steps of this job until then.
-    timeout-minutes: 90
+    name: Desktop app inputs
+    # Kotlin/Native cross-compiles both targets from x86-64 Linux, the C libraries by its own clang (no Xcode, no Apple
+    # target in the graph). On macOS until 2026-12-16, when GitHub had no Mac for this job in two runs of three and none
+    # of the packages was built (ADR 0156 decision log 80).
+    runs-on: ubuntu-latest
+    timeout-minutes: 90 # an estimate until the first run replaces it
     permissions:
       contents: read
     steps:
@@ -1921,12 +1921,13 @@ jobs:
 
       # What both packages are built from outside their build sandboxes (decision 4): the bridge's release libraries
       # (`libveyq.so` for x86_64 and aarch64, `veyq.dll`), its Rust and C# with the samples their round trips read, the
-      # words, and the themes with the icons — each verb as a developer runs it, at its path in the tree.
+      # words, and Linux's theme — each verb as a developer runs it, at its path in the tree. Windows' theme is
+      # `app-icons`'.
       - name: Build the release libraries and the generated sources
         run: |
           set -euo pipefail
           python3 src/mobile/linux/run.py inputs
-          python3 src/mobile/windows/run.py inputs
+          python3 src/mobile/windows/run.py inputs --without-theme
 
       - name: Keep the inputs for the package builds
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1937,6 +1938,29 @@ jobs:
             src/mobile/bridge/build/bin/linuxX64/releaseShared/libveyq.so
             src/mobile/bridge/build/bin/linuxArm64/releaseShared/libveyq.so
             src/mobile/bridge/build/bin/mingwX64/releaseShared/veyq.dll
+          if-no-files-found: error
+          retention-days: 3
+
+  # Windows' theme with the exe's icon and the MSIX's images, the one part of the packages only a Mac makes: macOS' Quick
+  # Look renders them (src/mobile/theme/generate_theme.py).
+  app-icons:
+    name: Windows app icons (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Render the theme and the icons
+        run: python3 src/mobile/windows/run.py theme
+
+      - name: Keep them for the package build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-icons
+          path: src/mobile/build/generated/theme/windows/
           if-no-files-found: error
           retention-days: 3
 
@@ -1979,10 +2003,10 @@ jobs:
         run: ./gradlew --no-daemon --continue iosSimulatorArm64Test
 
   # The Linux and Windows test binaries, linked here and run by `kotlin-core-linux` and `kotlin-core-windows` on their own
-  # hosts: Kotlin/Native cross-compiles them, and no Linux arm64 or Windows host links Kotlin.
+  # hosts: Kotlin/Native cross-compiles them from x86-64 Linux, and no Linux arm64 or Windows host links Kotlin.
   core-test-binaries:
-    name: Kotlin core test binaries (macOS)
-    runs-on: macos-latest
+    name: Kotlin core test binaries
+    runs-on: ubuntu-latest
     timeout-minutes: 90 # an estimate until the first run replaces it
     permissions:
       contents: read
@@ -2187,6 +2211,7 @@ jobs:
     timeout-minutes: 45
     needs:
       - app-inputs
+      - app-icons
     permissions:
       contents: read
     steps:
@@ -2206,6 +2231,12 @@ jobs:
         with:
           name: app-inputs
           path: src/mobile
+
+      - name: Fetch the theme and the icons app-icons rendered
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-icons
+          path: src/mobile/build/generated/theme/windows
 
       # `run.py package` with this runner as its Windows host (`local`: no ssh, no scheduled task): the locked restores
       # and the deprecation gate, the tests in Release, the unsigned self-contained x64 MSIX, a copy signed with a
@@ -2339,6 +2370,7 @@ jobs:
       - stack-upgrade
       - stack-restore
       - app-inputs
+      - app-icons
       - core-apple
       - core-test-binaries
       - kotlin-core-linux
@@ -2366,6 +2398,7 @@ jobs:
       && (needs.stack-restore.result == 'success' || github.event_name == 'pull_request')
       && contains(fromJSON('["success", "skipped"]'), needs.stack-restore.result)
       && needs.app-inputs.result == 'success'
+      && needs.app-icons.result == 'success'
       && needs.core-apple.result == 'success'
       && needs.core-test-binaries.result == 'success'
       && needs.kotlin-core-linux.result == 'success'

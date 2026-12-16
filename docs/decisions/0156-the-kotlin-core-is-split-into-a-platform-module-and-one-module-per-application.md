@@ -753,3 +753,18 @@ names were the implementation session's and are not kept.
     `:bridge:jvmTest` beside them, and `kotlin-core-linux` and `kotlin-core-windows` wait for it alone. `green` waits
     on all of them. Cost: three macOS runners at once, each building the C libraries it needs. Each budget is 90 min,
     an estimate until a run has finished.
+80. **2026-12-16 — The Linux and Windows halves are built on x86-64 Linux, not on macOS (amends 57, 62 and 79).** In
+    two of three runs GitHub had no Mac for `app-inputs` or `core-test-binaries` within its 15 minutes ("not acquired
+    by Runner"), so no package was built at all, while every other job of the third was green. Options: wait for Macs
+    (nothing here decides when); a Mac runner of our own (a machine to keep, against ADR 0091's hosted runners);
+    Linux, which Kotlin/Native names as a host for both targets and which `build_libsodium.py` has allowed for since
+    #1102. Chosen the last. Only what Quick Look renders stays on a Mac, Windows' theme with its icons, as a job of
+    its own, **`app-icons`** (`windows/run.py theme`; `inputs --without-theme` is the rest), and `core-apple`.
+    Measured in an x86-64 container (emulated, capped under 5 GB): the C libraries of all three targets, `:core`
+    to `:bridge` compiled for each, a small program and a small shared library linked for each, and the bridge's
+    tests, 158 with 151 green: 5 skipped, `BridgeHeaderTest` red for want of the libraries it reads, `MapDispatchTest`
+    timed out once and green alone. Not measured there: the links of the real libraries and test binaries, which that
+    memory did not hold; their first run on GitHub (16 GB) is the proof. It found two things a Mac never shows: the
+    compiler's Linux bundle was in no verification metadata (its SHA-256 now is, the digest JetBrains' GitHub release
+    names), and the Kotlin compiler overflowed x86-64 Linux's 1 MB thread stack on the bridge's longest test
+    (`-Xss4m`, `gradle.properties`).

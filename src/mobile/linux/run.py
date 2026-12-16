@@ -14,7 +14,7 @@ Verbs:
                              contract runs over a real Secret Service; without `--tests`, the Secret Service probe
                              runs twice more, without a session bus and with libsecret moved away. Its exit code is
                              the first red test binary's. `--prebuilt` runs the binaries `test-inputs` left in this
-                             tree instead of linking them (CI's `kotlin-core-linux` job, after `core-test-binaries` on macOS;
+                             tree instead of linking them (CI's `kotlin-core-linux` job, after `core-test-binaries`;
                              inbox #1102).
   test-inputs [--arch aarch64|x86_64]...
                              what `test` links on this host, alone: every core module's Linux test binary for each
@@ -73,7 +73,7 @@ Verbs:
                              `src/mobile/build/linux/flatpak/veyq-<version>-<arch>.flatpak`. Default: this host's
                              architecture; another one runs under Docker's emulation. `--prebuilt` takes the release
                              library and the generated sources `inputs` left in this tree instead of making them (CI's
-                             `flatpak` job, after `app-inputs` on macOS: no Gradle, no Quick Look). `--smoke` then
+                             `flatpak` job, after `app-inputs`: no Gradle). `--smoke` then
                              installs the bundle in the same container, starts it headless in its sandbox (under
                              `dbus-run-session` and `gtk4-broadwayd`, both the runtime's), waits until it logs `session
                              SignIn`, and uninstalls it with its data.

@@ -11,8 +11,8 @@ Verbs:
                              `WallClockTest` (in the host's own zone, which must be Europe/Berlin's, W. Europe Standard
                              Time). `--tests` is Kotlin/Native's `--ktest_filter` pattern (`*LiveSignInTest*`). Its exit
                              code is the first red test binary's. `--prebuilt` runs the binaries `test-inputs` left in
-                             this tree instead of linking them (CI's `kotlin-core-windows` job, after `core-test-binaries` on
-                             macOS; inbox #1102).
+                             this tree instead of linking them (CI's `kotlin-core-windows` job, after `core-test-binaries`;
+                             inbox #1102).
   test-inputs                what `test` links on this host, alone: every core module's Windows test binary, beside
                              utf8proc's NormalizationTest.txt, at their paths in this tree. CI's `core-test-binaries` runs it
                              and hands the files to `test --prebuilt`.
@@ -93,10 +93,13 @@ Verbs:
                              uninstalls it, red if anything of the package stays — all in the logged-on session
                              (`veyq-app`): deployment from ssh's session 0 is refused.
                              `--prebuilt` takes the release DLL and the generated sources `inputs` left in this tree
-                             instead of making them (CI's `msix` job, after `app-inputs` on macOS).
-  inputs                     what `package` makes on this host before the Windows host's part, alone: the bridge's
-                             release DLL, its C# and samples, the words and the theme with the MSIX's images (Quick Look:
-                             a Mac). CI's `app-inputs` runs it and hands the files to `package --prebuilt`.
+                             instead of making them (CI's `msix` job, after `app-inputs` and `app-icons`).
+  inputs [--without-theme]   what `package` makes on this host before the Windows host's part, alone: the bridge's
+                             release DLL, its C# and samples, the words and the theme with the MSIX's images, which
+                             Quick Look renders, so on a Mac. `--without-theme` leaves the theme out and runs on an
+                             x86-64 Linux host too: CI's `app-inputs`, which hands the files to `package --prebuilt`.
+  theme                      the part that takes a Mac, alone: the theme with the exe's icon and the MSIX's images. CI's
+                             `app-icons` runs it.
   drop-dev-cert              removes `package --sign`'s development certificate from both stores on the Windows host.
   register                   registers the two scheduled tasks, interactive only, as the user ssh logs in as: they run
                              on demand in the logged-on session, which an ssh command (session 0) cannot reach. Run once
@@ -540,13 +543,19 @@ def write_stamp(release: bool) -> None:
         str(GENERATED / "stamp" / "windows" / "BuildStamp.g.cs"))
 
 
-def generate(kind: str = "debug") -> Path:
-    """Writes what the C# is built from but never keeps — the bridge's types and samples, the words, the theme — and
-    links the DLL of [kind] (`debug`, `release`: the package's); returns the DLL."""
+def theme() -> None:
+    """The theme, the exe's icon and the MSIX's images, the last two rendered by macOS' Quick Look."""
+    run(sys.executable, str(THEME / "generate_theme.py"), "--winui", str(GENERATED / "theme" / "windows"))
+
+
+def generate(kind: str = "debug", with_theme: bool = True) -> Path:
+    """Writes what the C# is built from but never keeps — the bridge's types and samples, the words, the theme unless
+    [with_theme] is off — and links the DLL of [kind] (`debug`, `release`: the package's); returns the DLL."""
     link = f":bridge:link{kind.capitalize()}SharedMingwX64"
     run("./gradlew", ":bridge:generateBindings", link, ":bridge:jvmTest", "--tests", "*WireTest*", cwd=repo_layout.MOBILE)
     run(sys.executable, str(WORDS / "generate_words.py"), "--resw", str(GENERATED / "words" / "windows"))
-    run(sys.executable, str(THEME / "generate_theme.py"), "--winui", str(GENERATED / "theme" / "windows"))
+    if with_theme:
+        theme()
     write_stamp(release=False)
     dll = DLL_DIR[kind] / "veyq.dll"
     if not dll.exists():
@@ -1320,7 +1329,9 @@ def main() -> None:
                    help="sign a copy: with PFX (password in VEYQ_MSIX_PFX_PASSWORD), else the host's development certificate")
     k.add_argument("--smoke", action="store_true", help="with --sign: install the signed copy, start it to its sign-in, uninstall")
     k.add_argument("--prebuilt", action="store_true", help="take the DLL and sources `inputs` left in this tree")
-    verbs.add_parser("inputs", help="the release DLL and the generated sources with the MSIX's images, alone (CI's app-inputs)")
+    i = verbs.add_parser("inputs", help="the release DLL and the generated sources with the MSIX's images, alone")
+    i.add_argument("--without-theme", action="store_true", help="all but the theme, which takes a Mac (CI's app-inputs)")
+    verbs.add_parser("theme", help="the theme with the exe's icon and the MSIX's images, alone, on a Mac (CI's app-icons)")
     verbs.add_parser("drop-dev-cert", help="remove package --sign's development certificate from the Windows host")
     verbs.add_parser("register", help="register the scheduled tasks veyq-app and veyq-drive on the Windows host (owner)")
     args = parser.parse_args()
@@ -1347,7 +1358,10 @@ def main() -> None:
             sys.exit("--smoke installs the signed copy: it goes with --sign")
         sys.exit(package(args.sign, args.smoke, args.prebuilt))
     if args.verb == "inputs":
-        generate("release")
+        generate("release", with_theme=not args.without_theme)
+        sys.exit(0)
+    if args.verb == "theme":
+        theme()
         sys.exit(0)
     if args.verb == "drop-dev-cert":
         sys.exit(drop_dev_cert())
