@@ -19,8 +19,28 @@
       "failure": "RejectedPositiveData",
       "signature": "400",
       "first_seen": "2026-10-19",
-      "last_seen": "2026-10-19",
+      "last_seen": "2026-12-17",
       "reason": "Accepted by design: `role` is an open token whose admissible set is the applications' (ADR 0079; `BlobRole` in _common), and a role no application declares is the 400 this operation declares — the contract's own example `A` is one."
+    },
+    {
+      "id": "4b2298",
+      "operation": "POST /api/shares/{shareId}/reissue",
+      "check": "positive_data_acceptance",
+      "failure": "RejectedPositiveData",
+      "signature": "400",
+      "first_seen": "2026-12-17",
+      "last_seen": "2026-12-17",
+      "reason": "Accepted by design: a re-issue's node and role come from the old share, never from the request (ADR 0075), and its keys follow that role — `wrap` for READ/READ_WRITE, `sealedDropPublicKey` for WRITE_ONLY — so any other combination is the `400 invalid_request` the schema's description declares (`SharingHandler.reissue`'s `shareKeys`). No schema can state a rule over a row the request does not name. Schemathesis' stateful phase re-issues the READ link it created without a `wrap` (measured 2026-12-17 on 4.35.3 and 4.36.0: against that one share every body with a `wrap` answered `409 stale_epoch`, every body without one this 400)."
+    },
+    {
+      "id": "e8b042",
+      "operation": "POST /api/tasks/{jobId}/complete",
+      "check": "refusal_by_location",
+      "failure": "AcceptedNegativeData",
+      "signature": "404",
+      "first_seen": "2026-12-17",
+      "last_seen": "2026-12-17",
+      "reason": "Accepted, as 1c24aa (`decline`): the request body is optional (requestBody required: false) and Jackson reads a JSON null body as no body, so the case is the request without one, which the contract allows; the handler then answers the unknown job's 404. Schemathesis negates this operation's optional body since 4.35 (measured 2026-12-17: `-d null`, `404 job_not_found`)."
     },
     {
       "id": "1c24aa",
@@ -29,8 +49,28 @@
       "failure": "AcceptedNegativeData",
       "signature": "404",
       "first_seen": "2026-10-18",
-      "last_seen": "2026-10-19",
+      "last_seen": "2026-12-17",
       "reason": "Accepted: the request body is optional (requestBody required: false) and Jackson reads a JSON null body as no body, so the case is the request without one, which the contract allows; the handler then answers the unknown job's 404. No contract declares a nullable body, and refusing a literal null would need a reader of its own for one operation."
+    },
+    {
+      "id": "c706c1",
+      "operation": "POST /api/tasks/{jobId}/fail",
+      "check": "refusal_by_location",
+      "failure": "AcceptedNegativeData",
+      "signature": "404",
+      "first_seen": "2026-12-17",
+      "last_seen": "2026-12-17",
+      "reason": "Accepted, as 1c24aa (`decline`): the request body is optional (requestBody required: false) and Jackson reads a JSON null body as no body, so the case is the request without one, which the contract allows; the handler then answers the unknown job's 404. Schemathesis negates this operation's optional body since 4.35 (measured 2026-12-17: `-d null`, `404 job_not_found`)."
+    },
+    {
+      "id": "11e174",
+      "operation": "POST /api/tenants/{tenantId}/suspend",
+      "check": "refusal_by_location",
+      "failure": "AcceptedNegativeData",
+      "signature": "404",
+      "first_seen": "2026-12-17",
+      "last_seen": "2026-12-17",
+      "reason": "Accepted, as 1c24aa (`decline`): the request body is optional (requestBody required: false — a suspension without a statement) and Jackson reads a JSON null body as no body, so the case is the request without one, which the contract allows; the handler then answers the unknown tenant's 404. Schemathesis negates this operation's optional body since 4.35 (measured 2026-12-17 on the admin listener: `-d null`, `404 tenant_not_found`)."
     }
   ]
 }

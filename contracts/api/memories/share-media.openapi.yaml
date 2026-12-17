@@ -70,6 +70,9 @@ paths:
         - name: nodeId
           x-veyq-visibility: id
           in: query
+          # An empty value (`?nodeId=`) is this parameter's absence, as for `ItemsSinceDelete`: Quarkus REST binds none
+          # (measured 2026-12-17: Schemathesis 4.36 sent it, the server answered as without it).
+          allowEmptyValue: true
           required: false
           description: >
             One node of the shared subtree to list (its own media only). Omitted => every node of the subtree. A node
@@ -78,6 +81,9 @@ paths:
         - name: after
           x-veyq-visibility: id
           in: query
+          # An empty value (`?after=`) is this parameter's absence, as for `ItemsSinceDelete`: Quarkus REST binds none
+          # (measured 2026-12-17: Schemathesis 4.36 sent it, the server answered as without it).
+          allowEmptyValue: true
           required: false
           description: >
             The last `mediaId` of the page before; the answer continues with the media past it in `mediaId` order.

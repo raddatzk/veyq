@@ -188,10 +188,12 @@ manifests, the image signatures, the predicates and the tag each name it.
      `scripts/msix_sign.py sign` that receives exactly `MSIX_PFX_BASE64` and `MSIX_PFX_PASSWORD` through its env;
      `android-signing` by `apk-sign` alone, only for a release with an APK, on Linux, in one step running
      `scripts/apk_sign.py sign` that receives exactly `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
-     `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Neither uses an action but checkout and the artifact actions, nothing
-     else in any workflow names their secrets, and no step puts a secret on its command line. What a release refuses is
-     `scripts/app_release_selftest.py`'s, what the signing refuses `scripts/msix_sign_selftest.py`'s and
-     `scripts/apk_sign_selftest.py`'s.
+     `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`; `apple-signing` by `dmg-sign` alone, only for a release with a DMG,
+     on macOS, in one step running `scripts/dmg_sign.py sign` that receives exactly `APPLE_DEVELOPER_ID_P12_BASE64` and
+     `APPLE_DEVELOPER_ID_P12_PASSWORD`. None uses an action but checkout and the artifact actions, nothing else in any
+     workflow names their secrets, and no step puts a secret on its command line. What a release refuses is
+     `scripts/app_release_selftest.py`'s, what the signing refuses `scripts/msix_sign_selftest.py`'s,
+     `scripts/apk_sign_selftest.py`'s and `scripts/dmg_sign_selftest.py`'s.
   8. **The chart is the snapshot's third artifact** (ADR 0064). The refuse step checks `--image` for every published
      image (the build matrix) AND `--chart charts/<name>` (`Chart.yaml`'s `name`) under the workflow's own registry; the
      step that runs `helm package` sets `--version` and `--app-version` to the tree-derived version's `-SNAPSHOT`
@@ -337,7 +339,9 @@ in another job's env, another action in `msix-sign`, a secret on a command line,
 to `packages: read`, `refused` not reading its failure, an ORAS pin that differs, ORAS run unverified, the snapshot's
 `staged` without `--apps`, one snapshot name only, the retention without `veyq-apps`. The APK's signer (cr-android-release-apk,
 2026-12-17) was bitten the same way: `apk-sign`'s environment dropped or swapped for `msix-signing`, a signer secret in its
-tools step, another action, the job run always or on macOS, one secret short.
+tools step, another action, the job run always or on macOS, one secret short. So was the DMG's (cr-apple-release-dmg,
+2026-12-17): `dmg-sign`'s environment dropped or swapped for `msix-signing`, a signer secret in another job's env, another
+action, the job run always or on Linux, one secret short.
 
 The publishable commit's hold was bought by a live defect (2026-11-08, Publish run 42484798393): main's HEAD
 `3ae1ae01c` and its parent changed only `site/**` and `docs/**`, which checks.yml's push filter ignores, so HEAD had no
@@ -3105,8 +3109,9 @@ if workflow_doc and checks_doc and version_match:
 # version job counts. `app-release.yml` is the app release identity (scripts/app_release.py states it), so what it may do
 # is held job by job, as release.yml's is by assertion 14, and release.yml touches no app package. ORAS is one pin
 # everywhere, checked by its SHA-256 before a job runs it. Each package signer — the MSIX's PFX and its password, the
-# APK's keystore, alias and passwords — is the secret of an environment of its own (`msix-signing`, `android-signing`),
-# which one job alone names (`msix-sign`, `apk-sign`), for its own family alone (SIGNERS).
+# APK's keystore, alias and passwords, the Mac's Developer ID certificate and its password — is the secret of an
+# environment of its own (`msix-signing`, `android-signing`, `apple-signing`), which one job alone names (`msix-sign`,
+# `apk-sign`, `dmg-sign`), for its own family alone (SIGNERS).
 apps_summary = ""
 import app_family  # noqa: E402 - the families and their packages
 import app_release  # noqa: E402 - the identity an app's release is signed with
@@ -3117,6 +3122,10 @@ SIGNERS = {
     "msix-sign": {"environment": "msix-signing", "if": "needs.check.outputs.msix == 'true'", "runs-on": "windows-",
                   "why": "signtool signs on Windows", "step": "scripts/msix_sign.py sign",
                   "secrets": {"MSIX_PFX_BASE64", "MSIX_PFX_PASSWORD"}, "names": r"MSIX_PFX"},
+    "dmg-sign": {"environment": "apple-signing", "if": "needs.check.outputs.dmg == 'true'", "runs-on": "macos-",
+                 "why": "codesign signs on macOS", "step": "scripts/dmg_sign.py sign",
+                 "secrets": {"APPLE_DEVELOPER_ID_P12_BASE64", "APPLE_DEVELOPER_ID_P12_PASSWORD"},
+                 "names": r"APPLE_DEVELOPER_ID|VEYQ_APPLE_P12"},
     "apk-sign": {"environment": "android-signing", "if": "needs.check.outputs.apk == 'true'", "runs-on": "ubuntu-",
                  "why": "the Android SDK's build tools sign on Linux", "step": "scripts/apk_sign.py sign",
                  "secrets": {"ANDROID_KEYSTORE_BASE64", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS",

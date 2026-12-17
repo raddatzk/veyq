@@ -395,7 +395,7 @@ object MemoryMedia {
         val wrappedIdentities = HashMap<String, String>()
         var since: String? = null
         while (true) {
-            val r = tenant.account.respond { api.listNodeMedia(scopeId, nodeId, since = since, state = TRASHED) }
+            val r = tenant.account.respond { api.listNodeMedia(scopeId, nodeId, since = since, state = MediaApi.StateListNodeMedia.trashed) }
             if (!r.success) throw IllegalStateException("media trash ${r.status}")
             val page = me.raddatz.veyq.mobile.session.VeyqAccount.KEPT_JSON.decodeFromString(MediaListPage.serializer(), r.response.readRawBytes().decodeToString())
             rows += page.media
@@ -414,9 +414,6 @@ object MemoryMedia {
         fun at(t: Trashed): Long = t.deletedAt?.let { runCatching { kotlin.time.Instant.parse(it).toEpochMilliseconds() }.getOrNull() } ?: Long.MIN_VALUE
         return rows.sortedWith(compareByDescending<Trashed> { at(it) }.thenBy { it.item.mediaId })
     }
-
-    /** `listNodeMedia`'s `state` of the trash's listing. */
-    private const val TRASHED = "trashed"
 
     /** What a trash's or a restore's answer [status] says (`mediaRefusal.ts`' reasons); a throw is a failure. */
     internal suspend fun removal(status: suspend () -> Int): GalleryModel.Removal = when (runCatching { status() }.getOrDefault(-1)) {

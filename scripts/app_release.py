@@ -28,13 +28,15 @@ workflow with the family. The tag does not exist until the workflow sets it.
      staged, so this is also the check that the commit was tested (ADR 0165 decision 5). The release name
      `<version>-<platform>` is absent or already this artifact (a run that failed half-way, run again).
   6. **For Windows and Android, the signer is committed** (`scripts/msix_sign.py certificate`, `scripts/apk_sign.py
-     certificate`), before anything is written.
+     certificate`), before anything is written; **for Apple, the team** whose Developer ID signs (`scripts/dmg_sign.py
+     team`): empty until the owner's account exists, so every Apple release refuses here until then.
 
 It writes `plan.json` and, on a refusal, `refusal.txt`; `notify.json` names the drafts to write the reason into.
 
 **manifest** holds the files to the plan and writes the family's own `manifest.json`: family, release, commit, date and
 each file's sha256. The files are exactly the planned packages and, for Windows, `veyq.cer`; a Flatpak's sha256 is the
-staged one, byte for byte (the MSIX is its signed copy, which `msix_sign.py` held to the staged one). The APK is its
+staged one, byte for byte (the MSIX is its signed copy, which `msix_sign.py` held to the staged one; the DMG is a new
+image around the signed app, which `dmg_sign.py` held to the staged app, every byte but the signatures'). The APK is its
 signed copy too, and is held once more here, outside the job that held the key: `apk_sign.compare` against the staged
 APK (`--staged`, the snapshot's bytes) and the committed certificate, so no other key's signature is ever named.
 
@@ -166,6 +168,8 @@ def _check(host, draft: dict, *, family: str, ref: str, repository: str, registr
         host.signer()
     if any(name.endswith(".apk") for name in files):
         host.apk_signer()
+    if any(name.endswith(".dmg") for name in files):
+        host.apple_signer()
     return Plan(int(draft["id"]), family, host.family_name(family, commit), tag, commit, version, digests, files)
 
 
@@ -181,7 +185,8 @@ def manifest(directory: pathlib.Path, plan: dict, staged: pathlib.Path | None = 
         raise Refused(f"the release's files are {sorted(found)}, not {sorted(want)}")
     sums = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest() for name in sorted(found)}
     for name, want in planned.items():
-        # the MSIX is the signed copy, which msix_sign.py held to the staged one; everything else is the tested bytes
+        # the MSIX and the DMG are the signed copies, which msix_sign.py and dmg_sign.py held to the staged ones; the
+        # APK is held here once more; everything else is the tested bytes
         if name.endswith(".apk"):
             source = (staged or directory / "-") / name
             if not source.is_file() or f"sha256:{hashlib.sha256(source.read_bytes()).hexdigest()}" != want:
@@ -190,7 +195,7 @@ def manifest(directory: pathlib.Path, plan: dict, staged: pathlib.Path | None = 
                 apk_sign.compare(source, directory / name, apk_sign.certificate())
             except apk_sign.Refused as e:
                 raise Refused(str(e))
-        elif not name.endswith(".msix") and f"sha256:{sums[name]}" != want:
+        elif not name.endswith((".msix", ".dmg")) and f"sha256:{sums[name]}" != want:
             raise Refused(f"{name} hashes to sha256:{sums[name]}, the snapshot staged {want}")
     return {"family": plan["family"], "release": plan["version"], "commit": plan["commit"],
             "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"), "files": sums}
@@ -221,6 +226,13 @@ class Host(promote.Host):
         try:
             apk_sign.certificate()
         except apk_sign.Refused as e:
+            raise Refused(str(e))
+
+    def apple_signer(self) -> None:
+        import dmg_sign
+        try:
+            dmg_sign.team()
+        except dmg_sign.Refused as e:
             raise Refused(str(e))
 
 
@@ -269,7 +281,8 @@ def main() -> int:
     print(f"app release: {plan.commit} may become {plan.tag}: {', '.join(plan.files)}")
     promote.write_output(version=plan.version, tag=plan.tag, commit=plan.commit, name=plan.name,
                          release_id=plan.release_id, msix=str(any(n.endswith(".msix") for n in plan.files)).lower(),
-                         apk=str(any(n.endswith(".apk") for n in plan.files)).lower())
+                         apk=str(any(n.endswith(".apk") for n in plan.files)).lower(),
+                         dmg=str(any(n.endswith(".dmg") for n in plan.files)).lower())
     return 0
 
 

@@ -102,12 +102,19 @@ class MediaResource(
         }
     }
 
-    override fun listNodeMedia(scopeId: UUID, nodeId: UUID, ifNoneMatch: String?, since: String?, sinceDelete: Int?, limit: Int?, state: String?): Response =
-        when (
+    override fun listNodeMedia(scopeId: UUID, nodeId: UUID, ifNoneMatch: String?, since: String?, sinceDelete: Int?, limit: Int?, state: String?): Response {
+        // The contract's enum: the generator binds an enum query parameter as a String and checks nothing, so any other
+        // value is the shape's 400 here, before the handler — the same for every scope, as bean validation's would be.
+        val trashed = when (state ?: "active") {
+            "active" -> false
+            "trashed" -> true
+            else -> return httpError(Failures.invalidRequest)
+        }
+        return when (
             val o = handler.listMedia(
                 identity.principal.name, scopeId.toString(), nodeId.toString(),
                 ItemsETag.parse(ifNoneMatch), ItemsCursor.parse(since), sinceDelete ?: 0, ItemsPage.limitOf(limit),
-                trashed = state == "trashed",
+                trashed = trashed,
             )
         ) {
             is ListMediaOutcome.Page -> Response.ok(
@@ -127,6 +134,7 @@ class MediaResource(
             ListMediaOutcome.NotModified -> Response.notModified().build() // 304 — no body, no media query (idle fast path)
             is HttpFailure -> httpError(o)
         }
+    }
 
     override fun listScopeMedia(scopeId: UUID, after: UUID?, limit: Int?, ifNoneMatch: String?): Response =
         when (val o = scopeMedia.list(identity.principal.name, scopeId.toString(), after?.toString(), ItemsPage.limitOf(limit), ifNoneMatch)) {
