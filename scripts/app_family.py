@@ -2,6 +2,7 @@
 """Each app family's version, counted from the tree (ADR 0165 decision 3).
 
     python3 scripts/app_family.py version <family> [--commit <ref>]     # prints `<major>.<minor>`
+    python3 scripts/app_family.py build-number <family> [--commit <ref>] # prints `major × 1 000 000 + minor`
     python3 scripts/app_family.py packages <family> [--commit <ref>]    # per line: platform, file name, media type
     python3 scripts/app_family.py stage [--commit <ref>]                # every family's: platform, version, file, media type
     python3 scripts/app_family.py stamp <family> [--release] <file> …       # what *About veyq* says of this build
@@ -11,6 +12,10 @@
 passes `--release`; a developer's says `dev`. The file is written only when it changes, so a build is redone for a new
 commit and for nothing else, and only in the app's own sources: the core never holds it. No version reaches the wire
 (ADR 0057 § 4).
+
+**build-number** is the one integer a store orders builds by: Android's `versionCode`, Apple's build number (ADR 0164
+decision 3). It rises with every release of `main`, and a minor of a million or more is refused rather than let it run
+into the next major's numbers.
 
 `src/mobile/families.json` names the families (android, apple, linux, windows), the paths each one is built from and
 the packages it ships. The major is `VERSION`'s, the platform's one. The minor is the number of commits since the one
@@ -82,6 +87,17 @@ def version(family: str, root: pathlib.Path = ROOT, commit: str = "HEAD") -> str
     return f"{major}.{_git(root, 'rev-list', '--count', '--full-history', f'{base}..{commit}', '--', *spec)}"
 
 
+MAJOR_STEP = 1_000_000
+
+
+def build_number(version_: str) -> int:
+    """`<major>.<minor>` as one rising integer, `major × 1 000 000 + minor` (ADR 0164 decision 3)."""
+    major, minor = (int(x) for x in version_.split("."))
+    if minor >= MAJOR_STEP:
+        raise FamilyError(f"the minor {minor} reaches {MAJOR_STEP:,}: its build number would be the next major's")
+    return major * MAJOR_STEP + minor
+
+
 def last_release(family: str, major: int, tags: list[str]) -> str | None:
     """The newest `<family>-v<major>.<minor>` among `tags`."""
     found = [(int(m.group(3)), t) for t in tags if (m := TAG.match(t)) and m.group(1) == family and int(m.group(2)) == major]
@@ -137,7 +153,7 @@ def stamp(family: str, suffix: str, release: bool, root: pathlib.Path = ROOT) ->
 def main() -> int:
     parser = argparse.ArgumentParser(description="An app family's version and packages, from the tree (ADR 0165).")
     sub = parser.add_subparsers(dest="verb", required=True)
-    for verb in ("version", "packages"):
+    for verb in ("version", "build-number", "packages"):
         p = sub.add_parser(verb)
         p.add_argument("family")
         p.add_argument("--commit", default="HEAD")
@@ -156,6 +172,8 @@ def main() -> int:
                     file.write_text(text, encoding="utf-8")
         elif args.verb == "version":
             print(version(args.family, commit=args.commit))
+        elif args.verb == "build-number":
+            print(build_number(version(args.family, commit=args.commit)))
         else:
             stage = args.verb == "stage"
             for family in sorted(families(commit=args.commit)["families"]) if stage else [args.family]:

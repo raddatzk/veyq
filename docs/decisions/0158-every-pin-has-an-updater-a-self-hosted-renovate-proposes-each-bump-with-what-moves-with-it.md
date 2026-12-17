@@ -170,8 +170,19 @@ archived, release 44.257.9 of 2026-11-21, and `renovatebot/github-action` v46.3.
      Renovate uses the image's own tools, so its pnpm, not the one `packageManager` names, would write the lockfile.
    - **The follow's commit is authored as the App's bot**, so the follow's gate still sees a branch only Renovate wrote
      and Renovate still rebases it. Its push starts the derive again, which sees its own commit at the head and skips.
-   - **The root launcher's metadata is followed too**: Dependabot never reached the root wrapper, Renovate does. A cold
-     home that fetched nothing (Gradle's distribution brings what `help` needs) is listed as no module, not refused.
+   - **Three Gradle builds are followed**: `src/backend/`, the root launcher and `src/mobile/`. Dependabot never reached
+     the root wrapper, Renovate does; a cold home that fetched nothing there (Gradle's distribution brings what `help`
+     needs) is listed as no module, not refused. `src/mobile/` was left out when V2 added it (#119), and its bumps
+     stayed red with no metadata written (#127, #147). Its file is written on two hosts in turn, Linux and then macOS
+     over what Linux wrote (`mobile-linux`, `mobile-macos`), because each fetches what the other never does:
+     Kotlin/Native's distribution is the host's (`kotlin-native-prebuilt-<version>-linux-x86_64.tar.gz` on Linux, the
+     `macos-aarch64` one on a Mac), and so is the classifier of AGP's aapt2. The follow prunes by both cold homes'
+     listings and refuses the build without either. The recipe rests on a measurement: `help` in the write mode resolves
+     every resolvable configuration, every target's klibs included, and on a Mac from an empty home and an empty file it
+     wrote every artifact the build still resolves but aapt2's, which `:android:assembleDebug` adds; nothing Checks
+     runs, nor the Android app's tests, release and instrumentation-test builds, added one more (2026-12-17). The tasks
+     after `help` are one of each kind Checks runs on that host, kept so a configuration resolved only as a task
+     executes is written too.
    - **`build.py --write` takes the Dockerfile's image into the pin**, since that is the line an Emscripten bump moves;
      the comparison still refuses a pin whose image is not the Dockerfile's. The first Emscripten bump found the write
      refusing the image it was asked to take (#88, fixed by #89).

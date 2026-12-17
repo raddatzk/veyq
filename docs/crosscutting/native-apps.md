@@ -820,9 +820,11 @@ Restore. The Use pages:
   types no text, so a new entry saved, an item split, a person or category added or renamed, New pot created and a
   share from Photos were driven on Android and the desktops and held by `commonTest`, not on an iPhone; on Apple they
   were seen opened, refused, recorded, restored and deleted only.
-- **The apps' CI jobs** (Checks' `app-inputs`, `flatpak`, `msix`, `apps-stage`; ADR 0139 decision 10) are written and have
-  never run on GitHub: the first push to `main` proves them (inbox #914). Android's and Apple's apps have none.
-- **Android's and Apple's distribution** is decided, nothing of it built ([ADR 0164](../decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md), inbox #884).
+- **The apps' CI jobs** (Checks' `app-inputs`, `flatpak`, `msix`, `apk`, `dmg`, `apps-stage`; ADR 0139 decision 10,
+  ADR 0164 decision 4) are written and have never run on GitHub: the first push to `main` proves them (inbox #914).
+- **Android's and Apple's distribution** is decided ([ADR 0164](../decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md), inbox #884): Android's release APK is built (its Built line), and so is the Mac's DMG
+  (unsigned in Checks, signed at promotion by `dmg-sign`, never run: no Developer ID yet), not its notarization, nothing
+  for iPhone, iPad or Apple TV, and no store.
 - **The core's own tests on the JVM** run in Checks' `kotlin-core` (every module but `:bridge`, a JDK alone) and the
   bridge's in `core-test-binaries` (inbox #1085): written, measured only by running their commands locally, never run on GitHub.
   The core's native tests (inbox #1102): `core-apple` runs `macosArm64Test` and `iosSimulatorArm64Test`, `core-test-binaries` links the Linux and Windows test
