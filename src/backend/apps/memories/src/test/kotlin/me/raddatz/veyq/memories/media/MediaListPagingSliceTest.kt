@@ -103,6 +103,31 @@ class MediaListPagingSliceTest {
         }
     }
 
+    /**
+     * `state` is the contract's enum: either value lists, any other is the shape's 400 — a scope nobody has included,
+     * so the refusal says nothing about the scope. Before, a bounded string: `@Size(max = 8)` counted the UTF-16 units
+     * of a seven-character value of astral characters as ten (Schemathesis 4.36, 2026-12-17), and every other value
+     * listed as `active`.
+     */
+    @Test
+    fun aStateOtherThanActiveOrTrashedIs400() {
+        val (userId, scopeId) = seedMemberScope()
+        val memory = seedNode(scopeId, MemoriesNodeKinds.MEMORY, wrappedContentKey = CONTENT_KEY)
+        for (state in listOf("active", "trashed", "")) { // an empty value is the parameter's absence (`allowEmptyValue`)
+            given().header("Authorization", bearer(userId)).queryParam("state", state)
+                .`when`().get("/api/scopes/$scopeId/nodes/$memory/media")
+                .then().statusCode(200)
+        }
+        val astral = "8> 𑗞󓲊񿊋í" // seven characters, ten UTF-16 units
+        for (state in listOf("Active", "deleted", astral)) {
+            for (scope in listOf(scopeId, UUID.randomUUID().toString())) {
+                given().header("Authorization", bearer(userId)).queryParam("state", state)
+                    .`when`().get("/api/scopes/$scope/nodes/$memory/media")
+                    .then().statusCode(400).body("code", equalTo("invalid_request"))
+            }
+        }
+    }
+
     @Test
     fun theTrashPagesOnTheSameCursor() {
         val (userId, scopeId) = seedMemberScope()
