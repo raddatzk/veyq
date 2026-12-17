@@ -1595,14 +1595,17 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
   moved (the music's Linux pass, 2026-11-16). Before reading a change nobody pressed, move the pointer over a neutral
   spot, or read the state from the bridge or stderr.
 - A new dependency or target owes the verification-metadata write from an empty Gradle home
-  (`GRADLE_USER_HOME=<empty dir> ./gradlew --write-verification-metadata sha256 <the tasks that resolve it>`). The
+  (`GRADLE_USER_HOME=<empty dir> ./gradlew --write-verification-metadata sha256 <the tasks that resolve it>`; on
+  Renovate's pull requests `.github/workflows/renovate-follow-derive.yml`'s `mobile-linux` and `mobile-macos` run it,
+  ADR 0158 decision 4). `help` alone resolves every configuration, every target's included; only aapt2 waits for
+  `:android:assembleDebug` (measured 2026-12-17). The
   Linux targets' warm write missed 90 lines of parent POMs and BOMs that a fresh runner fetches. A new module that
   resolves nothing new still runs it once, as evidence that the file stays unchanged. Seed that empty home with the
   wrapper's Gradle distribution alone if its download times out: it is no dependency. After any build-script edit run
   one task with `--warning-mode all`: the build says only "deprecated features were used" (`val bridgedMain by
   getting` was one, for Gradle 10).
-- A Kotlin bump also owes the line of the compiler CI's Linux jobs download, which a Mac never fetches and so never
-  writes: `kotlin-native-prebuilt-<version>-linux-x86_64.tar.gz`, its SHA-256 the digest JetBrains' GitHub release
+- A Kotlin bump by hand also owes the line of the compiler CI's Linux jobs download, which a Mac never fetches and so
+  never writes (the Renovate follow's Linux half writes it for a Renovate bump): `kotlin-native-prebuilt-<version>-linux-x86_64.tar.gz`, its SHA-256 the digest JetBrains' GitHub release
   names for that file (`gh api repos/JetBrains/kotlin/releases/tags/v<version>`). Without it `app-inputs` and
   `core-test-binaries` are red on "Dependency verification failed" (2026-12-16).
 - What Linux and Windows share is `bridgedMain` (`bridgedTest`), between `nativeMain` and `linuxMain`/`mingwMain`, in
