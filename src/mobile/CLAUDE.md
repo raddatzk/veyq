@@ -193,6 +193,12 @@ A Gradle build of its own, run through its own wrapper.
   relaunches the installed debug app in a booted simulator, signed in as the seeded dev principal. `VeyqShare/` is the
   iOS share extension (ADR 0138), embedded in the app: it compiles every file of `Veyq/` but `VeyqApp.swift` (the
   entry point) and `DevLogin.swift`, under its own `ShareViewController`.
+  `run.py` is the Mac's release file (ADR 0164): `version-config` writes the project's version settings from the Apple
+  family's count (xcodegen's pre-generation runs it, so a fresh project carries the tree's version), `dmg [--smoke]`
+  builds the macOS Release unsigned into `build/apple/dmg/veyq-<version>.dmg`, and `--smoke` signs a copy with a
+  throwaway certificate (`scripts/dmg_sign.py`, the payload rule) and opens it until it shows its sign-in — through
+  LaunchServices: started from a shell, the app stays in the background, opens no window and never leaves `gate
+  Starting` (measured 2026-12-17). Its defaults are the `app.veyq` domain whatever `CFFIXED_USER_HOME` says.
   `generate_plans.py` (a pre-build step of both targets) writes `build/generated/<target>/Plans.swift`: each core `@Plan`
   enum's exhaustive Swift mirror (`HeaderAction.Entry`, read as `action.entry`), its entries and order from the core's
   sources and their Swift names from the framework's `VeyqCore.h`, checked equal or the build stops. A Swift `switch`

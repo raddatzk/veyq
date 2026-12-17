@@ -11,6 +11,7 @@ sources:
   - docs/decisions/0057-release-identity-and-deployment-recipe.md
   - docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md
   - docs/decisions/0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md
+  - docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md
 ---
 
 Every check below lives in the repository and can be run from a checkout. This page says what each one pins,
@@ -324,8 +325,11 @@ decisions 7 and 10; what a person is told is [Install the app](/getting-started/
 the app for Windows each have a version and a release of their own, apart from the server's, on the tags
 `linux-v<version>` and `windows-v<version>`
 ([ADR 0165](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md)).
-The packages — `veyq-<version>-x86_64.flatpak`, `…-aarch64.flatpak` and `…-x64.msix` — are the bytes a Checks push run
-built, smoke-ran and staged, never built again, and each is verified two ways:
+The Mac's app follows the same path on `apple-v<version>`
+([ADR 0164](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md)
+decision 4), and no Apple release exists yet either. The packages — `veyq-<version>-x86_64.flatpak`, `…-aarch64.flatpak`,
+`…-x64.msix` and `veyq-<version>.dmg` — are the bytes a Checks push run built, smoke-ran and staged, never built again,
+and each is verified two ways:
 
 - **Its own bundle.** Each file of an app's release has a cosign bundle beside it, so one file verifies alone:
 
@@ -356,6 +360,18 @@ on a development certificate and a PFX
 Consequences, the MSIX); the release's signing job has not run yet. The Flatpak bundle carries no GPG signature: it has
 no repository to be verified against, so the cosign bundle and the manifest are its provenance.
 
+**The Mac's app carries Apple's signature.** A Mac opens an app from the internet only signed by a Developer ID, and
+that signature lives inside the app's executable, so signing changes it. Checks builds and tests the DMG's app unsigned;
+the release signs the staged app and refuses unless every file but the signatures is byte for byte the tested one's,
+the executable equal to it once its signature is removed, and unless the signer is a Developer ID of the team the
+repository names in `src/mobile/apple/release-signer.json`
+([`scripts/dmg_sign.py`](https://github.com/raddatzk/veyq/blob/main/scripts/dmg_sign.py)); then it packs a new DMG
+around that app. So the DMG's sha256 under `files` is the release's image, not the staged one, and what makes it the
+tested app is that rule. That an unsigned build can be signed this way was measured with a self-made certificate standing
+in for a Developer ID; Apple's own certificate, its timestamp and notarization have not signed anything yet. To check a
+downloaded app's signer: `codesign -dv --verbose=4 /Volumes/<the DMG>/veyq.app` names `Developer ID Application: …` and
+the `TeamIdentifier`, which is the repository's.
+
 **The certificate Windows is asked to trust.** The release's signer is a self-signed certificate of the project's own,
 subject `CN=veyq` (ADR 0139 decisions 7 and 12), which a person adds to their computer's *Trusted People* before the
 first install ([Install the app](/getting-started/install-the-app/#windows)). Its public half comes with the Windows release as
@@ -365,8 +381,8 @@ import is trust in whoever holds the key, and nothing revokes it
 ([Known limitations](/security/known-limitations/#the-desktop-app-flathubs-runtime-windows-trust-no-auto-update)). No
 release carries the certificate yet: it is made, and committed, before the first release that carries the app.
 
-**Built yourself.** `python3 src/mobile/linux/run.py flatpak` and `python3 src/mobile/windows/run.py package --sign
-<pfx>` build the same packages from a checkout over pinned inputs (the runtime and SDK by commit, the build container
+**Built yourself.** `python3 src/mobile/linux/run.py flatpak`, `python3 src/mobile/windows/run.py package --sign
+<pfx>` and `python3 src/mobile/apple/run.py dmg` build the same packages from a checkout over pinned inputs (the runtime and SDK by commit, the build container
 by digest, crates, NuGet and Gradle by their locks). "Reproducible" means that, not identical bytes: a Flatpak's
 OSTree commit and an MSIX's ZIP carry times, which is why a release carries the tested bytes. A package you sign with
 your own certificate has its own publisher, so Windows installs it beside the released app, not over it.

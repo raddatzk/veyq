@@ -1,7 +1,11 @@
 # ADR 0164 — The phone and Mac apps ship as a signed APK and DMG on the release, and through the stores where a platform has no other way
 
 - Status: Accepted
-- Built: partly (not built: everything but decision 7's permission, which `NOTICE` and `CONTRIBUTING.md` carry)
+- Built: partly — decision 7's permission (`NOTICE`, `CONTRIBUTING.md`); for Apple decision 3 (the version and build
+  number from the tree) and decision 4 for the Mac: the DMG built unsigned in Checks (`dmg`) and staged, signed at
+  promotion by `app-release.yml`'s `dmg-sign` in `apple-signing`, never run (no Developer ID yet: every Apple release is
+  refused at `check`). Not built: notarization and stapling, the Mac's provisioning profile, TestFlight and the stores,
+  and everything of Android
 - Date: 2026-12-16
 - Model: [native-apps](../crosscutting/native-apps.md)
 
@@ -134,7 +138,15 @@ the signer pinned in the tree. What differs:
   but a person trusts the store as well. *Known limitations* names it with the first listing. Who wants no store on an
   iPhone builds the app with their own Apple account, or uses the web client.
 - **The Mac app can enrol the device trust only once a team signs it**: the ad-hoc build never does (native-apps
-  § Platforms), so its first Developer ID build is also the first pass of that.
+  § Platforms), so its first Developer ID build is also the first pass of that. The Keychain's access group needs the
+  team's entitlements and a Developer ID provisioning profile in the app (`Contents/embedded.provisionprofile`), which
+  decision 4's rule already allows; the release signs with `Veyq/Veyq.entitlements` (the camera, under the hardened
+  runtime) until they are added.
+- **Until notarization is built, an Apple release waits.** `dmg-sign` signs and holds the payload but does not notarize;
+  decision 1 promises a notarized DMG, so the team's pin (`src/mobile/apple/release-signer.json`), without which every
+  Apple release is refused, is written once notarization is there or the owner decides to release without it.
+- **What a person checks of the DMG**, its cosign bundle, its manifest entry and its Developer ID signer, is
+  [Verify it yourself](../../site/src/content/docs/security/verify-it-yourself.md) § the app's packages.
 - **Updates:** the stores update by themselves. The APK and the DMG are replaced by hand, as the desktop packages are
   (inbox #883).
 - **Order of building:** the version from the tree and release builds in Checks; the APK; the DMG; TestFlight; Play; the

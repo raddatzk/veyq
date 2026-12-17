@@ -1,7 +1,7 @@
 # ADR 0165 — Each app family has its own version and release, under the platform's one major
 
 - Status: Accepted
-- Built: partly (not run yet: `app-release.yml` and the apps' drafts, both owed to GitHub; *About veyq*'s line not yet seen on Windows; no family's package but the desktops'; on Android and Apple *About veyq* says `dev` until [ADR 0164](0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md) builds their releases)
+- Built: partly (not run yet: `app-release.yml` and the apps' drafts, both owed to GitHub; *About veyq*'s line not yet seen on Windows; no family's package but the desktops' and the Mac's DMG; on Android *About veyq* says `dev` until [ADR 0164](0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md) builds its release, on Apple a release build says its version)
 - Date: 2026-12-16
 - Model: [release-and-deployment](../crosscutting/release-and-deployment.md)
 
