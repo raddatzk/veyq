@@ -99,6 +99,24 @@ means the code is there and compiles, nothing recorded beyond. Both apps hold ev
 otherwise; the Linux and Windows apps hold every area below too (Memories whole measured 2026-11-13/15, the rest
 with each area's row; ADR 0123's Consequences, the Linux app and the Windows app), Depot but Send a copy.
 
+**A server on the local network, Android 17** (inbox #1441). An app that targets SDK 37 reaches nothing on a home
+network unless the person allows `ACCESS_LOCAL_NETWORK`, and a connection it is kept from times out rather than fails.
+The core decides by the address (`session/LocalNetwork`: RFC 1918, link-local, IPv6 unique-local, multicast, a `.local`
+name; loopback and CGNAT's `100.64/10` are not local, since Android decides by the interface and neither is a
+broadcast one), Android's client refuses such a request before sending it while the permission is not held
+(`LocalNetworkGate`: its `Dns` for a name, an interceptor for an address typed as the server), and a sign-in's or an
+unlock's failure says so by its own word (`SignInFailure.localNetwork`, `signin_error_local_network`) and asks the
+system's prompt, sending the same sign-in or unlock again once allowed (`LocalNetworkAsk`; a TV's picker and PIN unlock
+ask too). Android's prompt and its app settings name the permission *Nearby devices* (its group), so the word does
+too. While it is withheld an unlock or a resume never opens the kept content offline in its place (ADR 0140's way for a
+missing network): the person can allow it now, and an offline shell would hide why. A host with a public address beside
+its local one keeps the public one. Passed 2026-12-17 on an API 37 emulator against the dev instance at `10.0.2.2`: a
+refused sign-in and unlock said so within half a second, an allowed one went through, a second refusal left the word
+standing without a prompt; and on the API 36 Google TV image (the phone's activity) a sign-in with no prompt. Not covered: a server at a public
+address on the person's own network (the address rule misses it; it still times out), and the other ways to a server
+that ask nothing yet — a TV's QR sign-in, a received link, device linking, the recovery's ask (#1449). Held by
+`LocalNetworkTest` and `SessionModelTest`.
+
 **Account and session.** Sign-in with password and Secret Key behind the `/api/setup` major gate, each grant judged as
 the web judges it (measured, `LiveSignInTest`, `GrantTrustTest`); several servers and tenants with their switcher,
 hiding tenants and spaces. Several accounts of one server on one device each keep their own trusted record (keyed by

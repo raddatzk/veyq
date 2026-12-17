@@ -114,8 +114,11 @@ the signer pinned in the tree. What differs:
   France out. Whether the releases on GitHub need it too is open, and is not settled by waiting.
 - **Owed by the owner before anything is listed:** the two accounts, the Android key, the Apple certificates, the three
   environments, and the registration of `app.veyq` with Google.
-- **Before the APK is offered:** inbox #1441. On Android 17 the app reaches no server on a home network, which is where a
-  self-hosted one stands.
+- **The local network came before the APK** (inbox #1441, built 2026-12-17): Android 17 keeps an app off a home network,
+  which is where a self-hosted server stands, until the person allows it. The app declares `ACCESS_LOCAL_NETWORK`, asks
+  for it where a sign-in or an unlock fails on a local address, and says so at once when refused
+  ([native-apps § Built, by area](../crosscutting/native-apps.md#built-by-area)); the ways in that do not ask yet are
+  inbox #1449.
 - **A self-built Android app gets harder from 2027 on.** Someone who builds `app.veyq` with their own key cannot register
   it: they use `adb`, the advanced flow, or an id and account of their own. The docs say so; nothing of ours can lift it.
 - **On an iPhone, Apple is a party to the delivery.** It can withhold an app, pull it, and delivers the bytes itself; on

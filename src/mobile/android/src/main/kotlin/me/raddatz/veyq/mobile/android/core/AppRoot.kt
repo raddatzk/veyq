@@ -265,6 +265,8 @@ fun SignInScreen(
             )
         }
         state.error?.let { Text(say(it), color = MaterialTheme.colorScheme.error) }
+        // a server at home the system kept the app from: its prompt, and once allowed the same sign-in again
+        LocalNetworkAsk(state.error) { onSignIn(server, email, password, if (state.kit != null) "" else secretKey) }
         state.notice?.let { Text(say(it), color = role(LocalPalette.current.primary), modifier = Modifier.testTag("signin-notice")) }
         // the locked sign-in's way back keeps nothing on this device, and the form says so (uc.account.sessions E3)
         if (state.keepsNothing) Text(stringResource(R.string.locked_back_hint), style = MaterialTheme.typography.bodySmall, color = role(LocalPalette.current.muted))
@@ -515,6 +517,7 @@ fun UnlockScreen(state: Screen.Unlock, onUnlock: (String) -> Unit, onOther: () -
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
         }
         state.error?.let { Text(say(it), color = MaterialTheme.colorScheme.error) }
+        LocalNetworkAsk(state.error) { onUnlock(password) }
         for (entry in me.raddatz.veyq.mobile.session.UnlockPlan.entries(inExtension = false)) when (entry) {
             me.raddatz.veyq.mobile.session.UnlockEntry.SUBMIT -> Button(
                 onClick = { onUnlock(password) },

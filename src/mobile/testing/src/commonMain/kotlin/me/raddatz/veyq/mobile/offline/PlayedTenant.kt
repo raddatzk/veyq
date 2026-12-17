@@ -63,6 +63,8 @@ class PlayedTenant(
 
     /** Whether any request reaches the server or its store. */
     var reachable = true
+    /** Whether the platform withholds the local network the server is on (Android 17): every request refused unsent. */
+    var withheld = false
     /** What a refresh of the session answers (401 once a logout revoked the session family). */
     var refreshStatus = 200
     /** Whether `key-material` serves this device's wrap. */
@@ -381,6 +383,7 @@ class PlayedTenant(
         val path = r.url.encodedPath
         requests += path
         if (!reachable) throw IllegalStateException("the network is down")
+        if (withheld) throw IllegalStateException("refused unsent", me.raddatz.veyq.mobile.session.LocalNetwork.Withheld(r.url.host))
         if (r.url.host.endsWith("map.example")) {
             mapRequests += r
             return if (path == "/reverse") json("""{"address":{"city":"Berlin","country":"Deutschland"}}""")

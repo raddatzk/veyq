@@ -1349,8 +1349,10 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
 - The emulator reaches the developer's machine at 10.0.2.2; the debug build maps every `*.localhost` name there and
   keeps the name in the Host header, since the backend picks the tenant from it. Use the tenant's name
   (`veyq.localhost:8080`), never `10.0.2.2:8080`, as the server. On an API 37 image the app reaches no private address
-  at all without `ACCESS_LOCAL_NETWORK` (inbox #1441), while the shell's `nc` does; `run-as app.veyq` proves nothing
-  either. A pass on an emulator image no earlier pass used signs in first, before anything is built on it.
+  until `ACCESS_LOCAL_NETWORK` is allowed (inbox #1441): the first sign-in there fails at once with *on your local
+  network* and the system's prompt, and goes through once allowed; `adb shell pm revoke app.veyq
+  android.permission.ACCESS_LOCAL_NETWORK` asks again (`pm grant` skips it). The shell's `nc` reaches the host without it,
+  and `run-as app.veyq` proves nothing either. A pass on an emulator image no earlier pass used signs in first, before anything is built on it.
 - `VeyqAccount.http` puts the account's bearer on EVERY request it sends, whatever the host (the generated clients reach
   every tenant of the server through it). A request to anyone else — an external service the tenant names, the day's
   exchange rates, the object store's presigned URLs (`putToStore`, `getFromStore`) — goes through `VeyqAccount.outside`
