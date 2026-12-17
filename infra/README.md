@@ -394,6 +394,35 @@ gh workflow run publish.yml --ref main               # the tip's snapshot now, a
   the same team replaces the two secrets; another team is another signer, so `release-signer.json` changes with it, and
   the Keychain items an installed app keeps belong to the old team's app (remembered from Apple's Keychain access
   groups, not measured).
+- **The Android app's signer** (built, never run: [ADR 0164](../docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md)
+  decisions 2, 4 and 5). `app-release.yml`'s `apk-sign` job signs the staged APK with **the project's own release key**,
+  schemes v2 and v3 alone, and refuses unless every ZIP entry is the staged one's byte for byte and the signer is the
+  certificate committed as `src/mobile/android/release-signer.der` (`scripts/apk_sign.py`); the manifest holds the
+  signed APK to both once more in the job after it. Until that file exists, an Android release is refused at `check`,
+  by name, before it writes anything. This key is the release file's alone: Google Play, later, signs with a key of its
+  own and never receives this one (decision 2). **Setting it up — the owner's, once, before the first Android release:**
+  1. Make the key on a machine you trust (the JDK's `keytool`; Android ignores a signing certificate's expiry, so it
+     outlives every phone; the store and key passwords are one, as PKCS #12 keeps them):
+     ```sh
+     keytool -genkeypair -keystore veyq-release.p12 -storetype PKCS12 -alias veyq -keyalg RSA -keysize 4096 \
+       -validity 18250 -dname 'CN=veyq'
+     keytool -exportcert -keystore veyq-release.p12 -alias veyq -file release-signer.der
+     ```
+  2. Commit `release-signer.der` as `src/mobile/android/release-signer.der` (public: the tree's pin of the signer;
+     `python3 scripts/apk_sign.py certificate` prints its subject and the SHA-256 `apksigner verify --print-certs`
+     names it by).
+  3. Create the environment: GitHub → Settings → Environments → **New environment** `android-signing`; under
+     *Deployment branches and tags*, **Selected branches**: `main` and `release/*`; a required reviewer if each signing
+     should wait for one.
+  4. Its four secrets (environment secrets, never repository ones): `ANDROID_KEYSTORE_BASE64` — the keystore as base64
+     (`base64 -i veyq-release.p12`) —, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (`veyq`) and
+     `ANDROID_KEY_PASSWORD` (the same password).
+  5. **Keep `veyq-release.p12` and its password offline in two places** (decision 5), unlike the MSIX's PFX: lost, no
+     installed APK can ever be updated again, and `app.veyq` cannot be registered with Google. The environment is the
+     one place a release reads it from.
+  No key, keystore or password is ever committed. There is no rotation yet: a new key makes every installed APK refuse
+  the next one as an update (Android's v3 rotation, which would carry the trust over, is not built), so the key is
+  replaced only if it leaks, and then every person reinstalls.
 - **Bumping a pin is no part of cutting a release** (ADR 0158 decision 7): Renovate proposes every pin's bump on
   Saturday with what moves with it (`.github/workflows/renovate.yml`, `renovate.json5`), and what is merged by Monday is
   in that week's snapshot. A pull request of Renovate's that stays red is read like any other. A Renovate run is green
@@ -453,8 +482,8 @@ release that reads GitHub's release list in pages** (ADR 0097):
    means nobody wrote one: write it, or delete the draft if there is nothing to tell. The tag does not exist yet, and the
    draft's target is the snapshot's commit: leave both as they are.
 2. **GitHub → Actions → App release → Run workflow**, on `main`, the family.
-3. `check` decides and, on a refusal, the draft says why. Windows' MSIX and Apple's DMG are signed, the files get their
-   manifest and bundles, the tag is set and the draft is published last, never as GitHub's *latest*.
+3. `check` decides and, on a refusal, the draft says why. Windows' MSIX, Android's APK and Apple's DMG are signed, the
+   files get their manifest and bundles, the tag is set and the draft is published last, never as GitHub's *latest*.
 
 ```sh
 gh workflow run app-release.yml --ref main -f family=linux

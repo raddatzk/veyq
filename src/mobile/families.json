@@ -17,7 +17,13 @@
   ],
   "desktops": ["src/mobile/bridge", "src/mobile/desktop-identity.json"],
   "families": {
-    "android": {"name": "Android", "paths": ["src/mobile/android"], "packages": {}},
+    "android": {
+      "name": "Android",
+      "paths": ["src/mobile/android"],
+      "packages": {
+        "apk": {"file": "veyq-{version}.apk", "media": "application/vnd.android.package-archive"}
+      }
+    },
     "apple": {
       "name": "Apple",
       "paths": ["src/mobile/apple"],

@@ -10,6 +10,7 @@ sources:
   - docs/decisions/0040-coverage-gaps-and-http-not-a-surface.md
   - docs/decisions/0057-release-identity-and-deployment-recipe.md
   - docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md
+  - docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md
   - docs/decisions/0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md
   - docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md
 ---
@@ -317,19 +318,20 @@ identity that publishes veyq, then deploy by digest — is on
 release's assets from the tree, and installing an instance from them with `veyqctl`, as the stack end-to-end run
 does (ADR 0057 § Consequences).
 
-### The desktop app's packages
+### The app's packages
 
 **Built, not yet run:** the workflows that stage, sign and release the packages are written, and no app is released yet
 ([ADR 0139](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md)
-decisions 7 and 10; what a person is told is [Install the app](/getting-started/install-the-app/)). The app for Linux and
-the app for Windows each have a version and a release of their own, apart from the server's, on the tags
-`linux-v<version>` and `windows-v<version>`
+decisions 7 and 10, [ADR 0164](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md)
+decision 4; what a person is told is [Install the app](/getting-started/install-the-app/)). The app for Linux, the app
+for Windows and the app for Android each have a version and a release of their own, apart from the server's, on the
+tags `linux-v<version>`, `windows-v<version>` and `android-v<version>`
 ([ADR 0165](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md)).
 The Mac's app follows the same path on `apple-v<version>`
 ([ADR 0164](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md)
-decision 4), and no Apple release exists yet either. The packages — `veyq-<version>-x86_64.flatpak`, `…-aarch64.flatpak`,
-`…-x64.msix` and `veyq-<version>.dmg` — are the bytes a Checks push run built, smoke-ran and staged, never built again,
-and each is verified two ways:
+decision 4). The packages — `veyq-<version>-x86_64.flatpak`, `…-aarch64.flatpak`, `…-x64.msix`, `veyq-<version>.apk`
+and `veyq-<version>.dmg` — are the bytes a Checks push run built, smoke-ran and staged, never built again, and each is
+verified two ways:
 
 - **Its own bundle.** Each file of an app's release has a cosign bundle beside it, so one file verifies alone:
 
@@ -372,6 +374,24 @@ in for a Developer ID; Apple's own certificate, its timestamp and notarization h
 downloaded app's signer: `codesign -dv --verbose=4 /Volumes/<the DMG>/veyq.app` names `Developer ID Application: …` and
 the `TeamIdentifier`, which is the repository's.
 
+**The APK carries a second signature, Android's.** Android installs an APK only signed, and with the signature schemes
+v2 and v3 the signature sits in a block of its own between the APK's files and its ZIP directory. Checks builds and
+tests the APK unsigned; the release signs the staged APK with the project's own key and refuses unless every ZIP entry
+is byte for byte the tested one's — signing adds only zeros up to the next 4 KiB, the signature block, and the
+directory's new offset (measured on a release APK and its signed copy) — and unless its one signer is the certificate
+committed in the repository as `src/mobile/android/release-signer.der`
+([`scripts/apk_sign.py`](https://github.com/raddatzk/veyq/blob/main/scripts/apk_sign.py)); the promotion checks both
+again before the manifest names the signed file. The signer is checked with the Android SDK's own tool:
+
+```sh
+apksigner verify --print-certs veyq-<version>.apk    # "Signer #1 certificate SHA-256 digest: …"
+sha256sum src/mobile/android/release-signer.der      # at the release's commit: the same digest
+```
+
+The release's signing job has not run yet, and no release carries the APK yet: the key is made, and its certificate
+committed, before the first Android release. Google Play, once it carries the app, signs with a key of its own that
+the project never hands over (ADR 0164 decision 2), so an APK from a release and one from Play do not update each other.
+
 **The certificate Windows is asked to trust.** The release's signer is a self-signed certificate of the project's own,
 subject `CN=veyq` (ADR 0139 decisions 7 and 12), which a person adds to their computer's *Trusted People* before the
 first install ([Install the app](/getting-started/install-the-app/#windows)). Its public half comes with the Windows release as
@@ -386,3 +406,5 @@ release carries the certificate yet: it is made, and committed, before the first
 by digest, crates, NuGet and Gradle by their locks). "Reproducible" means that, not identical bytes: a Flatpak's
 OSTree commit and an MSIX's ZIP carry times, which is why a release carries the tested bytes. A package you sign with
 your own certificate has its own publisher, so Windows installs it beside the released app, not over it.
+`python3 src/mobile/android/package.py build` builds the same unsigned APK; signed with your own key it has another
+signer, and Android installs it only once the released app is removed.

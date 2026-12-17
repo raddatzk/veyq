@@ -187,7 +187,11 @@ A Gradle build of its own, run through its own wrapper.
   enrolled but the offer's DEVICE_KEY levels (`Offer.linked`). `DeviceLinkTest` plays the relay (`PlayedServer`, in
   `:testing`, so `:bridge`'s `LinkDispatchTest` plays the same one).
 - `android/` — the Android app (Compose). `devlogin.py` signs a debug build on a running emulator in as the seeded dev
-  principal (`.run/.env`).
+  principal (`.run/.env`). `package.py` is the release APK (ADR 0164): `build` (the unsigned release variant, its
+  versionName and versionCode the family's, `app_family.py version` and `build-number`; a debug build says `dev`),
+  `sign-copy` (a throwaway key through `scripts/apk_sign.py`, the release's own signing path) and `smoke [--emulator |
+  --avd <name>]` (installed and started to its sign-in on an emulator of its own port, read-only); Checks' `apk` job
+  runs `all --smoke`.
 - `apple/` — the Apple app (SwiftUI, iOS and macOS). `xcodegen` in that directory writes `Veyq.xcodeproj` from
   `project.yml`; the project builds `VeyqCore.xcframework` itself before it compiles. `devlogin.py <device>`
   relaunches the installed debug app in a booted simulator, signed in as the seeded dev principal. `VeyqShare/` is the
