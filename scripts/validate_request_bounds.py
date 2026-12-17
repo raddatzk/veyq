@@ -59,6 +59,10 @@ The failure names the list — spec, schema, property, rule — never a count.
 guard, on the tree the fix landed on, named 59 such gaps across eight specs. The `$ref`'d scalar was a blind
 spot until cr-platform-contract-split slice 4 opened `NodeKind` to a patterned token: its first run named
 `EnqueueRequest.capabilityTag`, whose `CapabilityTag` bounds no annotation carried (an upper-case tag was enqueued).
+So was a component that is only an alias (`ReportSubmission: {$ref: '_common…'}`, how a spec file names a shared
+schema): it was walked as an empty object, so no property of `_common`'s `ReportSubmission` was checked through
+either spec that sends it. Schemathesis 4.36 found what that hid (2026-12-17): `sealedContact` annotated
+`@Size(min = 1)` with no `minLength`, so the schema-valid `""` was refused `400`. `resolve` follows an alias now.
 
 **Its limit.** It proves an annotation is **present** and agrees with its schema, never that it has an
 **effect**: that the generator emits it verbatim onto the field, that Quarkus validates the body, and that the
@@ -130,6 +134,8 @@ def resolve(specs: dict[str, dict], ref: str, file: str) -> tuple[str, str, dict
     node = specs[rfile]
     for part in pointer.strip("/").split("/"):
         node = node[part]
+    if isinstance(node, dict) and set(node) == {"$ref"}:  # an alias component: the schema is the one it names
+        return resolve(specs, node["$ref"], rfile)
     return rfile, pointer.rsplit("/", 1)[-1], node
 
 

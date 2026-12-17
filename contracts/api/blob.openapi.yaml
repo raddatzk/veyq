@@ -638,6 +638,9 @@ components:
       name: after
       x-veyq-visibility: structure
       in: query
+      # An empty value (`?after=`) is this parameter's absence, as for `ItemsSinceDelete`: Quarkus REST binds none
+      # (measured 2026-12-17: Schemathesis 4.36 sent it, the server answered as without it).
+      allowEmptyValue: true
       required: false
       description: The `cursor` of the page before — its last blob's id; the answer continues with the blobs past it. Omitted => from the beginning.
       schema: { type: string, format: uuid, example: 8c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f }

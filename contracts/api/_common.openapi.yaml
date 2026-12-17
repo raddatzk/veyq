@@ -346,6 +346,7 @@ components:
             (`sealTo` purpose `moderation-report-contact` [epoch]) — apart from `sealedReport`, so the server can delete
             it alone six months after the decision was told (ADR 0093 § 11). Absent when none was left.
           contentEncoding: base64
+          minLength: 1
           maxLength: 2300
           example: AWNvbnRhY3Q=
           x-field-extra-annotation: '@field:jakarta.validation.constraints.Size(min = 1, max = 2300) @field:jakarta.validation.constraints.Pattern(regexp = "[A-Za-z0-9+/]*={0,2}")'

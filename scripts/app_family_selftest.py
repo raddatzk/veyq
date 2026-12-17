@@ -133,6 +133,10 @@ with tempfile.TemporaryDirectory() as tmp:
 
     files = {p: f for p, (f, _) in af.packages("linux", root).items()}
     expect("the packages' names", files, {"flatpak-x86_64": "veyq-2.0-x86_64.flatpak", "flatpak-aarch64": "veyq-2.0-aarch64.flatpak"})
+    doc = json.loads((root / af.FILE).read_text(encoding="utf-8"))
+    doc["families"]["apple"]["packages"] = {}
+    (root / af.FILE).write_text(json.dumps(doc), encoding="utf-8")
+    commit(root)
     expect("a family without packages", af.packages("apple", root), {})
 
 TAGS = ["v1.500", "linux-v1.87", "linux-v1.9", "linux-v2.1", "android-v1.300", "snapshot-1.400", "linux-v1.087"]
@@ -142,6 +146,10 @@ af.newer("linux", "1.88", TAGS)
 af.newer("windows", "1.1", TAGS)
 refused("the same version again", lambda: af.newer("linux", "1.87", TAGS), "linux-v1.87")
 refused("an older one, by number and not by text", lambda: af.newer("linux", "1.10", TAGS), "linux-v1.87")
+
+expect("a build number", af.build_number("1.87"), 1_000_087)
+expect("a new major's build number is above the old one's", af.build_number("2.0") > af.build_number("1.999999"), True)
+refused("a minor of a million", lambda: af.build_number("1.1000000"), "next major")
 
 if failures:
     print("APP FAMILY SELF-TEST FAILED:")

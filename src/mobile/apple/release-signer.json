@@ -1,0 +1,4 @@
+{
+  "_": "The Apple team whose Developer ID signs a release of the Apple family (ADR 0164 decisions 4 and 5): scripts/dmg_sign.py refuses a signature by any other team, and every Apple release while this is empty. The owner writes the team's ten-character Team ID here once the account exists (infra/README.md § Cutting a release); the certificate itself is a secret of the environment `apple-signing`, never committed.",
+  "team": ""
+}

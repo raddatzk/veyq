@@ -1166,18 +1166,27 @@ paths:
         - name: subjectUserId
           x-veyq-visibility: id
           in: query
+          # An empty value (`?subjectUserId=`) is this parameter's absence, as for `ItemsSinceDelete`: Quarkus REST binds none
+          # (measured 2026-12-17: Schemathesis 4.36 sent it, the server answered as without it).
+          allowEmptyValue: true
           required: false
           description: Only the verifications of this member.
           schema: { type: string, format: uuid, example: 9b1d4a6e-8b2c-1f2d-3e4a-5b6c7c3f0e2a }
         - name: verifierUserId
           x-veyq-visibility: id
           in: query
+          # An empty value (`?verifierUserId=`) is this parameter's absence, as for `ItemsSinceDelete`: Quarkus REST binds none
+          # (measured 2026-12-17: Schemathesis 4.36 sent it, the server answered as without it).
+          allowEmptyValue: true
           required: false
           description: Only the verifications this member made — what a rotation re-signs (decision 13).
           schema: { type: string, format: uuid, example: 7c3f0e2a-9b1d-4a6e-8b2c-1f2d3e4a5b6c }
         - name: after
           x-veyq-visibility: structure
           in: query
+          # An empty value (`?after=`) is this parameter's absence, as for `ItemsSinceDelete`: Quarkus REST binds none
+          # (measured 2026-12-17: Schemathesis 4.36 sent it, the server answered as without it).
+          allowEmptyValue: true
           required: false
           description: The page cursor — the last row's `verifierUserId:subjectUserId`; rows after it are served.
           schema:
