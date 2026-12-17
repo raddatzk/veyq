@@ -45,7 +45,7 @@ asks the report whether a manager extracted each one.
   - `pin-file`: a `*.pin` file's lines (libwebp.pin's `tag`).
   - `openapi-generator`: `generator-cli.version` in an `openapitools.json`.
   - `flatpak-commit`: a `runtime.pins` line, `<id>/<arch>/<branch> <64-hex commit>` (the Flatpak runtimes' Flathub
-    commits, ADR 0139 decision 2). No Renovate datasource reads an OSTree commit: it is a followed pin, below.
+    commits, ADR 0139 decision 2). Renovate proposes newer versions, and a commit has no order: it is a followed pin, below.
   - `pip-install`: a `pip install` in a workflow or a Dockerfile installs only `-r <hashed file>` (with
     `--require-hashes`, or from a file whose requirements carry `--hash=`), a local path, or `name==version` — the
     last a pin like any other, which no manager reads in a workflow, so it is red as unreached.
@@ -639,7 +639,8 @@ def scheduled_follow(root: pathlib.Path, files: list[str]) -> str | None:
     """The first tracked workflow that runs the Flatpak pins' follow on a schedule, or None."""
     for path in files:
         if path.startswith(".github/workflows/") and WORKFLOW_RE.search(path):
-            text = read_text(root, path) or ""
+            # comment lines dropped: one between `schedule:` and its `- cron:` says when, and is no YAML
+            text = "\n".join(line for line in (read_text(root, path) or "").splitlines() if not is_comment(line))
             if SCHEDULED.search(text) and FOLLOW_RUN.search(text):
                 return path
     return None

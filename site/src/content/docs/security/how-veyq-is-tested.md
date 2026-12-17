@@ -212,7 +212,7 @@ and refusal 5 each and its archive 20, a path-filter job 5, CodeQL's analysis 30
 the dependency graph's resolve 15 and its submit 5, a pull request's release-note check 5, the copy of the Flatpak runtimes 90 per
 architecture, Renovate's weekly run 30,
 its follow's read-only derive 90 (a cold Gradle build with the mutation run, as the backend's recipe asks) and its push
-10. A budget no
+10, the Flatpak runtimes' follow's read 15 and its proposal 10 (its copy is the copy's). A budget no
 run has measured is an estimate until the first CI run replaces it.
 
 Per commit in CI, the longest path — the surface checks, or the image build and then the lanes — is *estimated* at
@@ -220,9 +220,10 @@ Per commit in CI, the longest path — the surface checks, or the image build an
 CodeQL's static analysis (`codeql.yml`), the docs site's build (`site.yml`) and the backend's resolved dependency
 graph, submitted on every push to `main` so Dependabot's alerts reach the transitive Gradle dependencies
 (`dependency-submission.yml`), and that every pull request carries a release note, from which the weekly release
-draft is gathered (`release-note.yml`). Two more are no stage either.
+draft is gathered (`release-note.yml`). Three more are no stage either.
 `flatpak-runtime.yml` keeps a copy of the runtimes the Linux app's Flatpak is built on, which Flathub deletes after
-about ten days. And the pins' updater: a self-hosted Renovate (`renovate.yml`) proposes
+about ten days, and `flatpak-runtime-follow.yml` moves those runtimes' pins: on Saturday it reads Flathub's current
+commits, copies what moved and proposes it. And the pins' updater: a self-hosted Renovate (`renovate.yml`) proposes
 every pin's bump on Saturday, and the Renovate follow (`renovate-follow-derive.yml`, `renovate-follow.yml`) writes onto
 its pull request what only the bumped build can write; each such pull request then runs every stage above, like any
 other.

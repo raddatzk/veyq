@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The Flatpak runtimes' pins follow Flathub (ADR 0158 decision 1, ADR 0139 decision 2): their one updater.
 
-`src/mobile/linux/flatpak/runtime.pins` names a Flathub commit per ref and architecture. No Renovate datasource reads
-an OSTree commit, so `.github/workflows/flatpak-runtime-follow.yml` runs this on Saturday after Renovate, and
+`src/mobile/linux/flatpak/runtime.pins` names a Flathub commit per ref and architecture. Renovate proposes a newer
+version, and a commit has no order to be newer in (ADR 0158 decision 1 says why no custom datasource stands in), so
+`.github/workflows/flatpak-runtime-follow.yml` runs this on Saturday after Renovate, and
 `scripts/pin_inventory.py` counts a line of the file as reached because a scheduled workflow runs `follow` and `follow`
 reads that file (`PINS` below). Standard library only; no language model anywhere.
 

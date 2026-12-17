@@ -123,7 +123,7 @@ generator = "org.openapitools:openapi-generator:7.23.0"
     "openapitools.json": json.dumps({"generator-cli": {"version": "7.23.0"}}, indent=2),
     FOLLOWED: f"# Read with remote-info on 2026-12-16.\norg.gnome.Platform/x86_64/51 {HASH}\n"
               f"org.flatpak.Builder/x86_64/stable {HASH_B}\n",
-    FOLLOW_WORKFLOW: "name: Follow\non:\n  schedule:\n    - cron: \"30 5 * * 6\"\njobs:\n  read:\n"
+    FOLLOW_WORKFLOW: "name: Follow\non:\n  schedule:\n    # Saturday, after Renovate\n    - cron: \"30 5 * * 6\"\njobs:\n  read:\n"
                      "    runs-on: ubuntu-latest\n    steps:\n      - run: python3 scripts/flatpak_pin_follow.py follow\n",
 }
 
@@ -292,7 +292,7 @@ def main() -> int:
     unfollowed = {
         "no follow workflow": {k: v for k, v in TREE.items() if k != FOLLOW_WORKFLOW},
         "a follow with no schedule": TREE | {FOLLOW_WORKFLOW: TREE[FOLLOW_WORKFLOW].replace(
-            '  schedule:\n    - cron: "30 5 * * 6"\n', "  workflow_dispatch:\n")},
+            '  schedule:\n    # Saturday, after Renovate\n    - cron: "30 5 * * 6"\n', "  workflow_dispatch:\n")},
         "a workflow running another verb": TREE | {FOLLOW_WORKFLOW: TREE[FOLLOW_WORKFLOW].replace(" follow\n", " accept\n")},
         "a runtime.pins the follow does not read": {k: v for k, v in TREE.items() if k != FOLLOWED}
                                                    | {"other/flatpak/runtime.pins": TREE[FOLLOWED]},

@@ -92,6 +92,19 @@ archived, release 44.257.9 of 2026-11-21, and `renovatebot/github-action` v46.3.
      manager.
    - **Renovate's own version is a regex manager on `renovate.yml`** (the github-actions manager refuses
      `<version>@<digest>`), grouped with the actions; `pins` reads the image from that one line.
+   - **A pin Renovate cannot move has a follow of our own, and `pins` counts it as reached only through that
+     follow** (2026-12-17, inbox #1448). The one such pin is the Flatpak runtimes' Flathub commits,
+     `src/mobile/linux/flatpak/runtime.pins` (ADR 0139 decision 2). Flathub does serve a ref's commit as plain text
+     (`https://dl.flathub.org/repo/refs/heads/<kind>/<id>/<arch>/<branch>`, 65 bytes, measured 2026-12-17), so a
+     custom datasource could fetch it; it was not taken, for three reasons. Renovate proposes a *newer* version, and a
+     commit has no order to be newer in. That file is unsigned, where `flatpak remote-info` reads the summary
+     Flathub's key signs. And the copy must be written before the merge (ADR 0139 decision 2), which nothing on a
+     Renovate pull request's run may do. `flatpak-runtime-follow.yml` runs `scripts/flatpak_pin_follow.py follow` every Saturday and proposes
+     what moved as the App; `pin_inventory.py` finds the file's lines by shape (`flatpak-commit`) and counts them as
+     reached when a scheduled workflow runs that follow and the follow reads that file — the follow's own constant
+     being the authority, as the extraction is for the rest. The follow keeps decision 4's split: the job that runs
+     flatpak over Flathub's answer holds no secret, and the job that holds the App's key takes the read as data and
+     checks it (`accept`).
 
 2. **The updater is Renovate, self-hosted.** It runs as a GitHub Action from the default branch, on Dependabot's
    weekly slot and on dispatch, and is pinned like everything else: the action by commit SHA, Renovate's own version by
@@ -287,5 +300,6 @@ archived, release 44.257.9 of 2026-11-21, and `renovatebot/github-action` v46.3.
 
 ## Related
 
-- The policy: [`renovate.json5`](../../renovate.json5); the follow-ups: `scripts/pin_follow.py`, `scripts/renovate_follow.py`.
+- The policy: [`renovate.json5`](../../renovate.json5); the follow-ups: `scripts/pin_follow.py`, `scripts/renovate_follow.py`;
+  the Flatpak runtimes' follow: `scripts/flatpak_pin_follow.py`, `.github/workflows/flatpak-runtime-follow.yml`.
 - Security area of the docs site: [How veyq is tested](../../site/src/content/docs/security/how-veyq-is-tested.md)
