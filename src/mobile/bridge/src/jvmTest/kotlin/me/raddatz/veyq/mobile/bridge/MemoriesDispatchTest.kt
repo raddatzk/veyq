@@ -42,6 +42,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -310,7 +311,13 @@ class MemoriesDispatchTest {
                 },
             )
         }
-    }
+    }.also { bridges += it }
+
+    /** Every bridge a case made ([bridge]): shut down after it, failed or not, so none keeps working beside the next. */
+    private val bridges = mutableListOf<Bridge<*, *>>()
+
+    @AfterTest
+    fun shutDown() = bridges.forEach { it.shutdown() }
 
     private suspend fun Bridge<*, *>.signedIn() {
         val gate = watching(Watched.Session)
@@ -401,11 +408,10 @@ class MemoriesDispatchTest {
         val again = (b.ask(Call.GalleryOpen(memory)) as Answer.GalleryOpened).gallery
         offered = false
         assertEquals(Answer.Refused(Answer.Why.NOT_OFFERED), b.ask(Call.MediaTrashOpen(again)))
-        b.shutdown()
     }
 
     @Test
-    fun aMemoryIsMadeShownFilledByPathPlayedSavedTrashedAndUndoneThroughCalls() = runBlocking {
+    fun aMemoryIsMadeShownFilledByPathPlayedSavedTrashedAndUndoneThroughCalls() = runBlocking<Unit> {
         val played = PlayedMemory()
         val host = PlayedHost()
         val b = bridge(played, host)
@@ -656,7 +662,6 @@ class MemoriesDispatchTest {
         assertEquals(Answer.Refused(Answer.Why.NO_SUCH_READER), b.ask(Call.ReaderRead(last, 0, 4)), "a reader outlived its tenant")
         assertEquals(Answer.Refused(Answer.Why.NO_SUCH_GALLERY), b.ask(Call.GalleryTile(again, "a")), "a page outlived its tenant")
         dir.deleteRecursively()
-        b.shutdown()
     }
 
     @Test
