@@ -4,7 +4,8 @@ and 5). `.github/workflows/app-release.yml` runs it; the server's release is `sc
 
     python3 scripts/app_release.py check --family <family> --releases <jsonl> --ref <branch> \\
         --repository <owner/repo> --registry ghcr.io/<owner> --out <dir>
-    python3 scripts/app_release.py manifest --dir <files> --plan <dir>/plan.json    # writes <files>/manifest.json
+    python3 scripts/app_release.py manifest --dir <files> --plan <dir>/plan.json --staged <packages>
+                                                                                     # writes <files>/manifest.json
     python3 scripts/app_release.py identity --repository <owner/repo>               # the issuer and the signer's identity
 
 A **draft** waits on the release page, written by `publish.yml`'s `release-draft` (`scripts/release_notes.py`) on the
@@ -26,13 +27,16 @@ workflow with the family. The tag does not exist until the workflow sets it.
      version, and signed under the SNAPSHOT identity (`publish.yml`). `publish.yml` signs only what a green Checks run
      staged, so this is also the check that the commit was tested (ADR 0165 decision 5). The release name
      `<version>-<platform>` is absent or already this artifact (a run that failed half-way, run again).
-  6. **For Windows, the signer is committed** (`scripts/msix_sign.py certificate`), before anything is written.
+  6. **For Windows and Android, the signer is committed** (`scripts/msix_sign.py certificate`, `scripts/apk_sign.py
+     certificate`), before anything is written.
 
 It writes `plan.json` and, on a refusal, `refusal.txt`; `notify.json` names the drafts to write the reason into.
 
 **manifest** holds the files to the plan and writes the family's own `manifest.json`: family, release, commit, date and
 each file's sha256. The files are exactly the planned packages and, for Windows, `veyq.cer`; a Flatpak's sha256 is the
-staged one, byte for byte (the MSIX is its signed copy, which `msix_sign.py` held to the staged one).
+staged one, byte for byte (the MSIX is its signed copy, which `msix_sign.py` held to the staged one). The APK is its
+signed copy too, and is held once more here, outside the job that held the key: `apk_sign.compare` against the staged
+APK (`--staged`, the snapshot's bytes) and the committed certificate, so no other key's signature is ever named.
 
 Its limits are `promote.py`'s: the registry is read through Docker Buildx and cosign, and only a "not found" reads as
 absent. `scripts/app_release_selftest.py` drives every refusal through a fake registry and git.
@@ -160,11 +164,15 @@ def _check(host, draft: dict, *, family: str, ref: str, repository: str, registr
         files[want] = str(layers[0].get("digest"))
     if any(name.endswith(".msix") for name in files):
         host.signer()
+    if any(name.endswith(".apk") for name in files):
+        host.apk_signer()
     return Plan(int(draft["id"]), family, host.family_name(family, commit), tag, commit, version, digests, files)
 
 
-def manifest(directory: pathlib.Path, plan: dict) -> dict:
-    """The family's manifest over the files in `directory`, refused unless they are the planned ones."""
+def manifest(directory: pathlib.Path, plan: dict, staged: pathlib.Path | None = None) -> dict:
+    """The family's manifest over the files in `directory`, refused unless they are the planned ones; a signed APK is
+    held to the staged one in `staged` and to the committed signer."""
+    import apk_sign
     import msix_sign
     planned = dict(plan["files"])
     want = set(planned) | ({msix_sign.CERTIFICATE_ASSET} if any(n.endswith(".msix") for n in planned) else set())
@@ -172,10 +180,18 @@ def manifest(directory: pathlib.Path, plan: dict) -> dict:
     if found != want:
         raise Refused(f"the release's files are {sorted(found)}, not {sorted(want)}")
     sums = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest() for name in sorted(found)}
-    for name, staged in planned.items():
+    for name, want in planned.items():
         # the MSIX is the signed copy, which msix_sign.py held to the staged one; everything else is the tested bytes
-        if not name.endswith(".msix") and f"sha256:{sums[name]}" != staged:
-            raise Refused(f"{name} hashes to sha256:{sums[name]}, the snapshot staged {staged}")
+        if name.endswith(".apk"):
+            source = (staged or directory / "-") / name
+            if not source.is_file() or f"sha256:{hashlib.sha256(source.read_bytes()).hexdigest()}" != want:
+                raise Refused(f"the staged {name} the signed APK is held to is not the snapshot's ({want})")
+            try:
+                apk_sign.compare(source, directory / name, apk_sign.certificate())
+            except apk_sign.Refused as e:
+                raise Refused(str(e))
+        elif not name.endswith(".msix") and f"sha256:{sums[name]}" != want:
+            raise Refused(f"{name} hashes to sha256:{sums[name]}, the snapshot staged {want}")
     return {"family": plan["family"], "release": plan["version"], "commit": plan["commit"],
             "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"), "files": sums}
 
@@ -200,6 +216,13 @@ class Host(promote.Host):
         except msix_sign.Refused as e:
             raise Refused(str(e))
 
+    def apk_signer(self) -> None:
+        import apk_sign
+        try:
+            apk_sign.certificate()
+        except apk_sign.Refused as e:
+            raise Refused(str(e))
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -212,6 +235,7 @@ def main() -> int:
     m = sub.add_parser("manifest")
     m.add_argument("--dir", required=True, type=pathlib.Path)
     m.add_argument("--plan", required=True, type=pathlib.Path)
+    m.add_argument("--staged", type=pathlib.Path, default=None)
     sub.add_parser("identity").add_argument("--repository", required=True)
     args = parser.parse_args()
     try:
@@ -220,7 +244,7 @@ def main() -> int:
             print(f"identity={identity(args.repository)}")
             return 0
         if args.command == "manifest":
-            doc = manifest(args.dir, json.loads(args.plan.read_text()))
+            doc = manifest(args.dir, json.loads(args.plan.read_text()), args.staged)
             (args.dir / MANIFEST).write_text(json.dumps(doc, indent=2) + "\n")
             print(f"{MANIFEST}: {doc['family']} {doc['release']}, {len(doc['files'])} file(s)")
             return 0
@@ -244,7 +268,8 @@ def main() -> int:
     (args.out / "notify.json").write_text(json.dumps([plan.release_id]) + "\n")
     print(f"app release: {plan.commit} may become {plan.tag}: {', '.join(plan.files)}")
     promote.write_output(version=plan.version, tag=plan.tag, commit=plan.commit, name=plan.name,
-                         release_id=plan.release_id, msix=str(any(n.endswith(".msix") for n in plan.files)).lower())
+                         release_id=plan.release_id, msix=str(any(n.endswith(".msix") for n in plan.files)).lower(),
+                         apk=str(any(n.endswith(".apk") for n in plan.files)).lower())
     return 0
 
 

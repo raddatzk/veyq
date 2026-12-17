@@ -230,7 +230,9 @@ class AccountFlowsDispatchTest {
         assertTrue(Files.readAllBytes(path).decodeToString(0, 5) == "%PDF-", "the kit was not written where the dialog said")
         assertEquals(Answer.Done, b.ask(Call.KitConfirm(kit, true)))
         kitWatch.until { u -> (u as Update.Kit).shown?.takeIf { it.saved && it.confirmed } }
-        kitWatch.until { u -> (u as Update.Kit).shown?.takeIf { it.recorded == true } }
+        // a fresh watch (the present state first, then each change): the record lands on its own coroutine, and where it
+        // landed before [kitWatch] drew the confirm, that one update carried both and the record's never came again
+        b.watching(Watched.Kit(kit)).until { u -> (u as Update.Kit).shown?.takeIf { it.recorded == true } }
         assertEquals(1, played.kitRecords.size, "the address's kit was not recorded once kept (ADR 0157 decision 4)")
 
         // a clearer kit (ADR 0157 decision 6): a wrong key refused, then the kit, recorded once kept
@@ -264,7 +266,9 @@ class AccountFlowsDispatchTest {
         // shows its done step, and its links are read anew through it (inbox #977)
         assertEquals(true, (b.watching(Watched.KeyRotation(rot)).next() as Update.KeyRotation).shown?.done, "the done rotation closed with the tenant")
         assertEquals(Answer.Done, b.ask(Call.KeyRotationRefreshLinks(rot)))
-        assertEquals(listOf("share-1"), rotWatch.until { u -> (u as Update.KeyRotation).shown?.links?.takeIf { it.isNotEmpty() } }.map { it.shareId })
+        // a fresh watch: the run sets the links just after `done`, so [rotWatch]'s `done` above may already have carried
+        // them, and the refresh's equal state is no new update
+        assertEquals(listOf("share-1"), b.watching(Watched.KeyRotation(rot)).until { u -> (u as Update.KeyRotation).shown?.links?.takeIf { it.isNotEmpty() } }.map { it.shareId })
 
         // the erasure, opened but not run: its preview read
         val erase = (b.ask(Call.ErasureOpen(connection)) as Answer.FlowOpened).flow

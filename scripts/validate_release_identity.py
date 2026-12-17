@@ -179,15 +179,19 @@ manifests, the image signatures, the predicates and the tag each name it.
      each package `<version>-SNAPSHOT-<platform>` and `sha-<commit>-<platform>` by the digest the Checks run kept and
      signs it by that digest; the weekly retention covers `veyq-apps`. release.yml names no app package. `app-release.yml`
      is dispatched only, with the one choice `family` of the families that have a package, in a concurrency group per
-     family, under `permissions: {}`, its six jobs holding exactly what they write; it builds nothing, sets no `v…` tag
+     family, under `permissions: {}`, its seven jobs holding exactly what they write; it builds nothing, sets no `v…` tag
      and never GitHub's latest release, writes the manifest before any name and signs it with every file it lists,
      verifies them under the identity `scripts/app_release.py` states, and publishes last; `site/`'s *Verify it yourself*
      gives that same identity. Every job that runs ORAS installs the one pin (`ORAS_VERSION`, `ORAS_SHA256`) checked
-     against its hash first. The environment `msix-signing` is named by `msix-sign` alone, which runs only for a release
-     with an MSIX, on Windows, uses no action but checkout and the artifact actions, and signs in one step running
-     `scripts/msix_sign.py sign` that receives exactly `MSIX_PFX_BASE64` and `MSIX_PFX_PASSWORD` through its env; nothing
-     else in any workflow names them, and no step puts a secret on its command line. What a release refuses is
-     `scripts/app_release_selftest.py`'s, what the signing refuses `scripts/msix_sign_selftest.py`'s.
+     against its hash first. Each package signer of `SIGNERS` holds alike: the environment `msix-signing` is named by
+     `msix-sign` alone, which runs only for a release with an MSIX, on Windows, and signs in one step running
+     `scripts/msix_sign.py sign` that receives exactly `MSIX_PFX_BASE64` and `MSIX_PFX_PASSWORD` through its env;
+     `android-signing` by `apk-sign` alone, only for a release with an APK, on Linux, in one step running
+     `scripts/apk_sign.py sign` that receives exactly `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+     `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. Neither uses an action but checkout and the artifact actions, nothing
+     else in any workflow names their secrets, and no step puts a secret on its command line. What a release refuses is
+     `scripts/app_release_selftest.py`'s, what the signing refuses `scripts/msix_sign_selftest.py`'s and
+     `scripts/apk_sign_selftest.py`'s.
   8. **The chart is the snapshot's third artifact** (ADR 0064). The refuse step checks `--image` for every published
      image (the build matrix) AND `--chart charts/<name>` (`Chart.yaml`'s `name`) under the workflow's own registry; the
      step that runs `helm package` sets `--version` and `--app-version` to the tree-derived version's `-SNAPSHOT`
@@ -331,7 +335,9 @@ Assertion 19 came with the release side of the packages (cr-desktop-app-packagin
 each hold was bitten once, in a copy of the tree of its own: the environment dropped from `msix-sign`, a signer secret
 in another job's env, another action in `msix-sign`, a secret on a command line, `msix-sign` off Windows or widened
 to `packages: read`, `refused` not reading its failure, an ORAS pin that differs, ORAS run unverified, the snapshot's
-`staged` without `--apps`, one snapshot name only, the retention without `veyq-apps`.
+`staged` without `--apps`, one snapshot name only, the retention without `veyq-apps`. The APK's signer (cr-android-release-apk,
+2026-12-17) was bitten the same way: `apk-sign`'s environment dropped or swapped for `msix-signing`, a signer secret in its
+tools step, another action, the job run always or on macOS, one secret short.
 
 The publishable commit's hold was bought by a live defect (2026-11-08, Publish run 42484798393): main's HEAD
 `3ae1ae01c` and its parent changed only `site/**` and `docs/**`, which checks.yml's push filter ignores, so HEAD had no
@@ -3098,14 +3104,24 @@ if workflow_doc and checks_doc and version_match:
 # names and signs and an app release promotes: the packages src/mobile/families.json names, at the versions checks.yml's
 # version job counts. `app-release.yml` is the app release identity (scripts/app_release.py states it), so what it may do
 # is held job by job, as release.yml's is by assertion 14, and release.yml touches no app package. ORAS is one pin
-# everywhere, checked by its SHA-256 before a job runs it. The MSIX's signer — a PFX and its password — is the secret of
-# the environment `msix-signing`, which `msix-sign` alone names, for Windows alone.
+# everywhere, checked by its SHA-256 before a job runs it. Each package signer — the MSIX's PFX and its password, the
+# APK's keystore, alias and passwords — is the secret of an environment of its own (`msix-signing`, `android-signing`),
+# which one job alone names (`msix-sign`, `apk-sign`), for its own family alone (SIGNERS).
 apps_summary = ""
 import app_family  # noqa: E402 - the families and their packages
 import app_release  # noqa: E402 - the identity an app's release is signed with
 ORAS_PIN = ("ORAS_VERSION", "ORAS_SHA256")
-SIGNING_ENVIRONMENT, SIGNING_JOB = "msix-signing", "msix-sign"
-SIGNING_SECRETS = {"MSIX_PFX_BASE64", "MSIX_PFX_PASSWORD"}
+# Per signing job: its environment, when it runs, its runner, the one step that signs, the secrets that step alone
+# receives, and a pattern no other place of any workflow may name them by.
+SIGNERS = {
+    "msix-sign": {"environment": "msix-signing", "if": "needs.check.outputs.msix == 'true'", "runs-on": "windows-",
+                  "why": "signtool signs on Windows", "step": "scripts/msix_sign.py sign",
+                  "secrets": {"MSIX_PFX_BASE64", "MSIX_PFX_PASSWORD"}, "names": r"MSIX_PFX"},
+    "apk-sign": {"environment": "android-signing", "if": "needs.check.outputs.apk == 'true'", "runs-on": "ubuntu-",
+                 "why": "the Android SDK's build tools sign on Linux", "step": "scripts/apk_sign.py sign",
+                 "secrets": {"ANDROID_KEYSTORE_BASE64", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS",
+                             "ANDROID_KEY_PASSWORD"}, "names": r"ANDROID_KEY|VEYQ_APK_KEY"},
+}
 SIGNING_ACTIONS = {"actions/checkout", "actions/download-artifact", "actions/upload-artifact"}
 APP_RELEASE_FILE = ROOT / APP_RELEASE_WORKFLOW
 app_doc = (yaml.safe_load(APP_RELEASE_FILE.read_text()) or {}) if APP_RELEASE_FILE.is_file() else {}
@@ -3157,7 +3173,7 @@ if re.search(r"veyq-apps|\boras\b|\.msix\b|\.flatpak\b", (ROOT / RELEASE_WORKFLO
 APP_RELEASE_JOBS = {
     "check": {"contents": "write", "packages": "read"},
     "pull": {"packages": "read"},
-    SIGNING_JOB: {"contents": "read"},
+    **{job: {"contents": "read"} for job in SIGNERS},
     "sign": {"contents": "read", "packages": "write", "id-token": "write"},
     "publish": {"contents": "write"},
     "refused": {"contents": "write"},
@@ -3189,11 +3205,12 @@ def app_needs(job: str) -> set[str]:
     return {raw} if isinstance(raw, str) else {str(n) for n in raw}
 
 
-for job, needed in (("pull", {"check"}), (SIGNING_JOB, {"check", "pull"}), ("sign", {"check", "pull", SIGNING_JOB}),
-                    ("publish", {"check", "sign"}), ("refused", {"check", "pull", SIGNING_JOB, "sign", "publish"})):
+for job, needed in (("pull", {"check"}), *((signer, {"check", "pull"}) for signer in SIGNERS),
+                    ("sign", {"check", "pull", *SIGNERS}), ("publish", {"check", "sign"}),
+                    ("refused", {"check", "pull", *SIGNERS, "sign", "publish"})):
     if app_needs(job) != needed:
         fail(f"{APP_RELEASE_WORKFLOW}: job `{job}` needs {sorted(app_needs(job))}, not {sorted(needed)} — the order is "
-             f"check, pull, the MSIX signed, sign, publish; `refused` reads every one")
+             f"check, pull, the packages signed, sign, publish; `refused` reads every one")
 app_refused_if = " ".join(str((app_jobs.get("refused") or {}).get("if") or "").split())
 if "needs.publish.outputs.published != 'true'" not in app_refused_if or any(
         f"needs.{job}.result == 'failure'" not in app_refused_if for job in APP_RELEASE_JOBS if job != "refused"):
@@ -3268,46 +3285,54 @@ for path, doc in ((CHECKS, checks_doc), (WORKFLOW, publish_doc), (APP_RELEASE_FI
 if len(set(pins.values())) != 1 or None in next(iter(pins.values()), (None,)):
     fail(f"the ORAS pin differs, or a job that runs it states none: {pins} — one ORAS stages, names and releases the "
          f"app packages (ADR 0139 decision 10), each copy checked against the same SHA-256")
-# The MSIX's signer: one environment, one job, for Windows alone, its secrets in that job's signing step's env only.
-sign_job = app_jobs.get(SIGNING_JOB) or {}
-if str(sign_job.get("if") or "") != "needs.check.outputs.msix == 'true'":
-    fail(f"{APP_RELEASE_WORKFLOW}: `{SIGNING_JOB}` runs on `{sign_job.get('if')}` — only a release that carries an MSIX "
-         f"touches the signer's environment")
-if not str(sign_job.get("runs-on") or "").startswith("windows-"):
-    fail(f"{APP_RELEASE_WORKFLOW}: `{SIGNING_JOB}` runs on `{sign_job.get('runs-on')}` — signtool signs on Windows")
-sign_steps = [s for s in sign_job.get("steps") or [] if isinstance(s, dict)]
-for s in sign_steps:
-    uses = str(s.get("uses") or "").split("@", 1)[0]
-    if uses and uses not in SIGNING_ACTIONS:
-        fail(f"{APP_RELEASE_WORKFLOW}: `{SIGNING_JOB}` uses `{uses}` — the job that holds the signing key runs no action but "
-             f"{sorted(SIGNING_ACTIONS)}")
-signing_steps = [s for s in sign_steps if "scripts/msix_sign.py sign" in str(s.get("run") or "")]
-secret_env = {k for s in signing_steps for k, v in (s.get("env") or {}).items() if "secrets." in str(v)}
-used = {m for s in signing_steps for v in (s.get("env") or {}).values() for m in re.findall(r"secrets\.(\w+)", str(v))}
-if len(signing_steps) != 1 or used != SIGNING_SECRETS or len(secret_env) != len(SIGNING_SECRETS):
-    fail(f"{APP_RELEASE_WORKFLOW}: `{SIGNING_JOB}` does not sign in one step running `scripts/msix_sign.py sign` that "
-         f"receives exactly {sorted(SIGNING_SECRETS)} through its env (it receives {sorted(used)})")
+# The package signers: each one environment, one job, for its family alone, its secrets in that job's signing step's env
+# only — and that step's run names no secret, so a command line never carries one.
+signing_steps: list[dict] = []
+for signer, rule in SIGNERS.items():
+    sign_job = app_jobs.get(signer) or {}
+    if str(sign_job.get("if") or "") != rule["if"]:
+        fail(f"{APP_RELEASE_WORKFLOW}: `{signer}` runs on `{sign_job.get('if')}` — only a release that carries its package "
+             f"(`{rule['if']}`) touches the signer's environment")
+    if not str(sign_job.get("runs-on") or "").startswith(rule["runs-on"]):
+        fail(f"{APP_RELEASE_WORKFLOW}: `{signer}` runs on `{sign_job.get('runs-on')}` — {rule['why']}")
+    sign_steps = [s for s in sign_job.get("steps") or [] if isinstance(s, dict)]
+    for s in sign_steps:
+        uses = str(s.get("uses") or "").split("@", 1)[0]
+        if uses and uses not in SIGNING_ACTIONS:
+            fail(f"{APP_RELEASE_WORKFLOW}: `{signer}` uses `{uses}` — the job that holds the signing key runs no action but "
+                 f"{sorted(SIGNING_ACTIONS)}")
+    steps_here = [s for s in sign_steps if rule["step"] in str(s.get("run") or "")]
+    secret_env = {k for s in steps_here for k, v in (s.get("env") or {}).items() if "secrets." in str(v)}
+    used = {m for s in steps_here for v in (s.get("env") or {}).values() for m in re.findall(r"secrets\.(\w+)", str(v))}
+    if len(steps_here) != 1 or used != rule["secrets"] or len(secret_env) != len(rule["secrets"]):
+        fail(f"{APP_RELEASE_WORKFLOW}: `{signer}` does not sign in one step running `{rule['step']}` that receives exactly "
+             f"{sorted(rule['secrets'])} through its env (it receives {sorted(used)})")
+    signing_steps += steps_here
+environments = {rule["environment"]: signer for signer, rule in SIGNERS.items()}
 for path in sorted(WORKFLOW.parent.glob("*.y*ml")):
-    # the very document whose signing step is exempt below, so that exemption is by identity
+    # the very document whose signing steps are exempt below, so that exemption is by identity
     doc = app_doc if path == APP_RELEASE_FILE else yaml.safe_load(path.read_text()) or {}
     for name, job in (doc.get("jobs") or {}).items():
         env_name = (job or {}).get("environment")
         env_name = env_name.get("name") if isinstance(env_name, dict) else env_name
-        is_signer = path == APP_RELEASE_FILE and name == SIGNING_JOB
-        if is_signer != (env_name == SIGNING_ENVIRONMENT) or (
+        is_signer = path == APP_RELEASE_FILE and name in SIGNERS
+        owner = environments.get(env_name)
+        if (is_signer and SIGNERS[name]["environment"] != env_name) or (owner and not (is_signer and owner == name)) or (
                 env_name and not is_signer and path in (APP_RELEASE_FILE, ROOT / RELEASE_WORKFLOW)):
-            fail(f"{rel_of(path)}: job `{name}` names the environment `{env_name}` — `{SIGNING_ENVIRONMENT}`, whose secrets "
-                 f"are the MSIX's signer, is `{APP_RELEASE_WORKFLOW}`'s `{SIGNING_JOB}`'s alone, and no other job of a "
-                 f"release names one")
+            fail(f"{rel_of(path)}: job `{name}` names the environment `{env_name}` — each signer's environment "
+                 f"({', '.join(f'`{e}` of `{j}`' for e, j in environments.items())}) is `{APP_RELEASE_WORKFLOW}`'s "
+                 f"signing job's alone, and no other job of a release names one")
         steps = [s for s in (job or {}).get("steps") or [] if isinstance(s, dict)]
         for s in steps:
             if "${{ secrets." in str(s.get("run") or ""):
                 fail(f"{rel_of(path)}: job `{name}`, step `{s.get('name')}` puts a secret on its command line")
-        # the job as a whole — its env, its `with:`s, every step — but the one signing step
+        # the job as a whole — its env, its `with:`s, every step — but its own signing step
         rest = {**(job or {}), "steps": [s for s in steps if not any(s is signing for signing in signing_steps)]}
-        if re.search(r"MSIX_PFX", yaml.safe_dump(rest)):
-            fail(f"{rel_of(path)}: job `{name}` names the MSIX signer's secrets outside `{SIGNING_JOB}`'s signing step — "
-                 f"only that step receives them")
+        dumped = yaml.safe_dump(rest)
+        for signer, rule in SIGNERS.items():
+            if re.search(rule["names"], dumped):
+                fail(f"{rel_of(path)}: job `{name}` names {signer}'s secrets outside `{signer}`'s signing step — only "
+                     f"that step receives them")
 # The page a person checks a package by pins the very identity that signs it, and never the server's.
 APP_PAGE = ROOT / "site/src/content/docs/security/verify-it-yourself.md"
 if upstream is not None:
@@ -3315,10 +3340,11 @@ if upstream is not None:
     if stated not in (APP_PAGE.read_text(encoding="utf-8") if APP_PAGE.is_file() else ""):
         fail(f"{rel_of(APP_PAGE)} does not give `{stated}`, the identity scripts/app_release.py states, as a package's "
              f"`--certificate-identity-regexp`")
+signer_paths = ", ".join(f"`{job}` through `{rule['environment']}`" for job, rule in SIGNERS.items())
 apps_summary = (f"; the app packages ({', '.join(app_platforms)}) are staged at their family's version, signed by digest "
                 f"and released by {APP_RELEASE_WORKFLOW} alone ({', '.join(releasable)}), one ORAS pin "
-                f"({next(iter(pins.values()), ('?',))[0]}) checked by its hash, and the MSIX's signer reaches "
-                f"`{SIGNING_JOB}` alone through `{SIGNING_ENVIRONMENT}`")
+                f"({next(iter(pins.values()), ('?',))[0]}) checked by its hash, and each package's signer reaches its job alone "
+                f"({signer_paths})")
 
 if not written_tags and not errors:
     # A guard that checked nothing and a guard whose subject is sound report the same green.

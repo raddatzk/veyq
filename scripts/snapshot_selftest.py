@@ -539,8 +539,9 @@ check(refused(snapshot.staged_verdict, staged_digests, foreign, dict(staged_dige
       "a lane record of other bytes is published")
 check(refused(snapshot.staged_verdict, staged_digests, [], dict(staged_digests), ARCHS), "no lane record is published")
 
-# ---- the desktop apps' packages (ADR 0139 decision 10) ------------------------------------------------------------
-app_digests = {p: "sha256:" + c * 64 for p, c in zip(snapshot.APP_PLATFORMS, "abc")}
+# ---- the apps' packages (ADR 0139 decision 10) -------------------------------------------------------------------
+app_digests = {p: "sha256:" + c * 64 for p, c in zip(snapshot.APP_PLATFORMS, "abcdef")}
+check(len(app_digests) == len(snapshot.APP_PLATFORMS), "the self-test has fewer digests than the snapshot has platforms")
 with tempfile.TemporaryDirectory(prefix="snapshot_selftest_apps_") as tmp:
     apps_dir = pathlib.Path(tmp)
     for platform, digest in app_digests.items():

@@ -17,6 +17,8 @@ name: App release
 #   pull      packages: read — the planned packages, by digest.
 #   msix-sign contents: read, and the environment `msix-signing`, whose secrets are the MSIX's signer (ADR 0139 decisions
 #             7 and 12) — for Windows alone, so no other family's release touches that environment.
+#   apk-sign  contents: read, and the environment `android-signing`, whose secrets are the APK's release key (ADR 0164
+#             decisions 2, 4 and 5) — for Android alone.
 #   sign      packages: write, id-token: write — `<version>-<platform>` on the packages, the release signature, the
 #             manifest, and a bundle for every file.
 #   publish   contents: write — the git tag, the files onto the draft, the draft published LAST, never as GitHub's
@@ -29,6 +31,7 @@ on:
         description: "The app family to release (its draft must exist)"
         type: choice
         options:
+          - android
           - linux
           - windows
         required: true
@@ -61,6 +64,7 @@ jobs:
       name: ${{ steps.check.outputs.name }}
       release_id: ${{ steps.check.outputs.release_id }}
       msix: ${{ steps.check.outputs.msix }}
+      apk: ${{ steps.check.outputs.apk }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -209,17 +213,68 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # The release's Android signature (ADR 0164 decisions 2, 4 and 5): the staged, unsigned APK signed with the project's
+  # own key, whose keystore, alias and passwords are the secrets of the environment `android-signing` and reach this job
+  # alone (making them and the environment's protection rules are the owner's, infra/README.md § Cutting a release).
+  # scripts/apk_sign.py takes apksigner and zipalign from the pinned build tools (installed by the SDK's sdkmanager), writes
+  # the keystore for the one call and deletes it, hands the passwords by environment name, signs v2 and v3 alone, and
+  # refuses unless `apksigner verify` and `zipalign -c` pass, every ZIP entry is the staged APK's byte for byte, and the
+  # signer is the certificate committed as src/mobile/android/release-signer.der. Without that file or the secrets it
+  # refuses, and `check` refused before it for the file; nothing signs with another key. No registry or OIDC token here.
+  apk-sign:
+    name: Sign the APK with the release key
+    if: needs.check.outputs.apk == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs:
+      - check
+      - pull
+    environment: android-signing
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch the staged package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+
+      - name: Install the build tools the APK is signed with
+        run: python3 scripts/apk_sign.py tools
+
+      - name: Sign the APK, holding its entries and its signer
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+          VEYQ_APK_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          VEYQ_APK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          VEYQ_APK_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          VEYQ_APK_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: python3 scripts/apk_sign.py sign --apk "${RUNNER_TEMP}/packages/veyq-${VERSION}.apk" --out "${RUNNER_TEMP}/signed"
+
+      - name: Keep the signed APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk-signed
+          path: ${{ runner.temp }}/signed/
+          if-no-files-found: error
+          retention-days: 30
+
   sign:
     name: Name and sign the release (no build)
-    # `msix-sign` is skipped for every family but Windows; a skip that should not be leaves the MSIX unsigned, and the
-    # manifest refuses a release without `veyq.cer`.
-    if: ${{ !cancelled() && needs.check.result == 'success' && needs.pull.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.msix-sign.result) }}
+    # `msix-sign` is skipped for every family but Windows, `apk-sign` for every one but Android; a skip that should not
+    # be leaves a package unsigned, and the manifest refuses an MSIX without `veyq.cer` and an APK not signed by the
+    # committed certificate.
+    if: ${{ !cancelled() && needs.check.result == 'success' && needs.pull.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.msix-sign.result) && contains(fromJSON('["success", "skipped"]'), needs.apk-sign.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs:
       - check
       - pull
       - msix-sign
+      - apk-sign
     permissions:
       contents: read
       packages: write
@@ -251,6 +306,21 @@ jobs:
           name: msix-signed
           path: ${{ runner.temp }}/files
 
+      # Over the staged one: the release attaches the signed APK, which the manifest holds to the staged bytes below.
+      - name: Take the signed APK in place of the staged one
+        if: needs.check.outputs.apk == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-signed
+          path: ${{ runner.temp }}/files
+
+      # The snapshot's bytes once more, apart: what a signed APK is held to, outside the job that held its key.
+      - name: Fetch the staged packages apart
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/staged
+
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
@@ -275,7 +345,7 @@ jobs:
 
       # Before anything is named: the files are the planned ones, or nothing is written.
       - name: Write the family's manifest
-        run: python3 scripts/app_release.py manifest --dir "${RUNNER_TEMP}/files" --plan "${RUNNER_TEMP}/promotion/plan.json"
+        run: python3 scripts/app_release.py manifest --dir "${RUNNER_TEMP}/files" --plan "${RUNNER_TEMP}/promotion/plan.json" --staged "${RUNNER_TEMP}/staged"
 
       # `<version>-<platform>` on exactly the artifact `check` verified as the snapshot's, read back, then signed.
       - name: Name and sign the packages (keyless)
@@ -418,19 +488,20 @@ jobs:
       - check
       - pull
       - msix-sign
+      - apk-sign
       - sign
       - publish
     if: >-
       always() && needs.publish.outputs.published != 'true'
       && (needs.check.result == 'failure' || needs.pull.result == 'failure' || needs.msix-sign.result == 'failure'
-      || needs.sign.result == 'failure' || needs.publish.result == 'failure')
+      || needs.apk-sign.result == 'failure' || needs.sign.result == 'failure' || needs.publish.result == 'failure')
     permissions:
       contents: write # the draft's notes, and the git tag this run set before it failed
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.check.outputs.tag }}
       TAGGED: ${{ needs.publish.outputs.tagged }}
-      RESULTS: "check ${{ needs.check.result }}, pull ${{ needs.pull.result }}, msix-sign ${{ needs.msix-sign.result }}, sign ${{ needs.sign.result }}, publish ${{ needs.publish.result }}"
+      RESULTS: "check ${{ needs.check.result }}, pull ${{ needs.pull.result }}, msix-sign ${{ needs.msix-sign.result }}, apk-sign ${{ needs.apk-sign.result }}, sign ${{ needs.sign.result }}, publish ${{ needs.publish.result }}"
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Check out repository
