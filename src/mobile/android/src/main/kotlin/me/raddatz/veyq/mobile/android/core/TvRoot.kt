@@ -107,6 +107,8 @@ internal fun TvRoot(model: AppModel) {
                         ?: offer?.let { TvOffer(it, model) } ?: TvShell(s, model)
                 }
                 link?.let { DeviceLinkScreen(it, onAgain = model::linkAgain, onClose = model::closeLink, tv = true) }
+                // Android 17's local network: a TV's QR sign-in to a server at home asks here (inbox #1449)
+                LocalNetworkAskHost()
             }
         }
     }
@@ -179,7 +181,7 @@ internal fun TvPickerPage(state: Screen.Picker, onPick: (String) -> Unit, onAdd:
         Text(stringResource(R.string.tv_picker_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.testTag("tv-picker-title"))
         state.error?.let { Text(say(it), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center, modifier = Modifier.testTag("tv-picker-error")) }
         // a server at home the system kept the TV from: its prompt; the person picks the account again
-        LocalNetworkAsk(state.error)
+        LocalNetworkFailed(state.error)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(16.dp), modifier = Modifier.testTag("tv-picker-tiles")) {
             items(state.tiles, key = { it.account }) { tile ->
                 PickerCard(
@@ -228,7 +230,7 @@ private fun TvPinUnlock(state: Screen.Unlock, model: AppModel) {
     TvPage {
         Text(state.record.pickerLabel, style = MaterialTheme.typography.titleLarge)
         val error = state.error?.let { e -> if (e == Msg.TV_PIN_WRONG && state.attemptsLeft != null) say(e, state.attemptsLeft) else say(e) }
-        LocalNetworkAsk(state.error)
+        LocalNetworkFailed(state.error)
         TvPinPad(stringResource(R.string.tv_pin_enter_title), error = error, working = state.working, onPin = model::unlockWithPin)
         if (state.working) androidx.compose.material3.CircularProgressIndicator()
     }

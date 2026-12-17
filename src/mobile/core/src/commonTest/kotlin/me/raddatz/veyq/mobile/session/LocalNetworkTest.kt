@@ -50,17 +50,38 @@ class LocalNetworkTest {
         for (h in listOf("veyq.localhost", "localhost", "veyq.example", "local.example", "mylocal")) assertFalse(LocalNetwork.isLocalName(h), h)
     }
 
+    private val wifi = LocalNetwork.Way(overVpn = false, overLan = true)
+
+    @Test
+    fun the_way_decides_over_a_vpn_or_without_wifi_nothing_is_local_on_link_a_public_address_is() {
+        val home = v4("192.168.1.5")
+        val publicV6 = v6(0x2001, 0xdb8, 0, 0x10, 0, 0, 0, 5)
+        assertTrue(LocalNetwork.withholds(home, wifi))
+        assertTrue(LocalNetwork.withholds(v4("10.0.2.2"), LocalNetwork.Way(overVpn = false, overLan = true, onLink = true)))
+        // a home server reached through WireGuard: Android does not count a VPN as the local network
+        assertFalse(LocalNetwork.withholds(home, LocalNetwork.Way(overVpn = true, overLan = true)))
+        // cellular only (a carrier's 10.x, a home address with no route): nothing local, the request fails as before
+        assertFalse(LocalNetwork.withholds(home, LocalNetwork.Way(overVpn = false, overLan = false)))
+        // a public IPv6 address on the home network's own prefix is the local network; off it, it is not
+        assertTrue(LocalNetwork.withholds(publicV6, LocalNetwork.Way(overVpn = false, overLan = true, onLink = true)))
+        assertFalse(LocalNetwork.withholds(publicV6, wifi))
+        assertFalse(LocalNetwork.withholds(v4("127.0.0.1"), wifi))
+    }
+
     @Test
     fun a_host_keeps_its_public_addresses_and_one_with_none_left_is_withheld() {
         val public = v4("203.0.113.7")
         val home = v4("192.168.1.5")
-        assertEquals(listOf(public), LocalNetwork.reachable("veyq.example", listOf(home, public)) { it })
-        assertEquals(listOf(public), LocalNetwork.reachable("veyq.example", listOf(public)) { it })
-        assertEquals(emptyList(), LocalNetwork.reachable("nothing.example", emptyList<ByteArray>()) { it })
-        val e = assertFailsWith<LocalNetwork.Withheld> { LocalNetwork.reachable("veyq.home", listOf(home)) { it } }
+        assertEquals(listOf(public), LocalNetwork.reachable("veyq.example", listOf(home, public), { it }) { wifi })
+        assertEquals(listOf(public), LocalNetwork.reachable("veyq.example", listOf(public), { it }) { wifi })
+        assertEquals(emptyList(), LocalNetwork.reachable("nothing.example", emptyList<ByteArray>(), { it }) { wifi })
+        val e = assertFailsWith<LocalNetwork.Withheld> { LocalNetwork.reachable("veyq.home", listOf(home), { it }) { wifi } }
         assertEquals("veyq.home", e.host)
+        // over a VPN the same home address is kept
+        val vpn = LocalNetwork.Way(overVpn = true, overLan = true)
+        assertEquals(listOf(home), LocalNetwork.reachable("veyq.home", listOf(home), { it }) { vpn })
         // a .local name is withheld before anything is resolved
-        assertFailsWith<LocalNetwork.Withheld> { LocalNetwork.reachable("veyq.local", listOf(public)) { it } }
+        assertFailsWith<LocalNetwork.Withheld> { LocalNetwork.reachable("veyq.local", listOf(public), { it }) { wifi } }
     }
 
     @Test

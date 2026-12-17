@@ -480,6 +480,11 @@
     "de": "Dieser Server steht in deinem lokalen Netzwerk. Um ihn zu erreichen, erlaube veyq „Geräte in der Nähe“ in den Einstellungen.",
     "note": "a sign-in or an unlock when Android keeps the app off the local network the server is on (ACCESS_LOCAL_NETWORK, refused); the system's own prompt asks first. Nearby devices / Geräte in der Nähe: the permission group Android's app settings list it under (measured on the API 37 emulator)"
   },
+  "local_network_settings": {
+    "en": "Open settings",
+    "de": "Einstellungen öffnen",
+    "note": "Android: the button beside the local network's refusal (signin_error_local_network) that opens veyq's page in the system settings, where Nearby devices is allowed"
+  },
   "signin_error_incompatible": {
     "en": "This server runs a version this app does not speak.",
     "de": "Dieser Server läuft in einer Version, die diese App nicht spricht."

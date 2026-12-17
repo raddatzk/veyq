@@ -1,27 +1,37 @@
 package me.raddatz.veyq.mobile.session
 
 /**
- * Which servers are on the local network, for a platform that keeps an app off it until the person allows it — Android
- * 17's `ACCESS_LOCAL_NETWORK` (inbox #1441). A self-hosted veyq at home is such a server, so its sign-in must say that the
- * app may not reach it, never time out on it.
+ * Which requests go to the local network, for a platform that keeps an app off it until the person allows it — Android
+ * 17's `ACCESS_LOCAL_NETWORK` (inbox #1441, #1449). A self-hosted veyq at home is such a server, so a way in to it must
+ * say that the app may not reach it, never time out on it.
  *
- * Android decides by the interface the traffic leaves on (a broadcast-capable one: Wi-Fi, Ethernet; not cellular, not a
- * VPN), which no app knows before it connects. So the rule here is the address's: the private ranges of RFC 1918,
- * link-local, IPv6's unique-local, multicast, and a name under `.local` (mDNS, which Android gates as well). Loopback
- * leaves on no broadcast interface and is not local; nor is CGNAT's `100.64/10`, a carrier's or a VPN's. A server at a
- * public address on the person's own network is missed by it, and waits out its timeout as before.
+ * Android counts the traffic over a broadcast-capable interface (Wi-Fi, Ethernet), never a VPN's or a cellular one's. So
+ * the rule is the way's ([withholds]): over a VPN route, or with no Wi-Fi or Ethernet in the way, nothing is local; over
+ * one, an address of the private ranges of RFC 1918, link-local, IPv6's unique-local or multicast is, and so is any
+ * address on the network's own prefix (on-link: a public IPv6 address at home). A name under `.local` (mDNS, which
+ * Android gates as well) is always. Loopback never leaves the device.
  *
  * The platform's client asks [isLocalName] before it resolves a name and [reachable] after; while the permission is
- * withheld, nothing is sent to a local address.
+ * withheld, nothing is sent to a local address. [LocalNetworkAsks] decides when the person is asked.
  */
 object LocalNetwork {
     /** A request the platform would send onto the local network while the person has not allowed it: nothing was sent. */
     class Withheld(val host: String) : Exception("the local network is not allowed: $host")
 
+    /**
+     * The way the platform would send to an address, as its network stack knows it: [overVpn] a VPN's route carries it,
+     * [overLan] the network it leaves on is Wi-Fi or Ethernet, [onLink] the address is on that network's own prefix.
+     */
+    data class Way(val overVpn: Boolean, val overLan: Boolean, val onLink: Boolean = false)
+
+    /** Whether a request to [address] by [way] goes to the local network: nothing over a VPN or without Wi-Fi or Ethernet. */
+    fun withholds(address: ByteArray, way: Way): Boolean =
+        !way.overVpn && way.overLan && (way.onLink || isLocalAddress(address))
+
     /** A name resolved on the local network itself (mDNS): `veyq.local`, `veyq.local.`. */
     fun isLocalName(host: String): Boolean = host.trimEnd('.').lowercase().let { it == "local" || it.endsWith(".local") }
 
-    /** An address on the local network: 4 bytes (IPv4) or 16 (IPv6), as the platform's resolver gives them. */
+    /** An address of the local network's ranges: 4 bytes (IPv4) or 16 (IPv6), as the platform's resolver gives them. */
     fun isLocalAddress(address: ByteArray): Boolean = when (address.size) {
         4 -> isLocalV4(address[0].u(), address[1].u())
         16 -> isLocalV6(address)
@@ -29,12 +39,12 @@ object LocalNetwork {
     }
 
     /**
-     * What a host resolved to, without its local addresses, while the local network is withheld: a host with a public
-     * address too keeps that one. Throws [Withheld] when nothing is left — the request is refused before it is sent.
+     * What a host resolved to, without the addresses the local network's way would reach ([withholds]), while the local
+     * network is withheld: a host with a public address too keeps that one. Throws [Withheld] when nothing is left — the request is refused before it is sent.
      */
-    fun <T> reachable(host: String, found: List<T>, bytes: (T) -> ByteArray): List<T> {
+    fun <T> reachable(host: String, found: List<T>, bytes: (T) -> ByteArray, way: (T) -> Way): List<T> {
         if (isLocalName(host)) throw Withheld(host)
-        val kept = found.filterNot { isLocalAddress(bytes(it)) }
+        val kept = found.filterNot { withholds(bytes(it), way(it)) }
         if (kept.isEmpty() && found.isNotEmpty()) throw Withheld(host)
         return kept
     }

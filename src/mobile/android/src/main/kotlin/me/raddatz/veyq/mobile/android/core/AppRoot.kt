@@ -96,6 +96,8 @@ fun AppRoot(model: AppModel) {
         }
         // the ask before a sign-out, Stop trusting or Remove all offline content deletes writes made offline (ADR 0153)
         QueuedLossDialog(model)
+        // Android 17's local network: asked whatever way in was withheld (inbox #1449)
+        LocalNetworkAskHost()
         // a device-linking ceremony, over the sign-in or Settings (ADR 0059): a secure dialog of its own
         link?.let { DeviceLinkScreen(it, onAgain = model::linkAgain, onClose = model::closeLink) }
         // one of the account's flows (ADR 0148), over Settings or one's own person page: a dialog of its own
@@ -266,7 +268,7 @@ fun SignInScreen(
         }
         state.error?.let { Text(say(it), color = MaterialTheme.colorScheme.error) }
         // a server at home the system kept the app from: its prompt, and once allowed the same sign-in again
-        LocalNetworkAsk(state.error) { onSignIn(server, email, password, if (state.kit != null) "" else secretKey) }
+        LocalNetworkFailed(state.error) { onSignIn(server, email, password, if (state.kit != null) "" else secretKey) }
         state.notice?.let { Text(say(it), color = role(LocalPalette.current.primary), modifier = Modifier.testTag("signin-notice")) }
         // the locked sign-in's way back keeps nothing on this device, and the form says so (uc.account.sessions E3)
         if (state.keepsNothing) Text(stringResource(R.string.locked_back_hint), style = MaterialTheme.typography.bodySmall, color = role(LocalPalette.current.muted))
@@ -517,7 +519,7 @@ fun UnlockScreen(state: Screen.Unlock, onUnlock: (String) -> Unit, onOther: () -
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
         }
         state.error?.let { Text(say(it), color = MaterialTheme.colorScheme.error) }
-        LocalNetworkAsk(state.error) { onUnlock(password) }
+        LocalNetworkFailed(state.error) { onUnlock(password) }
         for (entry in me.raddatz.veyq.mobile.session.UnlockPlan.entries(inExtension = false)) when (entry) {
             me.raddatz.veyq.mobile.session.UnlockEntry.SUBMIT -> Button(
                 onClick = { onUnlock(password) },

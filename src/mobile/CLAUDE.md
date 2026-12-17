@@ -1351,7 +1351,9 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
   (`veyq.localhost:8080`), never `10.0.2.2:8080`, as the server. On an API 37 image the app reaches no private address
   until `ACCESS_LOCAL_NETWORK` is allowed (inbox #1441): the first sign-in there fails at once with *on your local
   network* and the system's prompt, and goes through once allowed; `adb shell pm revoke app.veyq
-  android.permission.ACCESS_LOCAL_NETWORK` asks again (`pm grant` skips it). The shell's `nc` reaches the host without it,
+  android.permission.ACCESS_LOCAL_NETWORK` asks again (`pm grant` skips it), after two refusals only with `pm
+  clear-permission-flags app.veyq android.permission.ACCESS_LOCAL_NETWORK user-set user-fixed` too. A device link's
+  screen is a secure window: shoot it with `adb emu screenrecord screenshot` (§ Secrets on screen). The shell's `nc` reaches the host without it,
   and `run-as app.veyq` proves nothing either. A pass on an emulator image no earlier pass used signs in first, before anything is built on it.
 - `VeyqAccount.http` puts the account's bearer on EVERY request it sends, whatever the host (the generated clients reach
   every tenant of the server through it). A request to anyone else — an external service the tenant names, the day's
