@@ -31,16 +31,17 @@ deprecated dependencies does not apply.
    2026-12-17). It is built on its own branch and pull request, never on Renovate's. Until then `main` stays on the
    3.40 LTS line, and the branch takes Renovate's 4.0.x bumps. A release candidate of the layer that holds every lock
    order is no foundation to ship, and the work itself should not wait for it.
-2. **Jackson 3 throughout, with its own defaults** (owner 2026-12-17). There is no Jackson 2 compatibility setting.
-   Each of the six features the Quarkus guide names — `fail-on-null-for-primitives`, `fail-on-trailing-tokens`,
-   `default-view-inclusion`, `use-getters-as-setters`, `fail-on-empty-beans`, `write-durations-as-timestamps` — is set
-   in `application.properties` to **Jackson 3's** value, including the two where Quarkus 4 keeps Jackson 2's. That way a
-   later change of a framework default cannot move one of them silently. The two features that refuse more are wanted:
-   an explicit `null` for a required number or boolean, which Jackson 2 bound as `0` / `false`, and bytes after the
-   body now answer the contract's `400 invalid_request`. This is the gap `NullRefused` already closes for optional
-   fields, and none of the generated clients sends either. The output-only changes reach nothing measured: no
-   `@JsonView`, no `format: duration` in the contracts, and no test that compares raw JSON text. Property order on the
-   wire becomes alphabetical, and so does the property order of stored JSON.
+2. **Jackson 3 throughout, on Quarkus 4's defaults** (owner 2026-12-17). There is no Jackson 2 compatibility
+   setting, and none of the six `quarkus.jackson.*` features the Quarkus guide names is set in `application.properties`.
+   Four of them already default to Jackson 3's behaviour. The other two, `fail-on-empty-beans` and
+   `write-durations-as-timestamps`, keep Jackson 2's, which is what the backend runs on today, so nothing changes
+   there. Where a default does matter, a slice test holds it instead of a config line: the
+   two features that refuse more. An explicit `null` for a required number or boolean, which Jackson 2 bound as `0` /
+   `false`, and bytes after the body now answer the contract's `400 invalid_request`. This is the gap `NullRefused`
+   already closes for optional fields, and none of the generated clients sends either. A later Quarkus that changed
+   either default would turn that test red, not move the API silently. The output-only changes reach nothing measured: no
+   `@JsonView`, no test that compares raw JSON text. Property order on the wire becomes alphabetical, and so does the
+   property order of stored JSON.
 
 ## Consequences
 

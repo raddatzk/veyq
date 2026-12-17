@@ -70,9 +70,9 @@ Settled by the owner on 2026-12-17 and recorded in [ADR 0166](../docs/decisions/
 
 1. **Build now, merge once a Quarkus 4.0.x ships Hibernate ORM 8.0 Final.** Until then the PR stays open and takes
    Renovate's 4.0.x bumps.
-2. **Jackson 3 throughout, with its own defaults.** All six features the guide names are set explicitly to
-   Jackson 3's value, including `fail-on-empty-beans=false` and `write-durations-as-timestamps=false`, where Quarkus 4
-   keeps Jackson 2's.
+2. **Jackson 3 throughout, on Quarkus 4's defaults.** No `quarkus.jackson.*` line is added. The two refusals that
+   matter (an explicit `null` for a required number or boolean, and trailing bytes) are held by a slice test, not by
+   config.
 3. **Implemented in this session**, as the named exception in `docs/ai/README.md`. The gate is `./gradlew check`, the
    MariaDB race runner and the PR's stack lanes.
 
@@ -93,8 +93,9 @@ by one: the version bump and the Jackson rename only compile together, so phase 
       mobile build's API generation is green, and `python3 scripts/validate_request_bounds.py` plus the trust-chain
       job are green.
 - [ ] **2 behaviour** — `./gradlew check` is green (about 2730 slice tests pin the request strictness, the 400 shapes
-      and the gates). The six Jackson 3 defaults from Decision 2 are set, and each one is read once in a slice test that
-      goes red if it is flipped. One test reads a hold, case and ledger payload that Jackson 2 wrote. Flyway 13 / Quarkus 4
+      and the gates). Two slice tests hold the refusals from Decision 2 (an explicit `null` for a required number or
+      boolean, and trailing bytes after the body, each answering `400 invalid_request`), so a later default change
+      turns red. One test reads a hold, case and ledger payload that Jackson 2 wrote. Flyway 13 / Quarkus 4
       `validate-on-migrate` and `ignore-future-migrations` are re-read in the extension's config mapping, and the
       styleguide line is updated. `python3 scripts/run_backend_races_on_mariadb.py` is green (ORM 8's flush order is
       graph-based). · Done when: those three commands are green and pitest's threshold holds.
