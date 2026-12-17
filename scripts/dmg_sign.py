@@ -196,6 +196,11 @@ class Keychain:
         _run("security", "create-keychain", "-p", self.password, str(self.path))
         _run("security", "set-keychain-settings", str(self.path))  # no auto-lock during the run
         _run("security", "unlock-keychain", "-p", self.password, str(self.path))
+        # `codesign --keychain` still looks an identity up through the user's search list: on the hosted runner's macOS 26
+        # it found none while the keychain was not on it ("no identity found", Checks 2026-12-17), so the run's keychain
+        # joins the list for the run and the list as it was is put back at close.
+        self.searched = re.findall(r'"([^"]+)"', _run("security", "list-keychains", "-d", "user", quiet=True))
+        _run("security", "list-keychains", "-d", "user", "-s", str(self.path), *self.searched)
 
     def take(self, p12: pathlib.Path, password: str) -> str:
         _run("security", "import", str(p12), "-k", str(self.path), "-P", password, "-T", "/usr/bin/codesign", quiet=True)
@@ -209,6 +214,7 @@ class Keychain:
         return next(iter(names))
 
     def close(self) -> None:
+        subprocess.run(["security", "list-keychains", "-d", "user", "-s", *self.searched], capture_output=True)
         subprocess.run(["security", "delete-keychain", str(self.path)], capture_output=True)
 
 
