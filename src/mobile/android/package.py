@@ -202,7 +202,7 @@ def smoke(emulator: bool, avd: str | None = None) -> int:
                 texts = sorted(set(re.findall(r' text="([^"]+)"', seen)))[:20]
                 sys.exit(f"package: no sign-in on screen within {SIGN_IN_BUDGET_S} s; the screen says {texts}")
             time.sleep(3)
-        print(f"package: {activity} showed its sign-in ({field!r}) {time.monotonic() - started:.0f} s after its start, "
+        print(f"package: {activity} showed its sign-in {time.monotonic() - started:.0f} s after its start, "
               f"versionCode {want}")
         adb("uninstall", APP_ID)
     finally:

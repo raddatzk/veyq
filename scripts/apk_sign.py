@@ -32,8 +32,8 @@ which checks each download against Google's repository; the signing job runs it 
 
 **sign**: the certificate as above (Checks' copy passes `throwaway=True` from Python — no flag of the command line
 reaches it: a key and certificate made here for the one call, never a release's); apksigner and zipalign of the pinned
-build tools; the keystore written from the environment into a directory
-of its own, used once and deleted, its passwords handed to apksigner as `env:` names, never on its command line; then
+build tools; the keystore handed from the environment to apksigner on its standard input, never written to a
+file, its passwords as `env:` names, never on its command line; then
 `apksigner verify` (v1 false, v2 and v3 true, one signer whose SHA-256 is the certificate's — asked as for a minimum
 SDK of 24, the lowest a v2 signature alone serves: for 31 it checks the v3 signature only and reports v2 false), `zipalign -c` (4-byte
 entries and 16 KiB pages for the native libraries) and **compare**. It writes `<out>/<the APK's name>`.
@@ -261,12 +261,13 @@ def install_tools() -> None:
     tools()
 
 
-def _run(args: list[str], what: str, env: dict | None = None) -> str:
-    done = subprocess.run(args, capture_output=True, text=True, env=env)
+def _run(args: list[str], what: str, env: dict | None = None, stdin: bytes | None = None) -> str:
+    done = subprocess.run(args, capture_output=True, env=env, input=stdin)
+    out, err = done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace")
     if done.returncode != 0:
         # the tool's own words, never its command line
-        raise Refused(f"{what} exited {done.returncode}: {(done.stderr or done.stdout).strip()[-600:]}")
-    return done.stdout
+        raise Refused(f"{what} exited {done.returncode}: {(err or out).strip()[-600:]}")
+    return out
 
 
 def verified(apksigner: pathlib.Path, zipalign: pathlib.Path, apk: pathlib.Path, cert_der: bytes) -> None:
@@ -317,21 +318,21 @@ def sign(apk: pathlib.Path, out: pathlib.Path, throwaway: bool = False) -> pathl
         signed = out / apk.name
         if signed.exists():
             raise Refused(f"{signed} exists already")
-        keystore = work / "secret" / "release.keystore"
-        keystore.parent.mkdir()
+        # The keystore reaches apksigner through its standard input, never a file: apksigner reads `--ks` once with
+        # one password (`env:`), so /dev/stdin serves it (measured 2026-12-17 on macOS with the throwaway key; Checks'
+        # `apk` job signs its copy the same way on Linux).
+        keystore = base64.b64decode(secrets[ENV["keystore"]], validate=True)
         try:
-            keystore.write_bytes(base64.b64decode(secrets[ENV["keystore"]], validate=True))
-            _run([str(apksigner), "sign", "--ks", str(keystore), "--ks-pass", f"env:{ENV['store_pass']}",
+            _run([str(apksigner), "sign", "--ks", "/dev/stdin", "--ks-pass", f"env:{ENV['store_pass']}",
                   "--ks-key-alias", secrets[ENV["alias"]], "--key-pass", f"env:{ENV['key_pass']}",
                   "--v1-signing-enabled", "false", "--v2-signing-enabled", "true", "--v3-signing-enabled", "true",
                   "--v4-signing-enabled", "false", "--min-sdk-version", MIN_SDK, "--alignment-preserved", "true",
                   "--out", str(signed), str(apk)],
-                 "apksigner sign", {**os.environ, **{k: v for k, v in secrets.items() if k != ENV["keystore"]}})
+                 "apksigner sign", {**os.environ, **{k: v for k, v in secrets.items() if k != ENV["keystore"]}},
+                 stdin=keystore)
         except BaseException:
             signed.unlink(missing_ok=True)
             raise
-        finally:
-            shutil.rmtree(keystore.parent, ignore_errors=True)
         try:
             verified(apksigner, zipalign, signed, cert_der)
             entries = compare(apk, signed, cert_der)
