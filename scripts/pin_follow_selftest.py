@@ -5,7 +5,8 @@ source once), workflows that pin different Helm versions, a JAR that does not ma
 surfaces that run different generator versions, a PyPI release with no wheel for the file, a Gradle `.sha256` that the
 zip does not hash to or that is no bare 64-hex value, a wrapper properties file whose lines are missing, doubled,
 malformed or point off services.gradle.org, and an oras checksum source that disagrees with the other two (each source once),
-a checksums file naming the tarball twice, an oras prerelease. Also: a 429 and a 503 are retried, and every refusal leaves the tree as it
+a checksums file naming the tarball twice, an oras prerelease, an XcodeGen zip whose hash and GitHub's digest disagree, one
+without a digest, an XcodeGen prerelease. Also: a 429 and a 503 are retried, and every refusal leaves the tree as it
 was. No network: the module's one fetch function is replaced (the Gradle cases run a local `git init`, since the
 wrapper files are found by `git ls-files`).
 
@@ -543,6 +544,65 @@ with tempfile.TemporaryDirectory() as scratch:
     refuses("oras: the workflows naming different versions is refused before any fetch", root, Upstream({}),
             pf.follow_oras, root, says="different oras versions")
     check("oras: ... and nothing was fetched", pf.fetch.calls == [])
+
+
+# --- 6. xcodegen -------------------------------------------------------------------------------------------------------
+
+XCODEGEN_ZIP = b"forged xcodegen zip bytes"
+XCODEGEN_SHA = hashlib.sha256(XCODEGEN_ZIP).hexdigest()
+XCODEGEN_ZIP_URL = pf.XCODEGEN_DOWNLOAD.format(v="2.50.0")
+XCODEGEN_RELEASE_URL = pf.XCODEGEN_RELEASE.format(v="2.50.0")
+
+
+def xcodegen_checks(version: str = "2.50.0") -> str:
+    return ("name: Checks\nenv:\n  HELM_VERSION: v4.3.2\n  # xcodegen, pinned. Measured 2026-12-17: the zip's own hash and "
+            "GitHub's asset digest of\n  # yonaskolb/XcodeGen 2.49.1 agree. Renovate bumps the version.\n"
+            f"  XCODEGEN_VERSION: {version}\n  XCODEGEN_SHA256: {sha(1)}\n\njobs:\n  dmg:\n    steps:\n"
+            "      - run: echo \"${XCODEGEN_VERSION}\"\n")
+
+
+def xcodegen_upstream(zip_bytes: bytes = XCODEGEN_ZIP, recorded: str | None = XCODEGEN_SHA,
+                      prerelease: bool = False) -> Upstream:
+    assets = [{"name": "xcodegen.artifactbundle.zip", "digest": f"sha256:{sha(7)}"}]
+    if recorded is not None:
+        assets.append({"name": "xcodegen.zip", "digest": f"sha256:{recorded}"})
+    release = {"tag_name": "2.50.0", "draft": False, "prerelease": prerelease, "assets": assets}
+    return Upstream({XCODEGEN_ZIP_URL: zip_bytes, XCODEGEN_RELEASE_URL: json.dumps(release).encode()})
+
+
+print("xcodegen")
+with tempfile.TemporaryDirectory() as scratch:
+    root = pathlib.Path(scratch)
+    write_tree(root, {pf.XCODEGEN_WORKFLOW: xcodegen_checks()})
+    pf.fetch = upstream = xcodegen_upstream()
+    refusal = quiet(pf.follow_xcodegen, root)
+    after = snapshot(root)[pf.XCODEGEN_WORKFLOW]
+    check("xcodegen: the agreed sum is written", refusal is None and f"XCODEGEN_SHA256: {XCODEGEN_SHA}\n" in after,
+          str(refusal))
+    check("xcodegen: the Measured sentence names the new version and today",
+          f"Measured {TODAY}: the zip's own hash" in after and "XcodeGen 2.50.0 agree." in after and "2.49.1" not in after,
+          after)
+    check("xcodegen: the rest of the workflow is untouched",
+          after.replace(XCODEGEN_SHA, sha(1)).replace(TODAY, "2026-12-17").replace("XcodeGen 2.50.0", "XcodeGen 2.49.1")
+          == xcodegen_checks(), after)
+    check("xcodegen: the zip was fetched for its hash only", upstream.calls.count(XCODEGEN_ZIP_URL) == 1)
+    before = snapshot(root)
+    quiet(pf.follow_xcodegen, root)
+    check("xcodegen: a second run changes nothing (idempotent)", snapshot(root) == before)
+
+    for label, forged in (("the zip's own hash", xcodegen_upstream(zip_bytes=b"other bytes")),
+                          ("GitHub's asset digest", xcodegen_upstream(recorded=sha(9)))):
+        write_tree(root, {pf.XCODEGEN_WORKFLOW: xcodegen_checks()})
+        refuses(f"xcodegen FORGERY: {label} disagrees with the other", root, forged, pf.follow_xcodegen, root,
+                says="disagree")
+    refuses("xcodegen: a release without the zip's digest is refused", root, xcodegen_upstream(recorded=None),
+            pf.follow_xcodegen, root, says="0 asset(s)")
+    refuses("xcodegen: a prerelease is refused", root, xcodegen_upstream(prerelease=True), pf.follow_xcodegen, root,
+            says="prerelease")
+    write_tree(root, {pf.XCODEGEN_WORKFLOW: xcodegen_checks("latest")})
+    refuses("xcodegen: a version that is no X.Y.Z is refused before any fetch", root, Upstream({}), pf.follow_xcodegen,
+            root, says="no `X.Y.Z`")
+    check("xcodegen: ... and nothing was fetched", pf.fetch.calls == [])
 
 
 # --- the command line --------------------------------------------------------------------------------------------------

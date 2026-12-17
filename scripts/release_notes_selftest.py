@@ -277,7 +277,8 @@ with tempfile.TemporaryDirectory(prefix="release_notes_apps_") as tmp:
         return {p["line"]: p for p in got}
 
     got = plans_at(windows, "1.2", [])
-    check(set(got) == {"server", "windows"}, f"drafts are planned for {sorted(got)}: Linux has nothing new, the others no package")
+    check(set(got) == {"server", "windows", "apple"},
+          f"drafts are planned for {sorted(got)}: Linux has nothing new since its release, Android no package")
     check(got["windows"]["payload"] == {"tag_name": "windows-v1.2", "name": "veyq for Windows 1.2", "draft": True,
                                         "target_commitish": windows, "body": rn.first_app_release("Windows")},
           f"the first Windows draft is {got['windows']}")

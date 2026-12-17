@@ -25,7 +25,7 @@ import snapshot  # noqa: E402
 REG, REPO, COMMIT, OTHER = "ghcr.io/o", "o/veyq", "c" * 40, "d" * 40
 AT = f"{REG}/{snapshot.APP_PACKAGE}"
 FILES = {"linux": {"flatpak-x86_64": "veyq-1.87-x86_64.flatpak", "flatpak-aarch64": "veyq-1.87-aarch64.flatpak"},
-         "windows": {"msix-x64": "veyq-1.87-x64.msix"}, "apple": {}}
+         "windows": {"msix-x64": "veyq-1.87-x64.msix"}, "apple": {"dmg": "veyq-1.87.dmg"}}
 failures: list[str] = []
 
 
@@ -48,6 +48,8 @@ class World:
         self.major, self.ancestor, self.counted = 1, True, "1.87"
         self.tag_list = ["v1.900", "linux-v1.80", "android-v1.300"]
         self.signer_refusal = ""
+        self.apple_signer_refusal = ""
+        self.files = {family: dict(files) for family, files in FILES.items()}
         self.registry: dict[str, str] = {}
         self.signed: set[str] = set()
         for files in FILES.values():
@@ -65,7 +67,7 @@ class World:
     def tags(self): return list(self.tag_list)
     def family_version(self, family, commit): return self.counted
     def family_name(self, family, commit): return family.capitalize()
-    def family_packages(self, family, commit): return dict(FILES[family])
+    def family_packages(self, family, commit): return dict(self.files[family])
     def inspect(self, ref): return self.registry.get(ref)
 
     def verify_signature(self, ref, identity):
@@ -75,6 +77,10 @@ class World:
     def signer(self):
         if self.signer_refusal:
             raise promote.Refused(self.signer_refusal)
+
+    def apple_signer(self):
+        if self.apple_signer_refusal:
+            raise promote.Refused(self.apple_signer_refusal)
 
 
 def run(world: World, family: str = "linux", ref: str = "main") -> ar.Plan:
@@ -102,6 +108,10 @@ w = World(); w.signer_refusal = "no certificate"
 run(w)  # another family's signer is none of Linux's business
 if set(run(World(), "windows").files) != {"veyq-1.87-x64.msix"}:
     failures.append("the Windows plan does not carry the MSIX alone")
+if set(run(World(), "apple").files) != {"veyq-1.87.dmg"}:
+    failures.append("the Apple plan does not carry the DMG alone")
+w = World(); w.apple_signer_refusal = "no team"
+run(w, "windows")  # Apple's signer is none of Windows' business
 w = World(); w.major = 2; w.releases[1]["tag_name"] = "linux-v1.87"
 run(w, ref="release/1.x")
 w = World(); w.registry[f"{AT}:1.87-flatpak-x86_64"] = w.registry[f"{AT}:sha-{COMMIT}-flatpak-x86_64"]
@@ -130,7 +140,8 @@ refuses("the same version again", w, "not newer")
 w = World(); w.tag_list.append("linux-v1.120")
 refuses("a count that fell", w, "`linux-v1.120`")
 # 4. the packages
-refuses("a family without a package", World(), "has no package", family="apple", drafts=(4,))
+w = World(); w.files["apple"] = {}
+refuses("a family without a package", w, "has no package", family="apple", drafts=(4,))
 # 5. each package
 w = World(); del w.registry[f"{AT}:sha-{COMMIT}-flatpak-aarch64"]
 refuses("a commit without a snapshot", w, "has no snapshot")
@@ -147,6 +158,8 @@ refuses("a release name taken", w, "never replaced")
 # 6. the signer
 w = World(); w.signer_refusal = "veyq.cer is not committed"
 refuses("Windows without its certificate", w, "not committed", family="windows", drafts=(3,))
+w = World(); w.apple_signer_refusal = "release-signer.json names no Apple team yet"
+refuses("Apple without its team", w, "names no Apple team", family="apple", drafts=(4,))
 
 # the identity: an app release's signature is nobody else's, and nobody else's is an app release's
 app = re.compile(ar.identity("raddatzk/veyq"))
@@ -190,11 +203,14 @@ if not isinstance(good, dict) or (good["family"], good["release"], good["commit"
 signed = {"veyq-1.87-x64.msix": b"the signed copy", "veyq.cer": b"der"}
 if not isinstance(manifest("windows", signed), dict):
     failures.append(f"the signed MSIX with its certificate is refused: {manifest('windows', signed)}")
+if not isinstance(manifest("apple", {"veyq-1.87.dmg": b"the signed image"}), dict):
+    failures.append(f"the signed DMG is refused: {manifest('apple', {'veyq-1.87.dmg': b'the signed image'})}")
 for what, got, says in (
     ("a Flatpak changed since the snapshot", manifest("linux", {**tested, "veyq-1.87-x86_64.flatpak": b"x"}), "the snapshot staged"),
     ("a missing file", manifest("linux", dict(list(tested.items())[:1])), "the release's files are"),
     ("a file too many", manifest("linux", {**tested, "notes.txt": b""}), "the release's files are"),
     ("an MSIX without its certificate", manifest("windows", {"veyq-1.87-x64.msix": b"unsigned"}), "the release's files are"),
+    ("a DMG beside a file too many", manifest("apple", {"veyq-1.87.dmg": b"x", "veyq.cer": b"der"}), "the release's files are"),
 ):
     if not isinstance(got, str) or says not in got:
         failures.append(f"{what}: {got!r}, expected a refusal that says {says!r}")

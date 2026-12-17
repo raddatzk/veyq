@@ -26,13 +26,16 @@ workflow with the family. The tag does not exist until the workflow sets it.
      version, and signed under the SNAPSHOT identity (`publish.yml`). `publish.yml` signs only what a green Checks run
      staged, so this is also the check that the commit was tested (ADR 0165 decision 5). The release name
      `<version>-<platform>` is absent or already this artifact (a run that failed half-way, run again).
-  6. **For Windows, the signer is committed** (`scripts/msix_sign.py certificate`), before anything is written.
+  6. **For Windows, the signer is committed** (`scripts/msix_sign.py certificate`), before anything is written; **for
+     Apple, the team** whose Developer ID signs (`scripts/dmg_sign.py team`): empty until the owner's account exists, so
+     every Apple release refuses here until then.
 
 It writes `plan.json` and, on a refusal, `refusal.txt`; `notify.json` names the drafts to write the reason into.
 
 **manifest** holds the files to the plan and writes the family's own `manifest.json`: family, release, commit, date and
 each file's sha256. The files are exactly the planned packages and, for Windows, `veyq.cer`; a Flatpak's sha256 is the
-staged one, byte for byte (the MSIX is its signed copy, which `msix_sign.py` held to the staged one).
+staged one, byte for byte (the MSIX is its signed copy, which `msix_sign.py` held to the staged one; the DMG is a new
+image around the signed app, which `dmg_sign.py` held to the staged app, every byte but the signatures').
 
 Its limits are `promote.py`'s: the registry is read through Docker Buildx and cosign, and only a "not found" reads as
 absent. `scripts/app_release_selftest.py` drives every refusal through a fake registry and git.
@@ -160,6 +163,8 @@ def _check(host, draft: dict, *, family: str, ref: str, repository: str, registr
         files[want] = str(layers[0].get("digest"))
     if any(name.endswith(".msix") for name in files):
         host.signer()
+    if any(name.endswith(".dmg") for name in files):
+        host.apple_signer()
     return Plan(int(draft["id"]), family, host.family_name(family, commit), tag, commit, version, digests, files)
 
 
@@ -173,8 +178,9 @@ def manifest(directory: pathlib.Path, plan: dict) -> dict:
         raise Refused(f"the release's files are {sorted(found)}, not {sorted(want)}")
     sums = {name: hashlib.sha256((directory / name).read_bytes()).hexdigest() for name in sorted(found)}
     for name, staged in planned.items():
-        # the MSIX is the signed copy, which msix_sign.py held to the staged one; everything else is the tested bytes
-        if not name.endswith(".msix") and f"sha256:{sums[name]}" != staged:
+        # the MSIX and the DMG are the signed copies, which msix_sign.py and dmg_sign.py held to the staged ones;
+        # everything else is the tested bytes
+        if not name.endswith((".msix", ".dmg")) and f"sha256:{sums[name]}" != staged:
             raise Refused(f"{name} hashes to sha256:{sums[name]}, the snapshot staged {staged}")
     return {"family": plan["family"], "release": plan["version"], "commit": plan["commit"],
             "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"), "files": sums}
@@ -198,6 +204,13 @@ class Host(promote.Host):
         try:
             msix_sign.certificate()
         except msix_sign.Refused as e:
+            raise Refused(str(e))
+
+    def apple_signer(self) -> None:
+        import dmg_sign
+        try:
+            dmg_sign.team()
+        except dmg_sign.Refused as e:
             raise Refused(str(e))
 
 
@@ -244,7 +257,8 @@ def main() -> int:
     (args.out / "notify.json").write_text(json.dumps([plan.release_id]) + "\n")
     print(f"app release: {plan.commit} may become {plan.tag}: {', '.join(plan.files)}")
     promote.write_output(version=plan.version, tag=plan.tag, commit=plan.commit, name=plan.name,
-                         release_id=plan.release_id, msix=str(any(n.endswith(".msix") for n in plan.files)).lower())
+                         release_id=plan.release_id, msix=str(any(n.endswith(".msix") for n in plan.files)).lower(),
+                         dmg=str(any(n.endswith(".dmg") for n in plan.files)).lower())
     return 0
 
 
