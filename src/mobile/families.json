@@ -24,7 +24,13 @@
         "apk": {"file": "veyq-{version}.apk", "media": "application/vnd.android.package-archive"}
       }
     },
-    "apple": {"name": "Apple", "paths": ["src/mobile/apple"], "packages": {}},
+    "apple": {
+      "name": "Apple",
+      "paths": ["src/mobile/apple"],
+      "packages": {
+        "dmg": {"file": "veyq-{version}.dmg", "media": "application/x-apple-diskimage"}
+      }
+    },
     "linux": {
       "name": "Linux",
       "desktop": true,

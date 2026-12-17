@@ -365,6 +365,35 @@ gh workflow run publish.yml --ref main               # the tip's snapshot now, a
   the next package installs beside the old app instead of updating it — so it is a change of identity, not a rotation
   (remembered from MSIX's package identity, not measured). Each person trusts the certificate itself, once: a new one
   is a new trust step for everyone, so say so in the notes of the first release it signs.
+- **The Mac app's Developer ID signer** (built, never run: [ADR 0164](../docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md)
+  decisions 4 and 5). `app-release.yml`'s `dmg-sign` job signs the app inside the staged DMG on macOS with **the
+  project's Developer ID Application certificate**, and refuses unless every file but the signatures is unchanged and
+  the signer is a Developer ID of the team written in `src/mobile/apple/release-signer.json` (`scripts/dmg_sign.py`).
+  That file names no team until the owner's Apple account exists, so until then an Apple release is refused at `check`,
+  by name, before it writes anything. **Setting it up — the owner's, once, before the first Apple release:**
+  1. Join the Apple Developer Program as a person (ADR 0164's Consequences). Only the account holder can make the
+     certificate.
+  2. Make a **Developer ID Application** certificate (Xcode → Settings → Accounts → the team → Manage Certificates → +,
+     or developer.apple.com → Certificates) and export it with its private key from Keychain Access as a `.p12` with a
+     password.
+  3. Write the team's Team ID (ten characters, developer.apple.com → Membership details) into
+     `src/mobile/apple/release-signer.json` as `team`, and commit it (`python3 scripts/dmg_sign.py team` prints it).
+     That pin is what lets an Apple release through: decision 1 promises a notarized DMG, so it waits for notarization
+     (below) unless the owner decides to release one without it.
+  4. Create the environment: GitHub → Settings → Environments → **New environment** `apple-signing`; under *Deployment
+     branches and tags*, **Selected branches**: `main` and `release/*`; a required reviewer if each signing should wait
+     for one.
+  5. Its two secrets (environment secrets, never repository ones): `APPLE_DEVELOPER_ID_P12_BASE64` — `base64 -i
+     <file>.p12` — and `APPLE_DEVELOPER_ID_P12_PASSWORD`. Then delete the `.p12`, or keep it offline.
+  The first release signed this way is also the first pass of what the measurement could not prove (ADR 0164 decision
+  4): Apple's chain on the runner — if `codesign` finds it incomplete, the `.p12` carries Apple's Developer ID
+  intermediate as well —, the secure timestamp, and the app starting from the DMG on another Mac. **Not built yet:**
+  notarization and stapling (an App Store Connect API key, a third secret of the same environment), and the
+  provisioning profile with the Keychain's access group that the device trust needs (ADR 0164's Consequences); without
+  notarization, macOS asks a person to allow the app once in *Privacy & Security*. **Rotation:** a new certificate of
+  the same team replaces the two secrets; another team is another signer, so `release-signer.json` changes with it, and
+  the Keychain items an installed app keeps belong to the old team's app (remembered from Apple's Keychain access
+  groups, not measured).
 - **The Android app's signer** (built, never run: [ADR 0164](../docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md)
   decisions 2, 4 and 5). `app-release.yml`'s `apk-sign` job signs the staged APK with **the project's own release key**,
   schemes v2 and v3 alone, and refuses unless every ZIP entry is the staged one's byte for byte and the signer is the
@@ -453,8 +482,8 @@ release that reads GitHub's release list in pages** (ADR 0097):
    means nobody wrote one: write it, or delete the draft if there is nothing to tell. The tag does not exist yet, and the
    draft's target is the snapshot's commit: leave both as they are.
 2. **GitHub → Actions → App release → Run workflow**, on `main`, the family.
-3. `check` decides and, on a refusal, the draft says why. Windows' MSIX and Android's APK are signed, the files get their manifest and
-   bundles, the tag is set and the draft is published last, never as GitHub's *latest*.
+3. `check` decides and, on a refusal, the draft says why. Windows' MSIX, Android's APK and Apple's DMG are signed, the
+   files get their manifest and bundles, the tag is set and the draft is published last, never as GitHub's *latest*.
 
 ```sh
 gh workflow run app-release.yml --ref main -f family=linux

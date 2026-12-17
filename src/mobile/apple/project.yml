@@ -18,12 +18,16 @@ options:
   # script runs; each target's pre-build script keeps its own current (ADR 0161 decision 3). The manifest's words
   # (the usage descriptions: InfoPlist.xcstrings, and InfoPlist.xcconfig, the app's config file) exist before the
   # project does, since a build reads its config files before any script runs.
-  preGenCommand: python3 ../words/generate_words.py --apple-strings build/generated/app/Words.xcstrings --apple-swift build/generated/app/Msg+Words.swift --apple-infoplist build/generated/app && python3 ../words/generate_words.py --apple-strings build/generated/share/Words.xcstrings --apple-swift build/generated/share/Msg+Words.swift && python3 ../words/generate_words.py --apple-strings build/generated/tv/Words.xcstrings --apple-swift build/generated/tv/Msg+Words.swift && python3 ../../../scripts/app_family.py stamp apple build/generated/app/BuildStamp.swift build/generated/share/BuildStamp.swift
+  preGenCommand: python3 ../words/generate_words.py --apple-strings build/generated/app/Words.xcstrings --apple-swift build/generated/app/Msg+Words.swift --apple-infoplist build/generated/app && python3 ../words/generate_words.py --apple-strings build/generated/share/Words.xcstrings --apple-swift build/generated/share/Msg+Words.swift && python3 ../words/generate_words.py --apple-strings build/generated/tv/Words.xcstrings --apple-swift build/generated/tv/Msg+Words.swift && python3 ../../../scripts/app_family.py stamp apple build/generated/app/BuildStamp.swift build/generated/share/BuildStamp.swift && python3 run.py version-config build/generated/Version.xcconfig
+# The Apple family's version from the tree (ADR 0164 decision 3, ADR 0165 decision 3): MARKETING_VERSION `<major>.<minor>`
+# and CURRENT_PROJECT_VERSION `major × 1 000 000 + minor`, written by the command above at each generation, never here.
+# Every target inherits it, so the app, its extension and the TV carry one number.
+configFiles:
+  Debug: build/generated/Version.xcconfig
+  Release: build/generated/Version.xcconfig
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
     # VeyqCore is built for arm64 only (the core modules' convention, build.gradle.kts: macosArm64, iosArm64,
@@ -100,8 +104,9 @@ targets:
         basedOnDependencyAnalysis: false
         outputFiles: ["$(SRCROOT)/build/generated/app/BuildStamp.swift"]
         script: |
-          # `dev` and the commit: a release's build is ADR 0164's.
-          python3 "$SRCROOT/../../../scripts/app_family.py" stamp apple "$SRCROOT/build/generated/app/BuildStamp.swift"
+          # `dev` and the commit; the release's version where run.py's `dmg` builds it (VEYQ_RELEASE_BUILD=YES, ADR 0164).
+          release=; [ "${VEYQ_RELEASE_BUILD:-NO}" = YES ] && release=--release
+          python3 "$SRCROOT/../../../scripts/app_family.py" stamp apple $release "$SRCROOT/build/generated/app/BuildStamp.swift"
       - name: Generate the words
         basedOnDependencyAnalysis: false
         outputFiles: ["$(SRCROOT)/build/generated/app/Words.xcstrings", "$(SRCROOT)/build/generated/app/Msg+Words.swift", "$(SRCROOT)/build/generated/app/InfoPlist.xcstrings"]
@@ -114,6 +119,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.veyq
         # iOS shares the app group and a keychain access group with the share extension (ADR 0138); macOS has none yet.
         "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": Veyq/Veyq-iOS.entitlements
+        # the Mac's: the camera under the hardened runtime, the entitlements the release's signature carries (ADR 0164)
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Veyq/Veyq.entitlements
         PRODUCT_NAME: veyq
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: veyq
@@ -191,8 +198,8 @@ targets:
         basedOnDependencyAnalysis: false
         outputFiles: ["$(SRCROOT)/build/generated/share/BuildStamp.swift"]
         script: |
-          # `dev` and the commit: a release's build is ADR 0164's.
-          python3 "$SRCROOT/../../../scripts/app_family.py" stamp apple "$SRCROOT/build/generated/share/BuildStamp.swift"
+          release=; [ "${VEYQ_RELEASE_BUILD:-NO}" = YES ] && release=--release
+          python3 "$SRCROOT/../../../scripts/app_family.py" stamp apple $release "$SRCROOT/build/generated/share/BuildStamp.swift"
       - name: Generate the words
         basedOnDependencyAnalysis: false
         outputFiles: ["$(SRCROOT)/build/generated/share/Words.xcstrings", "$(SRCROOT)/build/generated/share/Msg+Words.swift"]

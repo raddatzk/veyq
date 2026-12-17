@@ -4,8 +4,11 @@
 - Built: partly (built: decision 7's permission, which `NOTICE` and `CONTRIBUTING.md` carry; for Android decisions 3 and
   4 and the release key's half of 5 — the version from the tree, the APK built unsigned, checked and smoke-started in
   Checks and staged, and `app-release.yml`'s `apk-sign`, written and never run: the key, its certificate and the
-  environment `android-signing` are the owner's; not built: Apple's half of decisions 3–5, the DMG, the stores' jobs
-  and environments (decisions 5 and 6), decision 8)
+  environment `android-signing` are the owner's; for Apple decision 3 (the version and build number from the tree) and
+  decision 4 for the Mac — the DMG built unsigned in Checks (`dmg`) and staged, signed at promotion by `app-release.yml`'s
+  `dmg-sign` in `apple-signing`, never run: no Developer ID yet, so every Apple release is refused at `check`; not built:
+  the Mac's notarization and stapling and its provisioning profile, nothing for iPhone, iPad or Apple TV, the stores'
+  jobs and environments (decisions 5 and 6), decision 8)
 - Date: 2026-12-16
 - Model: [native-apps](../crosscutting/native-apps.md)
 
@@ -67,9 +70,20 @@ the signer pinned in the tree. What differs:
    - **APK:** `apksigner`, schemes v2 and v3 only (minSdk 31 needs no v1). The job refuses unless every ZIP entry is
      byte-identical to the staged file's and the signer is the certificate committed in the tree.
    - **Apple:** signing rewrites each executable and adds a provisioning profile, so "unchanged" has to be defined: every
-     other file byte-identical, each executable equal once its signature is removed. Whether an unsigned archive can be
-     signed this way with its entitlements is **not measured**, and it is the first thing the build phase measures. If
-     it cannot, this decision comes back; a rebuild at promotion is not the silent fallback.
+     other file byte-identical, each executable equal once its signature is removed. **Measured, it holds**
+     (2026-12-17, Xcode 27.3 on macOS 27.2, this tree at `0ece22c6e`): the macOS Release built with
+     `CODE_SIGNING_ALLOWED=NO` carries only the linker's ad-hoc signature, and its bundle is one executable — VeyqCore is
+     linked statically there and the share extension is iOS's. Signed afterwards inside out with the hardened runtime
+     and `Veyq/Veyq.entitlements`, it verifies strictly; signing added `Contents/_CodeSignature/CodeResources` alone, every
+     other file stayed byte-identical, and after `codesign --remove-signature` the two executables differed in two bytes,
+     `__LINKEDIT`'s `vmsize`, rounded from the signature's size — the field the rule zeroes (`scripts/dmg_sign.py`,
+     `compare`). The same held with the entitlements a team adds (`com.apple.application-identifier`, the team's,
+     `keychain-access-groups`) and a file standing in for `embedded.provisionprofile`. The signed copy, opened through
+     LaunchServices, showed its sign-in. **The stand-in** was a self-made code-signing certificate in a keychain of its
+     own, trusted nowhere: it proves the file rule and that `codesign` signs the unsigned build with its entitlements;
+     it does not prove Apple's chain, a secure timestamp, notarization (whose checks — hardened runtime, no
+     `get-task-allow` — the signature meets on paper), stapling, or that a real profile allows the team's entitlements
+     at launch. Those are the owner's first pass with a real Developer ID.
    - The APK and the DMG are listed in their family's signed manifest and get a `cosign sign-blob` bundle.
 
 5. **Each key in a GitHub environment only its own job names:** `android-signing` (the release key), `play-store` (the
@@ -127,7 +141,15 @@ the signer pinned in the tree. What differs:
   but a person trusts the store as well. *Known limitations* names it with the first listing. Who wants no store on an
   iPhone builds the app with their own Apple account, or uses the web client.
 - **The Mac app can enrol the device trust only once a team signs it**: the ad-hoc build never does (native-apps
-  § Platforms), so its first Developer ID build is also the first pass of that.
+  § Platforms), so its first Developer ID build is also the first pass of that. The Keychain's access group needs the
+  team's entitlements and a Developer ID provisioning profile in the app (`Contents/embedded.provisionprofile`), which
+  decision 4's rule already allows; the release signs with `Veyq/Veyq.entitlements` (the camera, under the hardened
+  runtime) until they are added.
+- **Until notarization is built, an Apple release waits.** `dmg-sign` signs and holds the payload but does not notarize;
+  decision 1 promises a notarized DMG, so the team's pin (`src/mobile/apple/release-signer.json`), without which every
+  Apple release is refused, is written once notarization is there or the owner decides to release without it.
+- **What a person checks of the DMG**, its cosign bundle, its manifest entry and its Developer ID signer, is
+  [Verify it yourself](../../site/src/content/docs/security/verify-it-yourself.md) § the app's packages.
 - **Updates:** the stores update by themselves. The APK and the DMG are replaced by hand, as the desktop packages are
   (inbox #883).
 - **Order of building:** the version from the tree and release builds in Checks; the APK; the DMG; TestFlight; Play; the

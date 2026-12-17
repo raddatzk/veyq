@@ -39,6 +39,11 @@ anywhere, and no release-note prose is read beyond the one checksum `helm` parse
      file in the release's own `oras_<X.Y.Z>_checksums.txt`, the hash of the tarball itself (streamed, never kept), and
      the `digest` GitHub's release API reports for that asset of `oras-project/oras` `<v>`, and written into each. The
      "Measured <date>: …" sentence above archive.yml's pin is moved to `<v>` and today's UTC date.
+  6. **xcodegen** — the XcodeGen zip pin of `checks.yml`: `XCODEGEN_VERSION` and `XCODEGEN_SHA256` in its `env:` (what
+     writes the Apple project the `dmg` job builds the Mac's release from, ADR 0164). The SHA-256 of `xcodegen.zip` is
+     obtained two ways and taken only when both agree: the hash of the zip itself (streamed, never kept) and the
+     `digest` GitHub's release API reports for that asset of `yonaskolb/XcodeGen` `<v>` (the project publishes no
+     checksums file). The "Measured <date>: …" sentence above the pin is moved to `<v>` and today's UTC date.
 
 **What makes it refuse** (exit 1, nothing written), each a case in `pin_follow_selftest.py`: the three workflows name
 different Helm versions, or one names none or two; the three Helm checksum sources disagree, or one is missing, or
@@ -50,7 +55,8 @@ line in the file that is no hashed requirement; no tracked wrapper properties fi
 64-hex value, or a zip that does not hash to it; the oras workflows naming different versions, an `ORAS_VERSION`
 that is no `vX.Y.Z`, the three oras sources
 disagreeing or one missing (a checksums file naming the tarball on no line or on two, an asset with no `sha256:`
-digest), or the oras release being a draft or a prerelease. An upstream answering 429 or 5xx is retried with backoff (Maven
+digest), or the oras release being a draft or a prerelease; an `XCODEGEN_VERSION` that is no `X.Y.Z`, the zip's hash
+and GitHub's asset digest disagreeing or the digest missing, or the XcodeGen release being a draft or a prerelease. An upstream answering 429 or 5xx is retried with backoff (Maven
 Central rate-limits CI) before it counts as a refusal.
 
 **Its limits — what a green run does NOT prove.** All three Helm sources are served by the Helm project; they agree
@@ -114,6 +120,8 @@ JAR_PIN_FILE = "scripts/openapi_generator_jar.sha256"
 ORAS_WORKFLOWS = (".github/workflows/archive.yml", ".github/workflows/checks.yml", ".github/workflows/publish.yml",
                   ".github/workflows/app-release.yml")
 ORAS_WORKFLOW = ORAS_WORKFLOWS[0]
+# The workflow that installs XcodeGen (the `dmg` job's project generator); the sentence above its pin says how it was measured.
+XCODEGEN_WORKFLOW = ".github/workflows/checks.yml"
 
 # --- upstream addresses ------------------------------------------------------------------------------------------------
 
@@ -124,6 +132,8 @@ CENTRAL_JAR = ("https://repo1.maven.org/maven2/org/openapitools/openapi-generato
 PYPI_RELEASE = "https://pypi.org/pypi/{name}/{version}/json"
 ORAS_DOWNLOAD = "https://github.com/oras-project/oras/releases/download/{v}/{name}"
 ORAS_RELEASE = "https://api.github.com/repos/oras-project/oras/releases/tags/{v}"
+XCODEGEN_DOWNLOAD = "https://github.com/yonaskolb/XcodeGen/releases/download/{v}/xcodegen.zip"
+XCODEGEN_RELEASE = "https://api.github.com/repos/yonaskolb/XcodeGen/releases/tags/{v}"
 
 HELM_VERSION = re.compile(r"v\d+\.\d+\.\d+")
 GENERATOR_VERSION = re.compile(r"\d+\.\d+\.\d+")
@@ -649,6 +659,47 @@ def follow_oras(root: pathlib.Path) -> None:
     write_all(root, {**written, ORAS_WORKFLOW: new})
 
 
+XCODEGEN_MEASURED = re.compile(r"Measured (?P<date>\d{4}-\d{2}-\d{2}): (?P<rest>the zip's own hash.*?)agree\.", re.DOTALL)
+
+
+def follow_xcodegen(root: pathlib.Path) -> None:
+    text = read(root, XCODEGEN_WORKFLOW)
+    version = env_line(text, "XCODEGEN_VERSION", XCODEGEN_WORKFLOW).group("value").strip("\"'")
+    if not GENERATOR_VERSION.fullmatch(version):
+        raise Refusal(f"XCODEGEN_VERSION `{version}` is no `X.Y.Z`")
+    hashed = get_ok(XCODEGEN_DOWNLOAD.format(v=version), "the XcodeGen zip", digests=("sha256",)).digests["sha256"]
+    raw = get_ok(XCODEGEN_RELEASE.format(v=version), "the GitHub release of yonaskolb/XcodeGen", github_headers()).body
+    try:
+        release = json.loads(raw)
+    except ValueError:
+        raise Refusal(f"the GitHub release of XcodeGen {version} is not JSON") from None
+    if not isinstance(release, dict) or release.get("tag_name") != version:
+        raise Refusal(f"the GitHub release fetched for XcodeGen {version} is tagged "
+                      f"{release.get('tag_name') if isinstance(release, dict) else '?'!r}")
+    if release.get("draft") or release.get("prerelease"):
+        raise Refusal(f"XcodeGen {version} is a draft or a prerelease on GitHub — not a version to pin")
+    digests = [str(a.get("digest") or "") for a in release.get("assets") or [] if isinstance(a, dict)
+               and a.get("name") == "xcodegen.zip"]
+    if len(digests) != 1 or not re.fullmatch(r"sha256:[0-9a-f]{64}", digests[0]):
+        raise Refusal(f"GitHub's release of XcodeGen {version} lists {len(digests)} asset(s) named xcodegen.zip with a "
+                      f"sha256 digest, not one")
+    recorded = digests[0].split(":", 1)[1]
+    if hashed != recorded:
+        raise Refusal(f"the two SHA-256 sources for xcodegen.zip disagree — the zip itself: {hashed}, GitHub's asset "
+                      f"digest: {recorded}")
+    line = env_line(text, "XCODEGEN_SHA256", XCODEGEN_WORKFLOW)
+    new = text[:line.start("value")] + hashed + text[line.end("value"):]
+    measured = list(XCODEGEN_MEASURED.finditer(new))
+    if len(measured) != 1:
+        raise Refusal(f"{XCODEGEN_WORKFLOW} has {len(measured)} \"Measured <date>: the zip's own hash … agree.\" "
+                      f"sentences, not one — the comment drifted from the form this tool rewrites")
+    sentence = measured[0]
+    rewritten = f"Measured {today()}: " + re.sub(r"\d+\.\d+\.\d+", version, sentence.group("rest")) + "agree."
+    new = new[:sentence.start()] + rewritten + new[sentence.end():]
+    print(f"XcodeGen {version}: {hashed} (the zip and GitHub's asset digest agree)")
+    write_all(root, {XCODEGEN_WORKFLOW: new})
+
+
 # --- command line ------------------------------------------------------------------------------------------------------
 
 def main(argv: "Iterable[str] | None" = None) -> int:
@@ -662,6 +713,7 @@ def main(argv: "Iterable[str] | None" = None) -> int:
     pypi.add_argument("file", help="the requirements file, relative to --root")
     sub.add_parser("gradle-distribution", help="distributionSha256Sum in every tracked gradle-wrapper.properties")
     sub.add_parser("oras", help="the oras tarball's SHA-256 in every workflow that pins it")
+    sub.add_parser("xcodegen", help="the XcodeGen zip's SHA-256 in checks.yml")
     args = parser.parse_args(list(argv) if argv is not None else None)
     root = args.root.resolve()
     try:
@@ -673,6 +725,8 @@ def main(argv: "Iterable[str] | None" = None) -> int:
             follow_gradle_distribution(root)
         elif args.command == "oras":
             follow_oras(root)
+        elif args.command == "xcodegen":
+            follow_xcodegen(root)
         else:
             follow_pypi_hashes(root, args.file)
     except Refusal as refusal:
