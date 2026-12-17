@@ -266,6 +266,16 @@ class MemoriesDispatchTest {
         }
     }
 
+    /**
+     * The galleries' clock: their models run unconfined on it, so a medium's undo window (`TRASH_UNDO_MS`, a `delay` in
+     * the model's scope) is virtual and closes only where a test advances it. On `Dispatchers.Default` it was 6 s of real
+     * time, which a CI runner's four threads, shared with every earlier test's coroutines, could outlast between the
+     * trash's answer and the undo's call: the undo then answered as it does past its window, restored nothing, and the
+     * wait for the medium's return ran out (the same window as the header's in `DispatchTest`).
+     */
+    private val galleryClock = kotlinx.coroutines.test.TestCoroutineScheduler()
+
+    /** A bridge over [played] and [host]; each gallery on [galleryClock]. */
     private fun bridge(
         played: PlayedMemory, host: PlayedHost,
         contributions: ((GalleryModel) -> me.raddatz.veyq.mobile.memories.Contributions)? = null,
@@ -280,7 +290,11 @@ class MemoriesDispatchTest {
                 gallery = { node, uploads, _ ->
                     // a clock whose first reading is the poll's start and every later one long after: the poll ticks at once
                     val reads = AtomicInteger()
-                    GalleryModel(node, played.door(node, uploads), now = { if (reads.getAndIncrement() == 0) 0L else 1_000_000L })
+                    GalleryModel(
+                        node, played.door(node, uploads),
+                        scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.test.UnconfinedTestDispatcher(galleryClock)),
+                        now = { if (reads.getAndIncrement() == 0) 0L else 1_000_000L },
+                    )
                 },
                 // a Memory "m" whose cover frames the picture's middle half; every other node names none
                 rowCover = { nodeId, held ->
@@ -603,12 +617,15 @@ class MemoriesDispatchTest {
         page.until { u -> (u as Update.Gallery).shown?.takeIf { s -> s.undo != null && s.rows!!.none { it.mediaId == "a" } } }
         assertEquals(Answer.Said(null), b.ask(Call.GalleryUndo(g)))
         page.until { u -> (u as Update.Gallery).shown?.takeIf { s -> s.undo == null && s.rows!!.any { it.mediaId == "a" } } }
-        // another from the lightbox; its Undo ends with its window (the core's clock), after which nothing is restored
+        // another from the lightbox; its Undo ends with its window (the core's clock, here [galleryClock]), after which
+        // nothing is restored
         assertEquals(Answer.Done, b.ask(Call.LightboxGo(l, rows.indexOfFirst { it.mediaId == "raw" })))
         assertEquals(Answer.Trashed(Notice(Msg.MEMORY_MOVED_TO_TRASH), undoable = true), b.ask(Call.LightboxTrash(l)))
         // (the medium leaves the rows a moment before its Undo is offered: the offer first, then its end)
         page.until { u -> (u as Update.Gallery).shown?.takeIf { s -> s.undo != null && s.rows!!.none { it.mediaId == "raw" } } }
-        page.until(timeout = 15.seconds) { u -> (u as Update.Gallery).shown?.takeIf { s -> s.undo == null && s.rows!!.none { it.mediaId == "raw" } } }
+        galleryClock.advanceTimeBy(NodeHeaderModel.TRASH_UNDO_MS)
+        galleryClock.runCurrent()
+        page.until { u -> (u as Update.Gallery).shown?.takeIf { s -> s.undo == null && s.rows!!.none { it.mediaId == "raw" } } }
         assertEquals(Answer.Said(null), b.ask(Call.GalleryUndo(g)))
         assertEquals(listOf("trash:a", "restore:a", "trash:raw"), played.sent.filter { it.startsWith("trash:") || it.startsWith("restore:") }, "an Undo after its window")
 
