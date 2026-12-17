@@ -2412,7 +2412,10 @@ jobs:
   apk:
     name: Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45 # an estimate until the first run replaces it
+    # Measured 9m05s (2026-12-17, run 50145543764: the build 6m04s, the image and AVD 46 s, the boot 59 s, the
+    # install and sign-in 41 s), plus room for one of package.py's waits to spend its whole budget and say so (the
+    # longest, the image's install, 15 min) before this ends the job silently.
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
