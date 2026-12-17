@@ -4,6 +4,8 @@
 // use it.
 @Suppress("UNCHECKED_CAST")
 val ports = gradle.extra["veyq.ports"] as Map<String, String>
+@Suppress("UNCHECKED_CAST")
+val lan = gradle.extra["veyq.lan"] as Map<String, String>
 val backendDir = rootDir.resolve("src/backend")
 
 tasks.register<Exec>("run") {
@@ -15,6 +17,9 @@ tasks.register<Exec>("run") {
     // Presigned URLs are signed for the origin the browser is on, so the endpoint follows the web port — never set
     // on its own, since the two disagreeing is an upload that fails in the browser with nothing pointing at why.
     ports["webPort"]?.let { environment("VEYQ_BUNDLED_STORE_PUBLIC_ENDPOINT", "http://veyq.localhost:$it") }
+    // LAN mode: signed for the door a device on the network reaches (infra's traefik-lan). There is one endpoint, so
+    // while it is on, the browser at veyq.localhost loads no blob (its origin is not the signed one).
+    lan["host"]?.let { environment("VEYQ_BUNDLED_STORE_PUBLIC_ENDPOINT", "http://$it:${lan.getValue("port")}") }
     ports["backendPort"]?.let { environment("QUARKUS_HTTP_PORT", it) }
     ports["backendAdminPort"]?.let { environment("VEYQ_ADMIN_CHANNEL_PORT", it) }
 }

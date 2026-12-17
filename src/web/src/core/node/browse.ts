@@ -2,7 +2,8 @@
 // so the current level + the breadcrumb are derived here from the locally-decrypted tree (`listTree`).
 import type { TreeNode } from './tree'
 import type { Crumb } from '../../app/breadcrumb'
-import { compareByCreation, displayNamesOf, hashForNode } from './location'
+import { hashForNode } from './location'
+import { displayNamesOf } from './treeRules'
 import { FOLDER_KIND, type NodeKind } from './kind'
 
 const byOrder = (a: TreeNode, b: TreeNode): number => a.orderIndex - b.orderIndex || a.name.localeCompare(b.name)
@@ -36,11 +37,14 @@ export function childrenOf(tree: TreeNode[], parentId: string | null): Level {
 }
 
 /** A node's name as its siblings tell it apart (`displayNamesOf` in creation order: a drop box's second guest folder
- *  `Anna` reads `Anna (2)`, inbox #393) — what the heading and the breadcrumb call it, as the list it was picked from. */
+ *  `Anna` reads `Anna (2)`, inbox #393) — what the heading and the breadcrumb call it, as the list it was picked from. Only
+ *  a folder is numbered, among its sibling folders, as the level numbers its rows (`LevelView`): a folder `Rom` beside a
+ *  Memory `Rom` stays `Rom` (a name is unique among its application's siblings only; inbox #1062). */
 export function displayNameOf(tree: readonly TreeNode[], node: TreeNode): string {
+  if (node.kind !== FOLDER_KIND) return node.name
   const parentId = node.parentId ?? null
-  const siblings = tree.filter((n) => (n.parentId ?? null) === parentId)
-  return displayNamesOf(siblings, (n) => n.name, compareByCreation).get(node.id) ?? node.name
+  const siblings = tree.filter((n) => n.kind === FOLDER_KIND && (n.parentId ?? null) === parentId)
+  return displayNamesOf(siblings).get(node.id) ?? node.name
 }
 
 /** The breadcrumb from the root down to `nodeId` (null = root): `[root, …ancestors, node]`, each crumb

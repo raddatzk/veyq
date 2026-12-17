@@ -1,7 +1,7 @@
 // MPL-2.0 §3.2(a): a copy in executable form tells its recipient where the source is. Run AFTER `vite build`: fail if
-// dist/third-party-licenses.txt is missing, if any package heading in it lacks the `Source:` line vite.config.ts's
-// licenseSourcesPlugin adds, or if ExifReader - the bundle's MPL-2.0 package, the reason the line exists - is not
-// listed with its source. A Vite upgrade that renames the file, reorders the plugin or changes the heading shape
+// dist/third-party-licenses.txt is missing, or if any package heading in it lacks the `Source:` line vite.config.ts's
+// licenseSourcesPlugin adds (ExifReader, the MPL-2.0 package the line was first added for, left the bundle with ADR 0155's
+// media headers' slice; the line stays for every package). A Vite upgrade that renames the file, reorders the plugin or changes the heading shape
 // turns this red instead of shipping a notice without sources.
 //
 // Bite (snapshot-and-restore, never `git checkout`): drop `licenseSourcesPlugin()` from vite.config.ts's plugin list,
@@ -44,8 +44,21 @@ if (headings.length !== all.length) {
   for (const m of all) if (!sourced.has(m.index)) failures.push(`no Source line under "${m[0]}"`)
 }
 for (const [, name, version, source] of headings) {
-  if (name === 'libwebp') continue // not an npm package: held below
+  if (name === 'libwebp' || name === 'kotlin-stdlib') continue // not npm packages: held below
   if (source !== `https://www.npmjs.com/package/${name}/v/${version}`) failures.push(`${name} ${version}: Source is "${source}"`)
+}
+// The Kotlin standard library, compiled into @veyq/core-js (ADR 0155): the web always ships the core's search, so its notice
+// is always there, once, at the version Gradle compiled with, its tag as the Source and the Apache-2.0 text beside it.
+// Bite: drop the `kotlinStdlibNotice()` line from vite.config.ts's plugin - RED.
+const CORE_JS = fileURLToPath(new URL('../../packages/core-js/', import.meta.url))
+const kotlin = headings.filter(([, name]) => name === 'kotlin-stdlib')
+if (kotlin.length !== 1) failures.push(`kotlin-stdlib (the Kotlin core's standard library) is listed ${kotlin.length} times, not once`)
+else {
+  const [, , version, source] = kotlin[0]
+  const compiled = readFileSync(CORE_JS + 'dist/kotlin-stdlib.version', 'utf8').trim()
+  if (version !== compiled) failures.push(`kotlin-stdlib is listed as ${version}, the core was compiled with ${compiled}`)
+  if (source !== `https://github.com/JetBrains/kotlin/tree/v${compiled}`) failures.push(`kotlin-stdlib: Source is "${source}", not its tag`)
+  if (!text.includes('Apache License') || !text.includes(readFileSync(CORE_JS + 'notices/kotlin-stdlib.txt', 'utf8').trim())) failures.push("kotlin-stdlib's entry does not carry its licence")
 }
 const libwebp = headings.filter(([, name]) => name === 'libwebp')
 if (libwebp.length !== 1) failures.push(`libwebp (the WebP encoder) is listed ${libwebp.length} times, not once`)
@@ -71,9 +84,6 @@ if (existsSync(join(DIST, 'assets', `pdfjs-${PDFJS_VERSION}`, 'decoders'))) {
     const entry = text.slice(found[0].index, all.find((m) => m.index > found[0].index)?.index ?? text.length)
     if (!entry.includes(readFileSync(join(PDFJS, 'wasm', file), 'utf8').trim())) failures.push(`"${heading}" does not carry the notice's text`)
   }
-}
-if (!/^## exifreader - \S+ \(MPL-2\.0\)\n\nSource: \S+\nRepository: https:\/\/github\.com\/mattiasw\/ExifReader$/m.test(text)) {
-  failures.push('ExifReader (MPL-2.0) is not listed with its Source and Repository lines')
 }
 
 if (failures.length) {

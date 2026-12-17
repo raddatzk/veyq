@@ -34,7 +34,7 @@ const en = {
     create: 'New Memory',
     createMemoryTitle: 'Create a Memory',
     createChapterTitle: 'Create a chapter',
-    // The kinds' nouns with their article, for core's `node.nameTakenBy` (the registry's `nounWithArticle`).
+    // The kinds' nouns with their article, for core's `words.node_name_taken_by` (the registry's `nounWithArticle`).
     aMemory: 'a Memory',
     aChapter: 'a chapter',
     addChapter: 'Add chapter',
@@ -45,8 +45,8 @@ const en = {
     // MEMORY's and CHAPTER's `deleteTitle` (registered in `register.ts`, read by core's delete dialog).
     deleteMemoryTitle: 'Delete Memory',
     deleteChapterTitle: 'Delete chapter',
-    // Memories' own create dialog keeps naming what can collide in a folder; core's `node.slugTaken` is neutral.
-    slugTaken: 'A folder or Memory with a similar name already exists here.',
+    // Memories' own create dialog keeps naming what can collide in a folder; core's `words.node_slug_taken` is neutral.
+    slugTaken: 'A folder, Memory or file with a similar name already exists here.',
     meta: {
       conflict: 'Someone else changed this meanwhile. It now shows their version — save again to replace it.',
       unreadable:
@@ -173,7 +173,7 @@ const en = {
       },
       remove: 'Remove',
       removeOwnTitle: 'Remove the track?',
-      removeOwnMessage: 'The track is deleted for good. This cannot be undone.',
+      removeOwnMessage: 'The track is deleted for good.',
       removeFailed: 'The track could not be removed.',
       start: '{name}: start',
       end: '{name}: end',
@@ -202,7 +202,7 @@ const en = {
       downloadFailed: 'The track could not be downloaded.',
       remove: 'Remove',
       removeOwnTitle: 'Remove the track?',
-      removeOwnMessage: 'The track is deleted for good. This cannot be undone.',
+      removeOwnMessage: 'The track is deleted for good.',
       removeFailed: 'The track could not be removed.',
       play: 'Play music',
       stop: 'Stop music',
@@ -243,19 +243,24 @@ const en = {
       pictureNotice: 'The banner shows this photo or video. It stays when you delete it here.',
       pictureRemove: 'Remove the banner too',
     },
-    // The toolbar button in the level view that opens core's node trash (`node.trash.*`).
+    // A Memory's media trash, its Trash tab (uc.memory.delete-media, ADR 0163). Its window is the server's: each tile says
+    // its own day (`until`, from `purgeAfter`), never a number of days in the words (decision 5).
     trash: {
       title: 'Trash',
       empty: 'The trash is empty.',
-      hint: 'Deleted photos stay here for 30 days, then they are removed for good.',
+      until: 'Until {date}',
+      // A trashed medium with no picture of its own, named by its kind where no name was sealed.
+      kindTrack: 'GPX track',
+      kindMusic: 'Music track',
       restore: 'Restore',
-      movedToTrash: 'Moved to trash',
       purge: 'Delete forever',
+      // A refused Delete forever names each medium with its reason (`buckets.deleteRefusedReason`), one line per reason.
+      purgeRefused: 'Not deleted for good: {names}. {reason}',
       selected: '{selected} of {visible} selected',
       selectAllVisible: 'Select all',
       deselectAll: 'Deselect all',
       purgeConfirmTitle: 'Delete forever?',
-      purgeConfirmBody: 'This photo will be permanently deleted and cannot be recovered. | These {count} photos will be permanently deleted and cannot be recovered.',
+      purgeConfirmBody: 'This item will be deleted for good. | These {count} items will be deleted for good.',
     },
     buckets: {
       title: 'Contributions',
@@ -272,7 +277,7 @@ const en = {
       bucketDialogRename: 'Rename bucket',
       bucketName: 'Name',
       deleteBucketTitle: 'Delete bucket?',
-      deleteBucketCopy: 'This deletes the bucket “{bucket}”. Its media move back to your main bucket — nothing is deleted. Type the name to confirm.',
+      deleteBucketCopy: 'This deletes the bucket “{bucket}”. Its media move back to your main bucket. Type the name to confirm.',
       deleteBucketNameLabel: 'Bucket name to confirm',
       deleteBucketConfirm: 'Delete bucket',
       move: 'Move',
@@ -293,7 +298,6 @@ const en = {
       restoreRefused: 'Not restored: {names}. {reason}',
       deleteRefusedReason: {
         gone: 'Already gone from this Memory, or you no longer have access.',
-        scope_deleting: 'This space is being deleted.',
         blocked_by_operator: 'Blocked by the operator: it can be deleted, not restored.',
         changed: 'Someone else changed its capture time meanwhile.',
         unreadable: 'Its details can’t be opened, so they can’t be changed.',
@@ -308,6 +312,10 @@ const en = {
       shiftRefused: 'Not shifted: {names}. {reason}',
       dropTitle: 'Upload into “{bucket}”',
       dropCopy: 'Drop photos or videos here',
+      // A drop onto another uploader's bucket (inbox #1065): an upload is filed within its uploader's own root only.
+      dropNotOwn: 'Your uploads go into your own buckets. Choose one of yours to drop photos or videos into it.',
+      // What a drop leaves out (inbox #1081): counted as every app's drop counts it (`memory_not_media`, its twin).
+      dropNotMedia: '{count} file was not added: only photos and videos go into a Memory. | {count} files were not added: only photos and videos go into a Memory.',
       saveFailed: 'Could not save the bucket.',
       moveFailed: 'Could not move the media.',
     },
@@ -317,7 +325,6 @@ const en = {
     gallery: 'Memory gallery',
     upload: 'Upload',
     uploadRetry: 'Retry',
-    uploadStatus: { queued: 'Queued', preparing: 'Preparing…', uploading: 'Uploading…', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' },
     uploadTileFailed: 'Upload failed',
     uploadTileLinkFull: 'This link isn’t taking more uploads right now',
     uploadTileSwitchedOff: 'Memories is switched off here, so nothing can be added',
@@ -414,6 +421,7 @@ const en = {
     marks: {
       mark: 'Mark this photo — everyone in this space sees it',
       unmark: 'Remove your mark',
+      markedBy: 'Marked by nobody | Marked by one member | Marked by {count} members',
       filterLabel: 'Show marked photos',
       filter: {
         all: 'All',
@@ -464,11 +472,11 @@ const de: typeof en = {
     viewMap: 'Kartenansicht',
     deleteMemoryTitle: 'Erinnerung löschen',
     deleteChapterTitle: 'Kapitel löschen',
-    slugTaken: 'Ein Ordner oder eine Erinnerung mit ähnlichem Namen existiert hier bereits.',
+    slugTaken: 'Hier gibt es schon einen Ordner, eine Erinnerung oder eine Datei mit ähnlichem Namen.',
     meta: {
       conflict: 'Jemand anderes hat das inzwischen geändert. Jetzt steht dort diese Version — speichere erneut, um sie zu ersetzen.',
       unreadable:
-        'Die Angaben dieser Erinnerung (Datum, Ort, Titelbild) lassen sich nicht öffnen: Sie sind beschädigt oder wurden durch etwas ersetzt, das diese App nicht geschrieben hat. Sie lassen sich nicht ändern, deshalb wurde nichts gespeichert, und ein erneuter Versuch hilft nicht. Ihre Fotos sind davon nicht betroffen.',
+        'Die Angaben dieser Erinnerung (Datum, Ort, Cover) lassen sich nicht öffnen: Sie sind beschädigt oder wurden durch etwas ersetzt, das diese App nicht geschrieben hat. Sie lassen sich nicht ändern, deshalb wurde nichts gespeichert, und ein erneuter Versuch hilft nicht. Ihre Fotos sind davon nicht betroffen.',
     },
     // Wer dabei war (ADR 0083, uc.memory.participants): anonyme Mitglieds-IDs, in den Details der Erinnerung versiegelt; nur für Mitglieder.
     participants: {
@@ -584,7 +592,7 @@ const de: typeof en = {
       },
       remove: 'Entfernen',
       removeOwnTitle: 'Track entfernen?',
-      removeOwnMessage: 'Der Track wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
+      removeOwnMessage: 'Der Track wird endgültig gelöscht.',
       removeFailed: 'Der Track konnte nicht entfernt werden.',
       start: '{name}: Start',
       end: '{name}: Ende',
@@ -612,7 +620,7 @@ const de: typeof en = {
       downloadFailed: 'Der Titel konnte nicht heruntergeladen werden.',
       remove: 'Entfernen',
       removeOwnTitle: 'Titel entfernen?',
-      removeOwnMessage: 'Der Titel wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
+      removeOwnMessage: 'Der Titel wird endgültig gelöscht.',
       removeFailed: 'Der Titel konnte nicht entfernt werden.',
       play: 'Musik abspielen',
       stop: 'Musik beenden',
@@ -655,15 +663,17 @@ const de: typeof en = {
     trash: {
       title: 'Papierkorb',
       empty: 'Der Papierkorb ist leer.',
-      hint: 'Gelöschte Fotos bleiben 30 Tage hier, danach werden sie endgültig entfernt.',
+      until: 'Bis {date}',
+      kindTrack: 'GPX-Track',
+      kindMusic: 'Musiktitel',
       restore: 'Wiederherstellen',
-      movedToTrash: 'In den Papierkorb verschoben',
       purge: 'Endgültig löschen',
+      purgeRefused: 'Nicht endgültig gelöscht: {names}. {reason}',
       selected: '{selected} von {visible} ausgewählt',
       selectAllVisible: 'Alle auswählen',
       deselectAll: 'Alle abwählen',
       purgeConfirmTitle: 'Endgültig löschen?',
-      purgeConfirmBody: 'Dieses Foto wird endgültig gelöscht und kann nicht wiederhergestellt werden. | Diese {count} Fotos werden endgültig gelöscht und können nicht wiederhergestellt werden.',
+      purgeConfirmBody: 'Dieses Objekt wird endgültig gelöscht. | Diese {count} Objekte werden endgültig gelöscht.',
     },
     buckets: {
       title: 'Beiträge',
@@ -680,7 +690,7 @@ const de: typeof en = {
       bucketDialogRename: 'Bucket umbenennen',
       bucketName: 'Name',
       deleteBucketTitle: 'Bucket löschen?',
-      deleteBucketCopy: 'Das löscht den Bucket „{bucket}“. Seine Medien wandern zurück in dein Haupt-Bucket — nichts wird gelöscht. Gib den Namen ein, um fortzufahren.',
+      deleteBucketCopy: 'Das löscht den Bucket „{bucket}“. Seine Medien wandern zurück in dein Haupt-Bucket. Gib den Namen ein, um fortzufahren.',
       deleteBucketNameLabel: 'Bucket-Name zur Bestätigung',
       deleteBucketConfirm: 'Bucket löschen',
       move: 'Verschieben',
@@ -697,7 +707,6 @@ const de: typeof en = {
       restoreRefused: 'Nicht wiederhergestellt: {names}. {reason}',
       deleteRefusedReason: {
         gone: 'Nicht mehr in dieser Erinnerung, oder du hast keinen Zugriff mehr.',
-        scope_deleting: 'Dieser Bereich wird gelöscht.',
         blocked_by_operator: 'Von der Moderation gesperrt: Es kann gelöscht, aber nicht wiederhergestellt werden.',
         changed: 'Jemand anderes hat die Aufnahmezeit inzwischen geändert.',
         unreadable: 'Die Angaben lassen sich nicht öffnen und daher nicht ändern.',
@@ -710,6 +719,8 @@ const de: typeof en = {
       shiftRefused: 'Nicht verschoben: {names}. {reason}',
       dropTitle: 'In „{bucket}“ hochladen',
       dropCopy: 'Fotos oder Videos hier ablegen',
+      dropNotOwn: 'Deine Uploads landen in deinen eigenen Buckets. Wähle eines davon, um Fotos oder Videos dort abzulegen.',
+      dropNotMedia: '{count} Datei wurde nicht hinzugefügt: In eine Erinnerung kommen nur Fotos und Videos. | {count} Dateien wurden nicht hinzugefügt: In eine Erinnerung kommen nur Fotos und Videos.',
       saveFailed: 'Bucket konnte nicht gespeichert werden.',
       moveFailed: 'Medien konnten nicht verschoben werden.',
     },
@@ -719,7 +730,6 @@ const de: typeof en = {
     gallery: 'Erinnerungs-Galerie',
     upload: 'Hochladen',
     uploadRetry: 'Erneut versuchen',
-    uploadStatus: { queued: 'In Warteschlange', preparing: 'Wird vorbereitet …', uploading: 'Lädt hoch …', done: 'Fertig', failed: 'Fehlgeschlagen', cancelled: 'Abgebrochen' },
     uploadTileFailed: 'Upload fehlgeschlagen',
     uploadTileLinkFull: 'Dieser Link nimmt gerade keine Uploads mehr an',
     uploadTileSwitchedOff: 'Erinnerungen ist hier abgeschaltet, deshalb kann nichts dazukommen',
@@ -809,6 +819,7 @@ const de: typeof en = {
     marks: {
       mark: 'Dieses Foto markieren — alle in diesem Bereich sehen es',
       unmark: 'Deine Markierung entfernen',
+      markedBy: 'Von niemandem markiert | Von einem Mitglied markiert | Von {count} Mitgliedern markiert',
       filterLabel: 'Markierte Fotos anzeigen',
       filter: {
         all: 'Alle',

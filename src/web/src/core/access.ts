@@ -34,6 +34,8 @@ import { nodeContentKey } from './node/tree'
 import { displayNameOf, nodeById } from './node/browse'
 import { hashForNode } from './node/location'
 import { registry } from './applications/registry'
+import { treeFactsOf } from './node/treeRules'
+import type { TreeFactsHandle } from '@veyq/core-js/tree'
 
 /** A member of an unlocked scope. */
 export interface MemberAccess {
@@ -82,8 +84,13 @@ export interface GuestAccess {
    *  lost a race (`guestTreeContext`). */
   readonly fragmentKey: string
   /** The guest's identity for this link, asking the visitor's name first when it has none; null: the visitor declined.
-   *  The ONE naming flow of the page (core's), so no view asks for a name itself. */
-  requestGuest(): Promise<GuestIdentity | null>
+   *  The ONE naming flow of the page (core's), so no view asks for a name itself — asked at the write, never before
+   *  (ADR 0154 decision 1, inbox #1090). `make`: what the name makes, where a WRITE_ONLY link's page makes its own
+   *  identity (an uploader's own `K_up`: Depot's drop page, Memories' uploader) and keeps it as it needs; given, the
+   *  dialog asks whatever the device holds (the page asks only when it has no session it can write with), and resolves
+   *  with what `make` made (null: it made none — the dialog closes, the page says why). Absent: the link's own identity
+   *  under the share root's key, the device's session first. */
+  requestGuest(make?: (name: string) => Promise<GuestIdentity | null>): Promise<GuestIdentity | null>
   /** Re-resolve the link after a guest's write, so what it created lists with its key and name; resolves once `head`
    *  has been replaced (the shell's). */
   reload(): Promise<void>
@@ -137,6 +144,9 @@ export interface TreeSource<N extends SourceNode = SourceNode> {
   nameOf(id: string): string
   /** Whether `id` is a guest's identity folder or lies below one (null: the scope root, never). */
   inIdentityFolder(id: string | null): boolean
+  /** The tree as the platform's tree rules read it (`@veyq/core-js/tree`): one opaque handle per node list the session
+   *  reads, rebuilt when it replaces the list (`core/node/treeRules.ts`). */
+  facts(): TreeFactsHandle
   /** Where node `id` is (null: the root of this view): a member's fragment slug path, or a guest's `?node=<id>` with the
    *  `#k=` fragment kept. Every navigation goes through it. */
   linkTo(id: string | null): RouteLocationRaw
@@ -202,6 +212,7 @@ export function memberTreeSource(from: {
       return false
     },
     linkTo: (id) => ({ hash: hashForNode(from.nodes(), id, from.scope()) }),
+    facts: () => treeFactsOf(from.nodes()),
   }
 }
 
@@ -272,12 +283,20 @@ export function nodeRights(access: Access, at: RightsTarget): NodeRights {
 }
 
 /** What a level row's core default actions and a selection read (`LevelRow.standard`, `LevelRow.selection`), from ONE
- *  rights answer for THAT node - so a row's rename, move and delete and its part in a selection never disagree. */
-export function rowRightsOf(r: Pick<NodeRights, 'rename' | 'move' | 'delete'>): {
-  standard: { rename: boolean; move: boolean; delete: boolean }
+ *  rights answer for THAT node - so a row's rename, move and delete and its part in a selection never disagree. The row's
+ *  share (owner 2026-11-22: a row offers Share on every client, as the apps' rows did) is the header's: the links the answer
+ *  grants, offered where it grants any (`shareOfferOf`, `sharesAny` in `nodeHost.ts`). */
+export function rowRightsOf(
+  r: Pick<NodeRights, 'rename' | 'move' | 'delete'> & Partial<Pick<NodeRights, 'share' | 'shareContribute' | 'shareUpload'>>,
+): {
+  standard: { rename: boolean; move: boolean; delete: boolean; share?: { view: boolean; contribute: boolean; upload: boolean } }
   selection: { move: boolean; delete: boolean }
 } {
-  return { standard: { rename: r.rename, move: r.move, delete: r.delete }, selection: { move: r.move, delete: r.delete } }
+  const share = { view: !!r.share, contribute: !!r.shareContribute, upload: !!r.shareUpload }
+  return {
+    standard: { rename: r.rename, move: r.move, delete: r.delete, ...(share.view || share.contribute || share.upload ? { share } : {}) },
+    selection: { move: r.move, delete: r.delete },
+  }
 }
 
 /** What a level of core's own kind offers (core's `LevelView`: its toolbar, the folder's overview card, the folders

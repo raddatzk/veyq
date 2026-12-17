@@ -16,7 +16,8 @@ signatures, the chart, the git tag, the GitHub Release — stay in the workflow'
 
 **check** refuses unless every one of these holds, in this order (each refusal names what it saw):
 
-  1. **Exactly one draft release exists**, its tag is `snapshot-<major>.<minor>`, and its notes list nothing under
+  1. **Exactly one draft release of the server exists** (an app family's, on `<family>-v…`, is another line's, ADR
+     0165), its tag is `snapshot-<major>.<minor>`, and its notes list nothing under
      **Needs a note** (release_notes.py's heading for a pull request without a note — never published as it stands).
      Zero is nothing to promote; two or more would make the choice the workflow's.
   2. **The run's branch may release it**: `main` for the major `VERSION` holds there, `release/<major>.x` for its own.
@@ -79,6 +80,7 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+import app_family  # noqa: E402 — the shape of an app family's tag
 import snapshot  # noqa: E402 — the predicate type, the registry's read verdicts, an index's children
 
 IMAGES = ("veyq", "veyq-admin", "veyq-tools")
@@ -139,7 +141,8 @@ class Draft:
 
 
 def choose_draft(releases: list[dict]) -> Draft:
-    drafts = [r for r in releases if r.get("draft")]
+    # An app family's draft (`linux-v1.87`, ADR 0165) is app-release.yml's and no second draft here.
+    drafts = [r for r in releases if r.get("draft") and not app_family.TAG.match(str(r.get("tag_name") or ""))]
     if not drafts:
         raise Refused("there is no draft release. Save one in the release page on the `snapshot-<major>.<minor>` tag of "
                       "the snapshot to release, with its notes, then run this workflow.")

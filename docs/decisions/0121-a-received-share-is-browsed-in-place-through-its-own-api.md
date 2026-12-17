@@ -74,7 +74,9 @@ proxy through this instance would make it learn what each member reads.
    endpoints take no cookie and no bearer, the whole link is their capability
    ([ADR 0076](0076-a-guest-write-proves-it-holds-the-links-key.md)), and any HTTP client already reaches them; CORS only
    lets a browser do what `curl` does. The two pre-auth reads a foreign client needs, `/api/setup` and
-   `/api/moderation/key`, answer the same way at instance level. Everything else stays same-origin. As built
+   `/api/moderation/key`, answer the same way at instance level — the grant only: the capability list `/api/setup`
+   carries is the domain's tenant's (ADR 0088 decision 3), so a tenant that switched `.embeddable` off stays readable
+   and is refused `notEmbeddable` by its absence (inbox #1067). Everything else stays same-origin. As built
    (`ShareCrossOrigin`, a pre-matching filter ahead of `UndeclaredMethodFilter`; the app shell writes the headers):
    - **Only a guest's operations.** On those paths only the methods whose operation takes no bearer (`@PermitAll`, held
      to the contract's operations without `bearerAuth` by `ApiMethodIndexContractTest`) are offered; a curator's
@@ -84,6 +86,18 @@ proxy through this instance would make it learn what each member reads.
      gets. Only a served link, whose existence its own answer already shows, can differ by its tenant's switch.
    - **`Access-Control-Max-Age: 600`.** A switch turned off acts on the actual answer, which then carries no
      `Access-Control-Allow-Origin`, cached preflight or not; the age bounds only how long a method stays offered.
+   - **`Cache-Control: no-store` on every granted answer** (inbox #1068, built 2026-11-22). Without it the bullet above
+     did not hold: the resolve's `200` carries an `ETag` and nothing that forbids storing it, so a browser revalidates
+     it on the next plain request; switched off, the server answers `304` without a CORS header, but the browser checks
+     CORS on the stored response the `304` refreshes, whose `Access-Control-Allow-Origin: *` survives. Measured
+     2026-11-22 in headless Chrome: in the two-origin pass (two Vites as two origins over the dev backend, a throwaway
+     tenant's link kept as a bookmark on the other origin) a plain `fetch` of the resolve after the tenant switched
+     `.embeddable` off went out with the stored `If-None-Match`, came back `304` without any CORS header, and the page
+     read `200`; against a stand-in serving these headers the same held with and without a cached preflight, and with
+     `no-store` the browser asked unconditionally and refused the answer. The bookmark's page itself fell back
+     (`notEmbeddable`, from `/api/setup`, inbox #1067) — what read on was any script of the other origin.
+     `no-store`, not `no-cache` (a revalidated copy is the leak); a guest client's own `If-None-Match` (ADR 0081) is
+     answered to the script and keeps its `304`. Written by `CrossOrigin.writeTo`, so no granted path can miss it.
    - **Not covered:** an answer Vert.x writes before JAX-RS (a body over the request limit) carries no CORS header, and
      a preflight is not rate-limited (the limiters are post-matching); it costs the guest gate's reads.
 
@@ -99,9 +113,12 @@ proxy through this instance would make it learn what each member reads.
    falls back to ADR 0120's open, with one line saying why. Until a major 2 is released that window is this client's
    own major alone, so the built check — equality — is the rule's whole extent; the guest adapter for an older major
    is due with major 2 (ADR 0085 § Consequences). A write's own capability (`.contribute`) is the share's
-   server's to refuse, as on its page. As built (`core/sharing/shareInstance.ts`): `embeddability` is one pure function
+   server's to refuse, as on its page. As built (`core/sharing/shareInstance.ts` over the platform's `sharing/ShareInstance.kt`
+   `embedding` since 2026-11-22, ADR 0155 § The share links' slice — the reading the apps' open shares): `embeddability` is one pure function
    over what was read, its refusals `switchedOff`, `unreachable` (no answer, or no version or capability list),
-   `otherVersion`, `noLinks` and `notEmbeddable`; the fallback line names each but `switchedOff`. "No answer" is its own
+   `otherVersion`, `noLinks` and `notEmbeddable`; the fallback line names each but `switchedOff`. The setup read names
+   the switch of the tenant whose domain the link carries (`SetupHandler.state`; until 2026-11-22, inbox #1067, the
+   instance's alone, so a tenant's `.embeddable` off reached the page only through the share answers' missing CORS). "No answer" is its own
    unavailable (`ShareUnavailableError('unreachable')`, where the generated client got no HTTP response — the network,
    or a browser that withheld a cross-origin answer); every refusal stays `not_found`. The share page treats both alike;
    a bookmark's page whose resolve ends `unreachable` after the setup check passed (the link's tenant switched
@@ -155,8 +172,8 @@ proxy through this instance would make it learn what each member reads.
   the discovery of decision 4 as a veyq of this major is embedded. Then: (1) this client parses responses that server
   shapes — and seals, since it holds the link's key — and draws them with the rules every peer's content meets (the
   decrypted bytes decide the kind, text as text, no markup; a PDF through pdf.js within `PDF_MAX_PAGES` and its pixel
-  caps, `shared/pdf/pdfOptions.ts`; the image and video header parsers' own bounds, `shared/image/imageHeader.ts`,
-  `videoHeader.ts`). No byte cap of the client's own bounds a JSON answer or a chunk: the generated clients read a whole
+  caps, `shared/pdf/pdfOptions.ts`; the image and video header parsers' own bounds, the core's
+  `media/ImageHeader.kt` and `media/VideoHeader.kt` since ADR 0155's media headers' slice). No byte cap of the client's own bounds a JSON answer or a chunk: the generated clients read a whole
   body, the chunk reader a whole frame (`core/blob/readScheduler.ts`), so a hostile server can exhaust the tab's memory —
   a denial of service to that page, nothing more. (2) It follows the presigned URLs that server hands out to any `https`
   host: a `GET` with no credentials, its answer carrying nothing of this instance — tracking, not data. (3) That server

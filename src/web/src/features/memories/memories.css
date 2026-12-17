@@ -16,7 +16,15 @@
    `.veyq-create-card`'s columns, gap, height, padding and alignment); the lightbox's are listed in its section. Every
    other rule here styles an element no core sheet's rule of equal specificity reaches. The sheets after it (the PDF
    renderer's `shared/pdf/pdf.css`, reached through Depot, then `settings`, `dark`) were after it before too. Keep it so: a
-   new rule here that styles a core class's element compounds with that class. */
+   new rule here that styles a core class's element compounds with that class.
+
+   **Its components' own styles come AFTER every eager sheet** since the applications' pages load lazily (ADR 0079
+   Consequences): a page's scoped `<style>` (and Leaflet's, `pdf.css`) arrives with its chunk, after this sheet, `style.css`
+   and `dark.css`, where it used to sit before them all. So a scoped rule now wins a tie it used to lose. Measured at that
+   move (every lazy rule against every eager one of equal specificity on a class, tag or template element they share):
+   one tie changed - in the dark theme, the lightbox's delete button keeps its danger colour on hover
+   (`.lightbox-delete-button:hover`), which `.veyq-dark .veyq-icon-button:hover` used to override. A scoped rule that must
+   yield to a core one compounds less, not more. */
 
 .media-grid {
   position: relative;
@@ -783,6 +791,21 @@ a.lightbox-icon-button,
 
 .lightbox-icon-button.lightbox-delete-button:hover:not(:disabled) {
   background: var(--app-danger-soft);
+}
+
+/* The item mark (inbox #986): the tile's heart — filled in the favourite colour where the caller marked the item, the
+   count beside it wherever anyone did (the standing evidence that a mark is seen by the others, as on the tile). */
+.veyq-icon-button.lightbox-icon-button.lightbox-mark-button.has-count {
+  display: inline-flex;
+  gap: 0.3rem;
+  width: auto;
+  min-width: 44px;
+  padding: 0 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lightbox-mark-button.is-marked {
+  color: var(--app-favorite);
 }
 
 .veyq-icon-button.lightbox-delete-button:disabled {

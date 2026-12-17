@@ -8,8 +8,11 @@ cr-workflows-split-pipeline-callers): `checks.yml` is the pipeline — every pus
 or `release/<major>.x` STAGES its images (`kind == 'stage'`); `publish.yml` runs no pipeline and builds nothing, and
 signs and names what the publishable commit's wholly green Checks push run staged
 (`needs.checks-run.outputs.kind == 'snapshot'`). "The file" below is both files' jobs read together, each job answering to its own file's gate; what is one file's
-says so. What the split holds besides: no job of a pull request's run writes (`build`, the one job with `packages:
-write`, runs on a push alone; `build-local` is its matrix and steps for a pull request); no job of checks.yml asks for
+says so. What the split holds besides: no job of a pull request's run writes (`build` and `apps-stage`, the two jobs
+with `packages: write`, run on a push alone; `build-local` is `build`'s matrix and steps for a pull request); ORAS
+writes in checks.yml from `apps-stage` alone, pushes `veyq-apps:build-<sha>-<platform>` and nothing else, and that
+job checks out nothing, so its token meets no code of the commit (the desktop apps' packages, ADR 0139 decision 10); no
+job of checks.yml asks for
 `id-token`; `snapshot`, `snapshot-tag` and `checks-run` are publish.yml's own (keyless signing names the file holding
 the signing job); publish.yml calls no workflow, builds nothing, downloads artifacts only from the run `checks-run`
 verified, runs `scripts/snapshot.py checks-run` (exactly `contents: read`, `actions: read`) before its snapshot and
@@ -115,7 +118,8 @@ manifests, the image signatures, the predicates and the tag each name it.
      hold exactly — `check` contents write (draft listing) and packages read, `promote` packages and id-token write,
      `publish` contents write, `channels` packages write, `refused` contents write, `archive` (a call of `archive.yml`
      alone, assertion 18) packages and id-token write; `promote` needs `check`, `publish` both, `channels` and `archive`
-     run only once `publish` says published — `archive` handed exactly that release's tag — `refused` never after it. No step builds (a build-push
+     run only once `publish` says published — `archive` handed exactly that release's tag — `refused` never after it and
+     whenever any job before publication failed. No step builds (a build-push
      action, `docker build`, `buildx build`, a Gradle or pnpm run); only `publish` and `refused` write to the repository
      or a GitHub Release; `<major>` and `latest` are named in `channels` alone. `publish` publishes the draft in one
      step (`draft=false`), after it verifies the files against `veyqctl`'s own identity (`scripts/promote.py
@@ -155,7 +159,7 @@ manifests, the image signatures, the predicates and the tag each name it.
  18. **Every signature names an identity this guard knows, and the archive's names nothing else** (ADR 0091 decision
      6). Keyless signing names the workflow file that holds the signing job, so every file under `.github/workflows/`
      with a job that runs `cosign sign`, `sign-blob`, `attest` or `attest-blob` is one of `SIGNING_WORKFLOWS` —
-     publish.yml (the snapshot), release.yml (the release), archive.yml (the archive) — and each listed file signs; a job
+     publish.yml (the snapshot), release.yml (the release), app-release.yml (an app's), archive.yml (the archive) — and each listed file signs; a job
      that calls a workflow (`uses:`) and hands it `id-token: write` calls a listed one (it signs under the called file's
      name). The archive identity — `scripts/archive_backup.py`'s `IDENTITY_REGEXP`, with GitHub's issuer, the one
      `archive.yml` verifies its signature against and lane L3 will pin — accepts `archive.yml` on every branch assertion
@@ -169,6 +173,21 @@ manifests, the image signatures, the predicates and the tag each name it.
      from the scripts that state them) and name the archive (`archive_backup.py publish`) once each and in that order;
      it signs with publish.yml's cosign, installed before; and its check and archive steps hand the run's ref.
      Assertions 15 and 16 read it as they read release.yml.
+ 19. **The apps' packages go the images' way to the snapshot, and one workflow releases them** (ADR 0139 decisions 7, 10
+     and 12, ADR 0165 decisions 4 and 5). `apps-stage` stages exactly what checks.yml's `version` job counted with
+     `scripts/app_family.py stage`; the snapshot runs `snapshot.py staged` and `check-unpublished` with `--apps`, names
+     each package `<version>-SNAPSHOT-<platform>` and `sha-<commit>-<platform>` by the digest the Checks run kept and
+     signs it by that digest; the weekly retention covers `veyq-apps`. release.yml names no app package. `app-release.yml`
+     is dispatched only, with the one choice `family` of the families that have a package, in a concurrency group per
+     family, under `permissions: {}`, its six jobs holding exactly what they write; it builds nothing, sets no `v…` tag
+     and never GitHub's latest release, writes the manifest before any name and signs it with every file it lists,
+     verifies them under the identity `scripts/app_release.py` states, and publishes last; `site/`'s *Verify it yourself*
+     gives that same identity. Every job that runs ORAS installs the one pin (`ORAS_VERSION`, `ORAS_SHA256`) checked
+     against its hash first. The environment `msix-signing` is named by `msix-sign` alone, which runs only for a release
+     with an MSIX, on Windows, uses no action but checkout and the artifact actions, and signs in one step running
+     `scripts/msix_sign.py sign` that receives exactly `MSIX_PFX_BASE64` and `MSIX_PFX_PASSWORD` through its env; nothing
+     else in any workflow names them, and no step puts a secret on its command line. What a release refuses is
+     `scripts/app_release_selftest.py`'s, what the signing refuses `scripts/msix_sign_selftest.py`'s.
   8. **The chart is the snapshot's third artifact** (ADR 0064). The refuse step checks `--image` for every published
      image (the build matrix) AND `--chart charts/<name>` (`Chart.yaml`'s `name`) under the workflow's own registry; the
      step that runs `helm package` sets `--version` and `--app-version` to the tree-derived version's `-SNAPSHOT`
@@ -304,7 +323,15 @@ writes; Publish builds nothing, downloads only from the run it verified and chec
 write. No incident: each new hold was bitten once (a stage dropped from the gate, the snapshot ungated from
 `checks-run`, `packages: write` on `build-local`, `build` on every event, a write in a job a pull request runs, a
 build or a pipeline call in Publish, an artifact from another run, the staged-bytes check dropped or moved after a
-write, the version step staging a pull request, a tag pushed by git, a Helm pin that drifts).
+write, the version step staging a pull request, a tag pushed by git, a Helm pin that drifts). The desktop apps' stage
+(cr-desktop-app-packaging phase 5, 2026-11-13) came with no incident either; each of its holds was bitten once:
+`packages: write` on a build job, `apps-stage` on every event, a checkout in it, an ORAS push from another job, another
+package pushed, the push step ungated (red on `oras login`, which the write pattern now names), no push at all.
+Assertion 19 came with the release side of the packages (cr-desktop-app-packaging phase 6, 2026-11-13), no incident;
+each hold was bitten once, in a copy of the tree of its own: the environment dropped from `msix-sign`, a signer secret
+in another job's env, another action in `msix-sign`, a secret on a command line, `msix-sign` off Windows or widened
+to `packages: read`, `refused` not reading its failure, an ORAS pin that differs, ORAS run unverified, the snapshot's
+`staged` without `--apps`, one snapshot name only, the retention without `veyq-apps`.
 
 The publishable commit's hold was bought by a live defect (2026-11-08, Publish run 42484798393): main's HEAD
 `3ae1ae01c` and its parent changed only `site/**` and `docs/**`, which checks.yml's push filter ignores, so HEAD had no
@@ -313,7 +340,7 @@ the newest tested ancestor, and the hold keeps a later edit from naming HEAD aga
 
 Assertion 18 came with the backup archive (cr-stack-lane-l3-backup-archive phase 1, 2026-11-27), no incident: it
 added a third file that signs, and nothing held which files sign at all — a fourth one would have signed under an
-identity no verification pins, and an archive identity one character too wide (`(archive|release)\.yml`) would let an
+identity no verification pins, and an archive identity one character too wide (`(archive|release)\\.yml`) would let an
 archive verify as a release, or a release as an archive. Each of its holds was bitten once: a new workflow that signs,
 archive.yml's entry dropped from the list, that widened identity, the tag set before the signature, release.yml's
 `archive` ungated from the publication, and the archive run without the run's ref.
@@ -435,6 +462,7 @@ registry (`ghcr.io`) is a constant here. And it cannot see whether an operator r
 from __future__ import annotations
 
 import ast
+import json
 import pathlib
 import re
 import shlex
@@ -497,6 +525,9 @@ DRAFT_IF = ("!cancelled() && github.ref_name == 'main' && needs.checks-run.outpu
 REFUSE_STEP, TAG_STEP = "assert-snapshot-unpublished", "snapshot-tag"
 STAGED_STEP = "assert-staged"  # publish.yml's check that the bytes are the Checks run's (scripts/snapshot.py staged)
 BUILD_JOB, LOCAL_BUILD_JOB = "build", "build-local"
+# The desktop apps' packages (ADR 0139 decision 10): staged as OCI artifacts under this package by this job alone.
+APPS_STAGE_JOB, APPS_PACKAGE = "apps-stage", "veyq-apps"
+ORAS_WRITE = re.compile(r"\boras\s+(?:push|login|tag|attach|cp|copy|manifest\s+push|blob\s+push)\b")
 # The stack lanes' orchestrators: assertion 10 finds each lane's job by what it runs, never by the job's name, and
 # assertion 13 reads its legs from the matrix key named here (lane L1's domains, lane L2's starting releases).
 LANE_ORCHESTRATORS = {"L1": ("scripts/run_stack_e2e.py", "domain"), "L2": ("scripts/run_stack_upgrade.py", "leg"),
@@ -526,6 +557,7 @@ VERIFY_PAGE = ROOT / "site/src/content/docs/run/verify-a-release.md"
 # not — they are the chart's `home:` (assertion 7), so a move of the repository changes that one line and this guard
 # names every line that must follow it (`veyqctl`'s constant, the Run page's commands, the chart's image defaults).
 RELEASE_WORKFLOW = ".github/workflows/release.yml"
+APP_RELEASE_WORKFLOW = ".github/workflows/app-release.yml"  # an app family's release (ADR 0165), assertion 19
 # The workflow whose keyless signature says "archive" (ADR 0091 decision 6; assertion 18), and the identity it signs
 # under: string constants of scripts/archive_backup.py, where lane L3 reads them, read here without importing it.
 ARCHIVE_SCRIPT = ROOT / "scripts/archive_backup.py"
@@ -580,7 +612,7 @@ PUBLISHES = "needs.checks-run.outputs.kind == 'snapshot'"
 # transparency log, and an attestation to the registry.
 REGISTRY_WRITE_RUN = re.compile(
     r"\b(?:helm\s+push|helm\s+registry\s+login|cosign\s+sign|cosign\s+attest|imagetools\s+create|docker\s+push|docker\s+login"
-    r"|git\s+push|oras\s+push|gh\s+release\s+(?:create|upload|edit|delete|delete-asset))\b"
+    r"|git\s+push|oras\s+(?:push|login|tag|attach|cp|copy)|gh\s+release\s+(?:create|upload|edit|delete|delete-asset))\b"
     r"|\bgh\s+api\b[^\n]*\bgit/refs\b"
 )
 # A write to the repository's refs: a `git push`, or a ref created or moved through the REST API (`gh api … git/refs`),
@@ -1346,6 +1378,14 @@ if workflow_doc:
     # — never a pull request, never a local run. The set is derived from what the steps DO — a login or build-push
     # action, or a `run:` that pushes, logs in, signs or attests — never listed, so a write added to any job is held
     # without anyone remembering to add it here. A job answers to its own file's gate (gate_of).
+    # A login that can write nothing is none: the job's own permissions, stated on it, grant no write, and the password
+    # is its own token — `flatpak` reads our private copy of the runtimes in a pull request too (ADR 0139 decision 2).
+    def read_only_login(job: dict, step: dict) -> bool:
+        perms = job.get("permissions")
+        password = re.sub(r"\s", "", str((step.get("with") or {}).get("password") or ""))
+        return isinstance(perms, dict) and all(str(v) in ("read", "none") for v in perms.values()) \
+            and password in ("${{secrets.GITHUB_TOKEN}}", "${{github.token}}")
+
     registry_writes = 0
     for job_name, job in sorted(jobs.items()):
         if not isinstance(job, dict) or job_name == RETENTION_JOB:
@@ -1355,7 +1395,7 @@ if workflow_doc:
         for step in job_steps(workflow_doc, job_name):
             uses = str(step.get("uses") or "")
             writes = []
-            if uses.startswith("docker/login-action@"):
+            if uses.startswith("docker/login-action@") and not read_only_login(job, step):
                 writes.append("logs in to a registry")
             if uses.startswith("docker/build-push-action@"):
                 push = (step.get("with") or {}).get("push")
@@ -1389,14 +1429,45 @@ if workflow_doc:
         writes = sorted(k for k, v in (perms or {}).items() if v == "write") if isinstance(perms, dict) else \
             (["write-all"] if perms == "write-all" else [])
         push_only = " ".join(str(job.get("if") or "").split()) == "github.event_name == 'push'"
-        if name == BUILD_JOB:
+        if name in (BUILD_JOB, APPS_STAGE_JOB):
             if writes != ["packages"] or not push_only:
-                fail(f"{rel_of(CHECKS)}: `{BUILD_JOB}` holds {writes or 'no write'} on `if: {job.get('if')}` — it is the "
-                     f"one job with a write, `packages`, and runs on a push alone, so a pull request's run can write "
-                     f"nothing")
+                fail(f"{rel_of(CHECKS)}: `{name}` holds {writes or 'no write'} on `if: {job.get('if')}` — it is one of "
+                     f"the two jobs with a write, `packages`, and runs on a push alone, so a pull request's run can "
+                     f"write nothing")
         elif writes:
             fail(f"{rel_of(CHECKS)}: job `{name}` holds `{', '.join(writes)}: write` — no job of checks.yml but the "
-                 f"push-only `{BUILD_JOB}` may write; a pull request runs every other one")
+                 f"push-only `{BUILD_JOB}` and `{APPS_STAGE_JOB}` may write; a pull request runs every other one")
+    # The desktop apps' packages (ADR 0139 decision 10): ORAS writes in checks.yml from the push-only `apps-stage`
+    # alone, and only `veyq-apps` there; that job takes the packages the build jobs made as artifacts and checks out
+    # nothing, so the token that can write meets no code of the commit (the build jobs, which run it, hold none).
+    apps_stage = (checks_doc.get("jobs") or {}).get(APPS_STAGE_JOB)
+    if not isinstance(apps_stage, dict):
+        fail(f"{rel_of(CHECKS)} has no `{APPS_STAGE_JOB}` job — nothing stages the desktop apps' packages for the "
+             f"snapshot (ADR 0139 decision 10)")
+    else:
+        for step in job_steps(checks_doc, APPS_STAGE_JOB):
+            if str(step.get("uses") or "").startswith("actions/checkout@"):
+                fail(f"{rel_of(CHECKS)}: `{APPS_STAGE_JOB}` checks out the repository — it holds `packages: write`, "
+                     f"so it runs no code of the commit; it takes the packages as the build jobs' artifacts")
+    apps_pushes = 0
+    for name in sorted(CHECKS_JOBS):
+        for step in job_steps(checks_doc, name):
+            body = str(step.get("run") or "")
+            if not ORAS_WRITE.search(body):
+                continue
+            if name != APPS_STAGE_JOB:
+                fail(f"{rel_of(CHECKS)}: job `{name}`, step `{step.get('name')}` writes with ORAS — only "
+                     f"`{APPS_STAGE_JOB}` stages the desktop apps' packages")
+                continue
+            for line in body.splitlines():
+                if re.search(r"\boras\s+push\b", line):
+                    apps_pushes += 1
+                    if f"/{APPS_PACKAGE}:build-" not in line:
+                        fail(f"{rel_of(CHECKS)}: `{APPS_STAGE_JOB}` pushes `{line.strip()}` — it stages "
+                             f"`{APPS_PACKAGE}:build-<sha>-<platform>` and nothing else")
+    if isinstance(apps_stage, dict) and apps_pushes == 0:
+        fail(f"{rel_of(CHECKS)}: `{APPS_STAGE_JOB}` runs no `oras push` of `{APPS_PACKAGE}` this guard recognises — "
+             f"the desktop apps' packages would never be staged, and this check would hold NOTHING")
     local = (checks_doc.get("jobs") or {}).get(LOCAL_BUILD_JOB) or {}
     build = (checks_doc.get("jobs") or {}).get(BUILD_JOB) or {}
     if " ".join(str(local.get("if") or "").split()) != "github.event_name == 'pull_request'" \
@@ -2407,6 +2478,10 @@ else:
     refused_if = " ".join(str((rjobs.get("refused") or {}).get("if") or "").split())
     if "needs.publish.outputs.published != 'true'" not in refused_if:
         fail(f"{RELEASE_WORKFLOW}: `refused` runs on `{refused_if}` — it puts a draft back, so never after publication")
+    for job in ("check", "promote", "publish"):
+        if f"needs.{job}.result == 'failure'" not in refused_if:
+            fail(f"{RELEASE_WORKFLOW}: `refused` does not run when `{job}` failed (`{refused_if}`) — a promotion that "
+                 f"stops there would leave the draft without a word of why")
 
     for job in rjobs:
         for step in rsteps(job):
@@ -2514,21 +2589,24 @@ else:
     if len(set(helm_pins.values())) != 1 or None in next(iter(helm_pins.values())):
         fail(f"the Helm pin differs between {helm_pins} — the chart a release packages is the snapshot's Helm's, and the "
              f"chart check's (a caller's workflow-level env does not reach the pipeline, so each file states it)")
-    # And oras, the archive's OCI client: archive.yml writes the archive with it, checks.yml's lane L3 reads it — one pin.
+    # And oras, the archive's OCI client: archive.yml writes the archive with it, checks.yml's lane L3 reads it — one pin,
+    # the one the apps' packages are staged, named and released with too (assertion 19, which reads each job's).
     oras_pins = {}
-    for path in (ROOT / (ARCHIVE_WORKFLOW_FILE or ".github/workflows/archive.yml"), CHECKS):
+    for path in (ROOT / (ARCHIVE_WORKFLOW_FILE or ".github/workflows/archive.yml"), CHECKS, WORKFLOW,
+                 ROOT / APP_RELEASE_WORKFLOW):
         env = (yaml.safe_load(path.read_text()) or {}).get("env") or {} if path.is_file() else {}
         oras_pins[rel_of(path)] = (env.get("ORAS_VERSION"), env.get("ORAS_SHA256"))
     if len(set(oras_pins.values())) != 1 or None in next(iter(oras_pins.values())):
         fail(f"the oras pin differs between {oras_pins} — lane L3 reads the archive with the oras archive.yml wrote it "
-             f"with, each file stating it (pin_follow.py oras rewrites both)")
+             f"with, each file stating it (pin_follow.py oras rewrites them all)")
     release_summary = (f"; {RELEASE_WORKFLOW} is started by hand only, in group `veyq-release`, its {len(RELEASE_JOBS)} "
                        f"jobs each holding only what they write, builds nothing, moves the channels after publishing "
                        f"and publishes last")
 
-# Only the release identity's file writes a GitHub Release (assertion 7: what it signs is what verifies).
+# Only the release identities' files write a GitHub Release (what each signs is what verifies; assertion 19 holds
+# app-release.yml's writes).
 for other in sorted(WORKFLOW.parent.glob("*.y*ml")):
-    if other.relative_to(ROOT).as_posix() == RELEASE_WORKFLOW:
+    if other.relative_to(ROOT).as_posix() in (RELEASE_WORKFLOW, APP_RELEASE_WORKFLOW):
         continue
     for number, line in enumerate(other.read_text().splitlines(), 1):
         if other == WORKFLOW and DRAFT_WRITE.match(line):
@@ -2539,13 +2617,15 @@ for other in sorted(WORKFLOW.parent.glob("*.y*ml")):
 
 # ---- 18. every signature names an identity this guard knows, and the archive's names nothing else ----------------
 # Keyless signing names the workflow file that holds the signing job, so each file that signs IS an identity: publish.yml
-# the snapshot's, release.yml the release's (assertion 7), archive.yml the archive's (ADR 0091 decision 6). A fourth file
+# the snapshot's, release.yml the release's (assertion 7), app-release.yml an app's (assertion 19), archive.yml the
+# archive's (ADR 0091 decision 6). A further file
 # that signs is an identity nothing verifies against and nobody decided on; and a listed one that no longer signs is a
 # stale entry. A job that calls another workflow (`uses:`) signs under the CALLED file's name (`job_workflow_ref`), so it
 # may hold `id-token: write` only to hand it to a listed one.
 SIGNING_WORKFLOWS = {
     rel_of(WORKFLOW): "the snapshot identity (scripts/promote.py's, assertion 13)",
     RELEASE_WORKFLOW: "the release identity (veyqctl's and the Run page's, assertion 7)",
+    APP_RELEASE_WORKFLOW: "the app release identity (scripts/app_release.py's, assertion 19)",
     ARCHIVE_WORKFLOW_FILE or ".github/workflows/archive.yml": "the archive identity (scripts/archive_backup.py's)",
 }
 SIGNS = re.compile(r"\bcosign\s+(?:sign|sign-blob|attest|attest-blob)\b")
@@ -2724,10 +2804,12 @@ def can_write(permissions: object) -> bool:
 held_installs = 0
 requirement_files: set[str] = set()
 RELEASE_PATH = ROOT / RELEASE_WORKFLOW
+APP_RELEASE_PATH = ROOT / APP_RELEASE_WORKFLOW
 ARCHIVE_PATH = ROOT / (ARCHIVE_WORKFLOW_FILE or ".github/workflows/archive.yml")
 for wf_path, wf_doc, every_job in (
         (WORKFLOW, publish_doc, False), (CHECKS, checks_doc, False),
         (RELEASE_PATH, yaml.safe_load(RELEASE_PATH.read_text()) or {} if RELEASE_PATH.is_file() else {}, True),
+        (APP_RELEASE_PATH, yaml.safe_load(APP_RELEASE_PATH.read_text()) or {} if APP_RELEASE_PATH.is_file() else {}, True),
         (ARCHIVE_PATH, yaml.safe_load(ARCHIVE_PATH.read_text()) or {} if ARCHIVE_PATH.is_file() else {}, True)):
     if not wf_doc:
         continue
@@ -2785,6 +2867,7 @@ STATUS_FUNCTION = re.compile(r"\b(?:always|cancelled|failure|success)\s*\(\s*\)"
 gates_checked = 0
 for wf_path, wf_doc in ((WORKFLOW, publish_doc), (CHECKS, checks_doc),
                        (RELEASE_PATH, yaml.safe_load(RELEASE_PATH.read_text()) or {} if RELEASE_PATH.is_file() else {}),
+                       (APP_RELEASE_PATH, yaml.safe_load(APP_RELEASE_PATH.read_text()) or {} if APP_RELEASE_PATH.is_file() else {}),
                        (ARCHIVE_PATH, yaml.safe_load(ARCHIVE_PATH.read_text()) or {} if ARCHIVE_PATH.is_file() else {})):
     wf_jobs = wf_doc.get("jobs") or {}
 
@@ -2823,6 +2906,8 @@ for wf_path, wf_doc in ((WORKFLOW, publish_doc), (CHECKS, checks_doc),
             )
             continue
         for need in risky:
+            if wf_path == APP_RELEASE_PATH and name == "refused":
+                continue  # it runs BECAUSE a job failed, and others are skipped behind that one (assertion 19 holds it)
             if wf_path == WORKFLOW and name == DRAFT_JOB and need == SNAPSHOT_TAG_JOB and condition == DRAFT_IF:
                 continue  # its pinned gate: a skipped `snapshot-tag` is accepted only with `kind == 'none'` (DRAFT_IF)
             if (f"needs.{need}.result == 'success'" not in terms
@@ -3008,6 +3093,233 @@ if workflow_doc and checks_doc and version_match:
     except (ValueError, KeyError) as e:
         fail(f"a caller's concurrency group cannot be evaluated here: {e}")
 
+# ---- 19. the apps' packages: staged and signed as the snapshot's, released by app-release.yml alone ---------------------
+# ADR 0139 decisions 7, 10 and 12, ADR 0165 decisions 4 and 5. What `apps-stage` pushes (assertion 3) is what a snapshot
+# names and signs and an app release promotes: the packages src/mobile/families.json names, at the versions checks.yml's
+# version job counts. `app-release.yml` is the app release identity (scripts/app_release.py states it), so what it may do
+# is held job by job, as release.yml's is by assertion 14, and release.yml touches no app package. ORAS is one pin
+# everywhere, checked by its SHA-256 before a job runs it. The MSIX's signer — a PFX and its password — is the secret of
+# the environment `msix-signing`, which `msix-sign` alone names, for Windows alone.
+apps_summary = ""
+import app_family  # noqa: E402 - the families and their packages
+import app_release  # noqa: E402 - the identity an app's release is signed with
+ORAS_PIN = ("ORAS_VERSION", "ORAS_SHA256")
+SIGNING_ENVIRONMENT, SIGNING_JOB = "msix-signing", "msix-sign"
+SIGNING_SECRETS = {"MSIX_PFX_BASE64", "MSIX_PFX_PASSWORD"}
+SIGNING_ACTIONS = {"actions/checkout", "actions/download-artifact", "actions/upload-artifact"}
+APP_RELEASE_FILE = ROOT / APP_RELEASE_WORKFLOW
+app_doc = (yaml.safe_load(APP_RELEASE_FILE.read_text()) or {}) if APP_RELEASE_FILE.is_file() else {}
+app_jobs = app_doc.get("jobs") or {}
+families_doc = json.loads((ROOT / app_family.FILE).read_text(encoding="utf-8"))
+app_platforms = app_family.platforms(families_doc)
+
+
+def run_of(doc: dict, job: str) -> str:
+    return "\n".join(str(s.get("run") or "") for s in job_steps(doc, job)).replace("\\\n", " ")
+
+
+# Staged by what the version job counted: `apps-stage` checks out nothing, so the list reaches it as that job's output.
+version_outputs = ((checks_doc.get("jobs") or {}).get(VERSION_JOB) or {}).get("outputs") or {}
+counted_by = re.fullmatch(r"\$\{\{ steps\.([\w-]+)\.outputs\.apps \}\}", str(version_outputs.get("apps") or ""))
+counting = step_by_id(checks_doc, VERSION_JOB, counted_by.group(1)) if counted_by else None
+if not counting or "python3 scripts/app_family.py stage" not in str(counting.get("run") or ""):
+    fail(f"{rel_of(CHECKS)}: `{VERSION_JOB}`'s output `apps` is not what `scripts/app_family.py stage` printed — the "
+         f"packages would be staged under versions nobody counted (ADR 0165 decision 3)")
+stagers = [s for s in job_steps(checks_doc, APPS_STAGE_JOB) if "oras push" in str(s.get("run") or "")]
+if len(stagers) != 1 or (stagers[0].get("env") or {}).get("PACKAGES") != f"${{{{ needs.{VERSION_JOB}.outputs.apps }}}}" \
+        or 'done <<< "$PACKAGES"' not in str(stagers[0].get("run")) \
+        or '"$found" != "$wanted"' not in str(stagers[0].get("run")):
+    fail(f"{rel_of(CHECKS)}: `{APPS_STAGE_JOB}` does not stage exactly the packages `{VERSION_JOB}` counted (its env "
+         f"`PACKAGES`, read into the wanted list the found files must equal)")
+snapshot_runs = run_of(publish_doc, PUBLISH_JOB)
+for command in ("scripts/snapshot.py staged", "scripts/snapshot.py check-unpublished"):
+    line = next((l for l in snapshot_runs.splitlines() if command in l), "")
+    if "--apps " not in line:
+        fail(f"{rel_of(WORKFLOW)}: `{PUBLISH_JOB}` runs `{command}` without `--apps` — the app packages would be named "
+             f"without their staging checked, or over a name another run took")
+snapshot_apps = [s for s in job_steps(publish_doc, PUBLISH_JOB) if "veyq-apps" in str(s.get("run") or "")]
+apps_run = "\n".join(str(s.get("run") or "") for s in snapshot_apps)
+if not (re.search(r'\boras\s+tag\s+"\$\{REGISTRY\}/veyq-apps@\$\{digest\}"\s+"\$\{VERSION\}-SNAPSHOT-\$\{platform\}"\s+'
+                  r'"sha-\$\{COMMIT\}-\$\{platform\}"', apps_run)
+        and re.search(r'\bcosign\s+sign\s+--yes\s+"\$\{REGISTRY\}/veyq-apps@\$\{digest\}"', apps_run)
+        and "app-digests" in apps_run):
+    fail(f"{rel_of(WORKFLOW)}: `{PUBLISH_JOB}` does not name each staged app package `<version>-SNAPSHOT-<platform>` "
+         f"and `sha-<commit>-<platform>` by the digest `apps-stage` kept, and sign it by that digest")
+if "--image veyq-apps" not in run_of(publish_doc, RETENTION_JOB):
+    fail(f"{rel_of(WORKFLOW)}: `{RETENTION_JOB}` does not cover `veyq-apps` — its staging packages would pile up")
+
+# The server's release knows no app: an app's line is its own (ADR 0165 decision 4).
+if re.search(r"veyq-apps|\boras\b|\.msix\b|\.flatpak\b", (ROOT / RELEASE_WORKFLOW).read_text() if (ROOT / RELEASE_WORKFLOW).is_file() else ""):
+    fail(f"{RELEASE_WORKFLOW} names an app package or ORAS — the apps are released by {APP_RELEASE_WORKFLOW} alone, under "
+         f"their own version and identity (ADR 0165 decision 4)")
+
+# The app release: started by hand for one family that has packages, each job holding only what it writes.
+APP_RELEASE_JOBS = {
+    "check": {"contents": "write", "packages": "read"},
+    "pull": {"packages": "read"},
+    SIGNING_JOB: {"contents": "read"},
+    "sign": {"contents": "read", "packages": "write", "id-token": "write"},
+    "publish": {"contents": "write"},
+    "refused": {"contents": "write"},
+}
+if app_release.WORKFLOW != APP_RELEASE_WORKFLOW:
+    fail(f"scripts/app_release.py's WORKFLOW is `{app_release.WORKFLOW}`, not `{APP_RELEASE_WORKFLOW}` — the identity it "
+         f"states names a file that does not sign")
+app_triggers = app_doc.get("on", app_doc.get(True)) or {}
+app_inputs = ((app_triggers.get("workflow_dispatch") or {}) if isinstance(app_triggers, dict) else {}).get("inputs") or {}
+releasable = sorted(f for f, entry in families_doc["families"].items() if entry["packages"])
+if set(app_triggers) != {"workflow_dispatch"} or set(app_inputs) != {"family"} \
+        or app_inputs["family"].get("type") != "choice" or app_inputs["family"].get("required") is not True \
+        or sorted(app_inputs["family"].get("options") or []) != releasable:
+    fail(f"{APP_RELEASE_WORKFLOW} is not started by `workflow_dispatch` alone with the one required choice `family` of "
+         f"{releasable}, the families with a package ({app_family.FILE}) — it takes {sorted(map(str, app_triggers))}, {app_inputs}")
+app_concurrency = app_doc.get("concurrency") or {}
+if app_concurrency != {"group": "veyq-app-release-${{ inputs.family }}", "cancel-in-progress": False}:
+    fail(f"{APP_RELEASE_WORKFLOW}'s concurrency is {app_concurrency} — one group per family, never cancelled: in a group "
+         f"shared with another line a third run would cancel the waiting one")
+if app_doc.get("permissions") != {}:
+    fail(f"{APP_RELEASE_WORKFLOW} grants {app_doc.get('permissions')} to every job — `permissions: {{}}`, each job its own")
+if {n: (j or {}).get("permissions") for n, j in app_jobs.items()} != APP_RELEASE_JOBS:
+    fail(f"{APP_RELEASE_WORKFLOW}'s jobs hold { {n: (j or {}).get('permissions') for n, j in app_jobs.items()} }, not exactly "
+         f"{APP_RELEASE_JOBS} — each job holds only what it writes")
+
+
+def app_needs(job: str) -> set[str]:
+    raw = (app_jobs.get(job) or {}).get("needs") or []
+    return {raw} if isinstance(raw, str) else {str(n) for n in raw}
+
+
+for job, needed in (("pull", {"check"}), (SIGNING_JOB, {"check", "pull"}), ("sign", {"check", "pull", SIGNING_JOB}),
+                    ("publish", {"check", "sign"}), ("refused", {"check", "pull", SIGNING_JOB, "sign", "publish"})):
+    if app_needs(job) != needed:
+        fail(f"{APP_RELEASE_WORKFLOW}: job `{job}` needs {sorted(app_needs(job))}, not {sorted(needed)} — the order is "
+             f"check, pull, the MSIX signed, sign, publish; `refused` reads every one")
+app_refused_if = " ".join(str((app_jobs.get("refused") or {}).get("if") or "").split())
+if "needs.publish.outputs.published != 'true'" not in app_refused_if or any(
+        f"needs.{job}.result == 'failure'" not in app_refused_if for job in APP_RELEASE_JOBS if job != "refused"):
+    fail(f"{APP_RELEASE_WORKFLOW}: `refused` runs on `{app_refused_if}` — after any job before publication failed, and never "
+         f"after it")
+app_text = APP_RELEASE_FILE.read_text() if APP_RELEASE_FILE.is_file() else ""
+if "@refs/heads" in app_text or "@refs/tags" in app_text:
+    fail(f"{APP_RELEASE_WORKFLOW} states a certificate identity of its own — scripts/app_release.py states it")
+if "scripts/app_release.py check" not in run_of(app_doc, "check"):
+    fail(f"{APP_RELEASE_WORKFLOW}: `check` does not run `scripts/app_release.py check` — nothing decides the release")
+for job in app_jobs:
+    steps = job_steps(app_doc, job)
+    for s in steps:
+        run = str(s.get("run") or "")
+        if str(s.get("uses") or "").startswith("docker/build-push-action") or BUILD_RUN.search(run):
+            fail(f"{APP_RELEASE_WORKFLOW}: job `{job}`, step `{s.get('name')}` builds — an app release is the tested bytes")
+        if job not in ("publish", "refused") and (RELEASE_WRITE.search(run) or GIT_PUSH.search(run)):
+            fail(f"{APP_RELEASE_WORKFLOW}: job `{job}`, step `{s.get('name')}` writes to the repository or a GitHub Release — "
+                 f"only `publish` (and `refused`, taking the tag back) does")
+        if re.search(r"refs/tags/v|\bmake_latest=(?!false\b)", run):
+            fail(f"{APP_RELEASE_WORKFLOW}: job `{job}`, step `{s.get('name')}` sets a `v…` tag or GitHub's latest release — "
+                 f"both are the server's alone: an install of `veyqctl` reads them (ADR 0165 decision 4)")
+        pushed = re.search(r"\boras\s+(?:push|attach|cp|copy|manifest\s+push|blob\s+push|manifest\s+delete)\b", run)
+        if pushed or (re.search(r"\boras\s+tag\b", run) and job != "sign"):
+            fail(f"{APP_RELEASE_WORKFLOW}: job `{job}`, step `{s.get('name')}` writes with ORAS — a release only names what "
+                 f"the snapshot holds (`oras tag`, in `sign`)")
+    installs = [i for i, s in enumerate(steps) if str(s.get("uses") or "").startswith(COSIGN_INSTALLER)]
+    cosigns = [i for i, s in enumerate(steps) if COSIGN_RUN.search(str(s.get("run") or "").replace("\\\n", " "))
+               or "app_release.py check" in str(s.get("run") or "")]
+    if cosigns and (not installs or min(installs) > min(cosigns)):
+        fail(f"{APP_RELEASE_WORKFLOW}: job `{job}` runs cosign before installing the pinned one")
+    for i in installs:
+        if str((steps[i].get("with") or {}).get("cosign-release")) != signing_cosign:
+            fail(f"{APP_RELEASE_WORKFLOW}: job `{job}` installs cosign {(steps[i].get('with') or {}).get('cosign-release')}, "
+                 f"`{rel_of(WORKFLOW)}` signs with {signing_cosign} — one cosign signs veyq (inbox #474)")
+# The manifest before any name, every file signed after it; publication last, beside nothing that writes after.
+sign_at = {k: [i for i, s in enumerate(job_steps(app_doc, "sign")) if re.search(p, str(s.get("run") or ""))] for k, p in (
+    ("manifest", r"scripts/app_release\.py manifest\b"), ("name", r"\boras\s+tag\b"), ("blobs", r"\bcosign\s+sign-blob\b"))}
+if any(len(v) != 1 for v in sign_at.values()) or not sign_at["manifest"] < sign_at["name"] < sign_at["blobs"] \
+        or "for name in manifest.json $(jq -r '.files | keys[]' manifest.json)" not in run_of(app_doc, "sign"):
+    fail(f"{APP_RELEASE_WORKFLOW}: `sign` does not write the manifest, then name the packages, then sign the manifest and "
+         f"every file it lists, once each ({sign_at})")
+app_at = {k: [i for i, s in enumerate(job_steps(app_doc, "publish")) if re.search(p, str(s.get("run") or "").replace("\\\n", " "))]
+          for k, p in (("verify", r"scripts/app_release\.py identity\b[\s\S]*\bcosign\s+verify-blob\b"),
+                       ("tag", r"--raw-field \"ref=refs/tags/\$\{TAG\}\""), ("upload", r"\bgh\s+release\s+upload\b"),
+                       ("publish", r"-F\s+draft=false\b[\s\S]*make_latest=false\b"))}
+app_order = [app_at[k] for k in ("verify", "tag", "upload", "publish")]
+if any(len(v) != 1 for v in app_order) or app_order != sorted(app_order) \
+        or app_at["publish"][0] != len(job_steps(app_doc, "publish")) - 1:
+    fail(f"{APP_RELEASE_WORKFLOW}: `publish` does not verify the files under the app release identity, set the tag, attach "
+         f"the files and publish with `make_latest=false`, once each, in that order and publication last ({app_at})")
+
+# ORAS: one pin, verified before it runs.
+pins: dict[str, tuple] = {}
+for path, doc in ((CHECKS, checks_doc), (WORKFLOW, publish_doc), (APP_RELEASE_FILE, app_doc)):
+    for job_name, job in (doc.get("jobs") or {}).items():
+        if not isinstance(job, dict):
+            continue
+        steps = [s for s in job.get("steps") or [] if isinstance(s, dict)]
+        runs_oras = [i for i, s in enumerate(steps) if re.search(r"\boras\s+\w", str(s.get("run") or "").replace(
+            '"${RUNNER_TEMP}/oras/oras"', "oras"))]
+        if not runs_oras:
+            continue
+        envs = [job.get("env") or {}] + [s.get("env") or {} for s in steps] + [doc.get("env") or {}]
+        pin = next(((e.get(ORAS_PIN[0]), e.get(ORAS_PIN[1])) for e in envs if ORAS_PIN[0] in e), (None, None))
+        pins[f"{rel_of(path)}:{job_name}"] = pin
+        installs = [i for i, s in enumerate(steps) if "${ORAS_SHA256}" in str(s.get("run") or "")
+                    and re.search(r"sha256sum\s+(?:-c|--check)", str(s.get("run") or ""))]
+        if not installs or min(installs) > min(runs_oras):
+            fail(f"{rel_of(path)}: job `{job_name}` runs ORAS before installing the pinned tarball checked against "
+                 f"`ORAS_SHA256`")
+if len(set(pins.values())) != 1 or None in next(iter(pins.values()), (None,)):
+    fail(f"the ORAS pin differs, or a job that runs it states none: {pins} — one ORAS stages, names and releases the "
+         f"app packages (ADR 0139 decision 10), each copy checked against the same SHA-256")
+# The MSIX's signer: one environment, one job, for Windows alone, its secrets in that job's signing step's env only.
+sign_job = app_jobs.get(SIGNING_JOB) or {}
+if str(sign_job.get("if") or "") != "needs.check.outputs.msix == 'true'":
+    fail(f"{APP_RELEASE_WORKFLOW}: `{SIGNING_JOB}` runs on `{sign_job.get('if')}` — only a release that carries an MSIX "
+         f"touches the signer's environment")
+if not str(sign_job.get("runs-on") or "").startswith("windows-"):
+    fail(f"{APP_RELEASE_WORKFLOW}: `{SIGNING_JOB}` runs on `{sign_job.get('runs-on')}` — signtool signs on Windows")
+sign_steps = [s for s in sign_job.get("steps") or [] if isinstance(s, dict)]
+for s in sign_steps:
+    uses = str(s.get("uses") or "").split("@", 1)[0]
+    if uses and uses not in SIGNING_ACTIONS:
+        fail(f"{APP_RELEASE_WORKFLOW}: `{SIGNING_JOB}` uses `{uses}` — the job that holds the signing key runs no action but "
+             f"{sorted(SIGNING_ACTIONS)}")
+signing_steps = [s for s in sign_steps if "scripts/msix_sign.py sign" in str(s.get("run") or "")]
+secret_env = {k for s in signing_steps for k, v in (s.get("env") or {}).items() if "secrets." in str(v)}
+used = {m for s in signing_steps for v in (s.get("env") or {}).values() for m in re.findall(r"secrets\.(\w+)", str(v))}
+if len(signing_steps) != 1 or used != SIGNING_SECRETS or len(secret_env) != len(SIGNING_SECRETS):
+    fail(f"{APP_RELEASE_WORKFLOW}: `{SIGNING_JOB}` does not sign in one step running `scripts/msix_sign.py sign` that "
+         f"receives exactly {sorted(SIGNING_SECRETS)} through its env (it receives {sorted(used)})")
+for path in sorted(WORKFLOW.parent.glob("*.y*ml")):
+    # the very document whose signing step is exempt below, so that exemption is by identity
+    doc = app_doc if path == APP_RELEASE_FILE else yaml.safe_load(path.read_text()) or {}
+    for name, job in (doc.get("jobs") or {}).items():
+        env_name = (job or {}).get("environment")
+        env_name = env_name.get("name") if isinstance(env_name, dict) else env_name
+        is_signer = path == APP_RELEASE_FILE and name == SIGNING_JOB
+        if is_signer != (env_name == SIGNING_ENVIRONMENT) or (
+                env_name and not is_signer and path in (APP_RELEASE_FILE, ROOT / RELEASE_WORKFLOW)):
+            fail(f"{rel_of(path)}: job `{name}` names the environment `{env_name}` — `{SIGNING_ENVIRONMENT}`, whose secrets "
+                 f"are the MSIX's signer, is `{APP_RELEASE_WORKFLOW}`'s `{SIGNING_JOB}`'s alone, and no other job of a "
+                 f"release names one")
+        steps = [s for s in (job or {}).get("steps") or [] if isinstance(s, dict)]
+        for s in steps:
+            if "${{ secrets." in str(s.get("run") or ""):
+                fail(f"{rel_of(path)}: job `{name}`, step `{s.get('name')}` puts a secret on its command line")
+        # the job as a whole — its env, its `with:`s, every step — but the one signing step
+        rest = {**(job or {}), "steps": [s for s in steps if not any(s is signing for signing in signing_steps)]}
+        if re.search(r"MSIX_PFX", yaml.safe_dump(rest)):
+            fail(f"{rel_of(path)}: job `{name}` names the MSIX signer's secrets outside `{SIGNING_JOB}`'s signing step — "
+                 f"only that step receives them")
+# The page a person checks a package by pins the very identity that signs it, and never the server's.
+APP_PAGE = ROOT / "site/src/content/docs/security/verify-it-yourself.md"
+if upstream is not None:
+    stated = app_release.identity(f"{upstream.group(1)}/{upstream.group(2)}")
+    if stated not in (APP_PAGE.read_text(encoding="utf-8") if APP_PAGE.is_file() else ""):
+        fail(f"{rel_of(APP_PAGE)} does not give `{stated}`, the identity scripts/app_release.py states, as a package's "
+             f"`--certificate-identity-regexp`")
+apps_summary = (f"; the app packages ({', '.join(app_platforms)}) are staged at their family's version, signed by digest "
+                f"and released by {APP_RELEASE_WORKFLOW} alone ({', '.join(releasable)}), one ORAS pin "
+                f"({next(iter(pins.values()), ('?',))[0]}) checked by its hash, and the MSIX's signer reaches "
+                f"`{SIGNING_JOB}` alone through `{SIGNING_ENVIRONMENT}`")
+
 if not written_tags and not errors:
     # A guard that checked nothing and a guard whose subject is sound report the same green.
     fail(
@@ -3034,5 +3346,5 @@ print(
     f"the {len(recipe_assets)} recipe file(s) the derivation names ({', '.join(recipe_assets)}), {written_tags} written-down image "
     f"tag(s) name a shape the pipeline emits, and the production stack names its own project "
     f"(`name: {prod_project}`) with nothing in durable state instructing the flag it replaced{verify_summary}"
-    f"{release_summary}{archive_summary}{pip_summary}{publish_summary}"
+    f"{release_summary}{archive_summary}{pip_summary}{publish_summary}{apps_summary}"
 )

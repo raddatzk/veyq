@@ -11,6 +11,8 @@ sources:
   - docs/features/sharing/use-cases/uc.sharing.share-uploader.md
   - docs/features/admin/use-cases/uc.admin.privacy-notice.md
   - docs/features/expenses/use-cases/uc.expenses.exchange-rates.md
+  - docs/features/memory/use-cases/uc.memory.place.md
+  - docs/decisions/0143-the-apps-draw-a-memorys-places-and-maps-mapkit-on-apple-the-cores-raster-map-elsewhere-one-consent-per-device.md
 ---
 
 **In einem Satz:** veyq ist **Ende-zu-Ende-verschlüsselt** — deine Fotos, Videos, Tagebuchtexte und
@@ -71,16 +73,18 @@ Datenschutzerklärung deines Servers nennt beide, und wer ihn betreibt, kann sie
 ### Ein neues Passwort prüfen
 
 Wenn du ein Passwort wählst — beim Einrichten eines Servers, beim Beitreten zu einem Bereich, beim Ändern deines
-Passworts oder nach einem Zurücksetzen —, gleicht veyq es mit Passwörtern aus bekannten Datenlecks ab. Das
-passiert **von selbst**, sobald du das Passwortfeld verlässt, und noch einmal beim Bestätigen, wenn du das
-Passwort seitdem geändert hast. Solange du noch tippst, wird nie geprüft.
+Passworts, beim Absichern deines Kontos mit einem neuen oder nach einem Zurücksetzen; in der veyq-App die beiden
+mittleren —, gleicht veyq es mit Passwörtern aus bekannten Datenlecks ab. Das passiert **von selbst**, sobald du das
+Passwortfeld verlässt, und noch einmal beim Bestätigen, wenn du das Passwort seitdem geändert hast. Solange du noch
+tippst, wird nie geprüft.
 
 **Was dein Gerät verlässt:** die ersten **5 Zeichen eines daraus berechneten Hashwerts** — einer Art
 Fingerabdruck des Passworts, nie das Passwort selbst — **direkt von deinem Gerät** an den kostenlosen Dienst *Have I Been
 Pwned*, nicht über unseren Server. Die Antwort enthält Hunderte Fingerabdrücke, die genauso anfangen, und dein Gerät
 sucht den des Passworts selbst darin.
 
-**Was dieser Dienst trotzdem erfährt:** Dein Browser teilt ihm mit, von welcher Seite die Frage kommt. *Have I
+**Was dieser Dienst trotzdem erfährt:** Dein Browser teilt ihm mit, von welcher Seite die Frage kommt, und die App
+nennt ihm deinen veyq-Server genauso. *Have I
 Been Pwned* (und das Netzwerkunternehmen davor) erfährt also, dass jemand unter deiner Internetadresse diesen
 veyq-Server nutzt und gerade ein Passwort wählt — nicht, wer du bist, und nicht das Passwort.
 
@@ -102,6 +106,25 @@ heute jemand eine Ausgabe in einer anderen Währung einträgt.
 
 Auch die Person, der dein Bereich gehört, kann das abschalten. Dann, oder wenn die Kurse nicht geladen werden können,
 gibst du den Kurs selbst ein; ein gespeicherter Kurs ändert sich nie.
+
+## Karten, nur wenn du sie einschaltest
+
+Auch eine Karte und der Name eines Orts brauchen Hilfe von außen, aber nichts wird verschickt, bevor du die
+**Kartendienste** einschaltest ([Den Ort festlegen](/de/memories/set-the-location/#kartendienste)). Dann lädt dein Gerät
+die Kartenbilder für den Ausschnitt, den du ansiehst, und schickt den Punkt eines Orts an einen Dienst, der ihn benennt
+— **direkt von deinem Gerät**, nie über den Server. Diese Dienste erfahren diesen Ausschnitt oder diesen Punkt, deine
+Internetadresse und welchen veyq-Server du nutzt; nie, welche Erinnerung es ist, wessen, oder wohin ein Track von dir
+führt: Fotos und Tracks werden auf deinem Gerät in die Karte gezeichnet.
+
+**Auf einem iPhone, iPad oder Mac zeigt die veyq-App Karten von Apple Maps** (Apple Inc., USA) statt vom
+Kartenanbieter deines Servers. Apple sieht dann den Kartenausschnitt, den du ansiehst, und die IP-Adresse deines Geräts.
+Die App nennt Apple Maps, wenn sie dich bittet, die Kartendienste einzuschalten, und die Datenschutzhinweise deines
+Servers nennen es auch. Ortsnamen kommen weiter vom Dienst für Ortsnamen deines Servers.
+
+**In der veyq-App unter Android, Windows und Linux bleiben die Kartenbilder, die du angesehen hast, auf deinem Gerät**,
+versiegelt wie alles, was die App offline aufbewahrt, damit sie beim nächsten Mal nicht neu geladen werden. Sie zählen
+zum Speicherlimit der App, verschwinden mit **Cache leeren** und wenn du die Kartendienste ausschaltest. Ohne Verbindung
+zeigt die App gar keine Karte, ein aufbewahrtes Kartenbild wird also nie offline gezeigt.
 
 ## Wenn du teilst
 

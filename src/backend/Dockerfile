@@ -3,6 +3,28 @@
 # building `file: Dockerfile`, it just never fired on a non-main branch. Ported to today's tree; every delta
 # from the recovered original is commented below.
 
+# --- the Kotlin core for JavaScript ------------------------------------------------------------------------
+# The web's search is the Kotlin core's (ADR 0155 decision 6): `@veyq/core-js`'s `dist/` is Gradle's output, never
+# committed, so it is compiled here and copied into the web's stage below. On the backend's JDK image (one image, one
+# version: validate_image_pins.py): the core's `jvmToolchain(21)` binds only its JVM compilations, and only
+# `:composition:jsPackage` runs — no JVM compile, no Android SDK, no Kotlin/Native and none of Kotlin's own Node, Yarn or npm
+# (src/mobile/build.gradle.kts refuses a build that reaches one). Python runs the core's two generators (theme, words).
+FROM eclipse-temurin:25-jdk-jammy@sha256:43d6f1775a0660b561c1c42edfdf8538a89672a040961acb3730c3ccc53c53de AS core-js-build
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 \
+    && rm -rf /var/lib/apt/lists/*
+# What the core's build reads outside src/mobile/: the API specs it generates its client from, the platform's major,
+# the web's theme tokens and the WebP encoder's pin (a declared input), and the two scripts the theme generator imports
+# (where the surfaces live, and the contrast guard's token reader).
+COPY scripts/repo_layout.py scripts/validate_web_contrast.py /repo/scripts/
+COPY contracts/api /repo/contracts/api
+COPY VERSION /repo/VERSION
+COPY src/web/src/styles/base.css /repo/src/web/src/styles/base.css
+COPY src/web/webp-encoder/libwebp.pin /repo/src/web/webp-encoder/libwebp.pin
+COPY src/mobile /repo/src/mobile
+WORKDIR /repo/src/mobile
+RUN ./gradlew --no-daemon --console=plain -q :composition:jsPackage
+
 # --- web -------------------------------------------------------------------------------------------------
 # Was `frontend/` — the surface is `src/web/` since the greenfield reset.
 FROM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS frontend-build
@@ -34,6 +56,9 @@ COPY scripts/verify_openapi_generator_jar.mjs scripts/openapi_generator_jar.sha2
 # build step), and pnpm links it into node_modules at install time, so the sources have to be there already.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml /repo/
 COPY src/packages/crypto /repo/src/packages/crypto
+# `@veyq/core-js` the same way, with the compiled `dist/` from the stage above (`.dockerignore` keeps any host copy out).
+COPY src/packages/core-js /repo/src/packages/core-js
+COPY --from=core-js-build /repo/src/packages/core-js/dist /repo/src/packages/core-js/dist
 # openapitools.json travels with the manifest: `prepare` runs generate:api during the install, and both the JAR
 # verifier and the generator read the pinned version from it (without it the verifier fails the install).
 COPY src/web/package.json src/web/openapitools.json ./
@@ -209,7 +234,7 @@ COPY --from=image-prep /prep/opt/veyq/image-commands.jar /opt/veyq/image-command
 COPY --from=backend-build-jvm --chown=10001:10001 /repo/src/backend/build/quarkus-app /work/quarkus-app
 # The AGPL travels with the object code it covers (§4/§6): a pulled image is a conveyed copy. The same path in
 # both images, beside the notices of every jar in /work/quarkus-app/lib (buildSrc's ThirdPartyLicenses) and of every
-# package the web bundle carries (vite.config.ts's licence file, each with its source - ExifReader is MPL-2.0, §3.2).
+# package the web bundle carries (vite.config.ts's licence file, each with its source, as MPL-2.0 §3.2 asks of a copyleft one).
 # The app also serves that file, at /third-party-licenses.txt; the copy here is for a recipient who never starts it.
 # The MariaDB driver (LGPL-2.1) stays a jar of its own in lib/main, which is what lets a recipient replace it.
 COPY LICENSE NOTICE /usr/share/licenses/veyq/

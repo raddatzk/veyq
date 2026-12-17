@@ -20,6 +20,7 @@ holds no surface's build, and no task aggregates their checks — each still pro
 | Task | Runs |
 |---|---|
 | `infra:up` · `infra:down` · `infra:wipe` | the compose lines below with `--profile s3 --profile mail` (`up -d`, then waiting on MariaDB's healthcheck) · `down` · `down -v` — **wipe deletes the dev database and every blob** |
+| `infra:lan` | `scripts/lan_tunnel.py`, in the foreground until Ctrl+C: LAN mode's door opened to the home network (only with `veyq.lanHost`, § [LAN mode](#lan-mode-a-real-device-on-the-home-network)) |
 | `web:bootstrap` | `pnpm install` in `src/web/` — the workspace install — then `pnpm run generate:api`, which regenerates web's API client (the install's `prepare` does so only when the install changed something) |
 | `admin:bootstrap` | `pnpm install` in `src/admin-web/` — the same workspace install — then `pnpm run generate:api` for admin-web's API client |
 | `site:bootstrap` | `pnpm install` in `site/` (outside the workspace) |
@@ -27,6 +28,8 @@ holds no surface's build, and no task aggregates their checks — each still pro
 | `backend:seed` | `pnpm run bootstrap:user` in `src/web/` ([§ Seeding](#seeding-the-local-dev-principal)) |
 | `backend:build` · `web:build` · `admin:build` · `site:build` | `quarkusBuild` (no tests) · `pnpm run build` in each |
 | `backend:image` · `admin:image` | `docker build` of `src/backend/Dockerfile` (the app image, web's SPA baked in) · of `src/admin-web/Dockerfile`, context the repo root as CI builds them; both tagged `local`, a tag no publish emits, so it is never one to deploy |
+| `linux:build` · `linux:run` · `linux:coreTest` · `linux:bridge` | the Linux app's `src/mobile/linux/run.py` verbs `build` · `run` · `test` · `bridge` ([`src/mobile/CLAUDE.md`](../src/mobile/CLAUDE.md) § Prove your work): the Kotlin cross-compiled by `src/mobile/`'s own Gradle wrapper, cargo and the app in its Fedora 44 image (Docker); `run` serves the app under Broadway at `http://127.0.0.1:8095` |
+| `windows:build` · `windows:run` · `windows:coreTest` · `windows:bridge` | the Windows app's `src/mobile/windows/run.py` verbs `build` · `run` · `test` · `bridge` (the same § Prove your work): the Kotlin cross-compiled here, the rest on a Windows host over ssh (`VEYQ_WINDOWS_SSH`, the test VM by default); `run` starts the app in that host's logged-on session and holds the tunnel to the dev backend until it is stopped. `run.py drive` and `register` have no task |
 
 A cold start is `infra:up` → `backend:run` → `web:run` (and `admin:run` for first-run setup) → `backend:seed`, then
 browse `veyq.localhost:8081`. `backend:run` does not start the infra on its own: a backend restart should not touch
@@ -34,8 +37,13 @@ compose. Its hot reload reaches every module of the backend (ADR 0079): a change
 `src/backend/apps/memories` or `src/backend/apps/depot` is recompiled and restarts the app on the next HTTP request — measured
 2026-10-20 through this launcher from a worktree, one source edit per module, each answered by Quarkus' "Restarting
 quarkus due to changes in …" naming that module's classes. A verb without a surface selects every surface's — `./gradlew bootstrap`, `./gradlew build`; a bare
-`./gradlew run` selects all four `run`s, which run one after another and so block on the first unless `--parallel`
-is given (`backend:run web:run --parallel` ran both, measured).
+`./gradlew run` selects all five `run`s, which run one after another and so block on the first unless `--parallel`
+is given (`backend:run web:run --parallel` ran both, measured). So **a bare `./gradlew build` also builds the Linux
+and the Windows app: it starts Docker and cargo, and reaches the Windows host over ssh** beside the other surfaces'
+builds (`./gradlew -q build --dry-run` lists `:admin:build`, `:backend:build`, `:linux:build`, `:site:build`, `:web:build`
+and `:windows:build`, measured 2026-11-11) — the owner's decision of 2026-11-10 for Linux, which Windows' build
+follows, not a caveat; one surface's build is `<surface>:build`. A new surface's verbs are named against
+the rule above, not after its own script's: `run.py test` is `linux:coreTest`, since no task is named `test`.
 
 `./gradlew tasks --all --group veyq` lists every task with its description; without `--all`, Gradle folds the
 same verb across projects into one row (`run`, `build`, … with one surface's description), so it is no task list.
@@ -61,6 +69,10 @@ presigned URLs for (`http://veyq.localhost:<webPort>`), `veyq.backendPort` / `ve
 web's and admin-web's proxy targets and `backend:seed`'s bases. Ports do not separate the data: both instances run
 on the one dev database and bucket, so a branch's schema meets the other checkout's backend (inbox #456).
 
+**A real device on the home network** takes `veyq.lanHost` (and `veyq.lanPort`, default 18081) the same way:
+`infra:up` then adds the `lan` profile's door, `backend:run` signs presigned URLs for it, and `infra:lan` opens it
+to the network until Ctrl+C — § [LAN mode](#lan-mode-a-real-device-on-the-home-network).
+
 **A database and a store of its own** take a stack of their own: a copy of `docker/docker-compose.yml` kept outside
 the repository, with `mariadb` and `garage` only, other `container_name`s, volumes and host ports (beside it a copy of
 `garage.toml`), started as its own project (`docker compose -p <name> -f <copy> up -d`, removed with `down -v`); the
@@ -71,7 +83,7 @@ start sets the bucket up, as on the shared stack; seed it with `bootstrap:user` 
 
 ## Compose profiles
 
-Docker Compose for the local dev dependencies. Three profiles:
+Docker Compose for the local dev dependencies. Four profiles:
 
 - **default** — `mariadb`: the persistent dev database (prod-parity for `quarkusDev`). The test suites use
   in-memory H2 and need none of this.
@@ -82,6 +94,8 @@ Docker Compose for the local dev dependencies. Three profiles:
   **`scripts/run_web_e2e.py` always brings it up**: a member invite travels by mail only
   ([ADR 0055](../docs/decisions/0055-mail-is-a-precondition-not-a-capability.md) §2), so every web e2e suite
   reads this mailbox.
+- **`lan`** (opt-in, the launcher's `veyq.lanHost`) — `traefik-lan`: the narrowed door a real device on the home
+  network reaches through `scripts/lan_tunnel.py`, § [LAN mode](#lan-mode-a-real-device-on-the-home-network) below.
 
 **Every port is published on `127.0.0.1` only.** The stack's credentials are throwaways that are public with the
 repository, so a port on every interface (Compose's default) would let anyone on the same network into the dev
@@ -159,6 +173,63 @@ socket. It forwards `/<bucket>/…` **without stripping the prefix** and **prese
 stripPrefix or host rewrite would break the signature). Entry is `http://localhost:18080`; sign presigned URLs
 for that public endpoint via `veyq.bundled-store.public-endpoint=http://localhost:18080` (CORS-free, ADR 0013 §4).
 (The backend + web are added behind Traefik in a fuller deployment; this profile routes only the bucket path.)
+
+## LAN mode (a real device on the home network)
+
+A real Apple TV, phone or tablet reaches the dev instance through none of its usual names: `veyq.localhost` resolves to
+the device itself, and the backend and Vite listen on `127.0.0.1` alone. LAN mode gives such a device one door, for a
+session on a real device only:
+
+- **The door is `traefik-lan`** (`--profile lan`, [`traefik-lan/routes.yml`](docker/traefik-lan/routes.yml)), on
+  `127.0.0.1:18082` like every port of the stack: `/api/` to the dev backend on the host (`host.docker.internal`, the
+  backend still on loopback) and, of `/blobs/`, an object's `GET`, `HEAD` and `PUT` to Garage, the Host passed on;
+  everything else `404`. The store's dev key is public with the repository, so that narrowing is what keeps a request
+  signed with it from the network from listing the bucket, deleting or starting a multipart upload; reading or replacing
+  an object needs its random key. What stays open while the door is: anyone on the network who reads this repository can
+  write new objects into the dev bucket.
+- **The network reaches it only through the tunnel**, [`scripts/lan_tunnel.py`](../scripts/lan_tunnel.py)
+  (`./gradlew infra:lan`): it listens on every interface at `veyq.lanPort` (default 18081) and hands each connection to
+  the door byte for byte, filtering nothing itself. It runs in the foreground only, so the opening is always a process
+  someone started and sees: Ctrl+C, a closed terminal or a reboot closes it, and no compose file publishes a port beyond
+  loopback (`validate_compose_posture.py` assertion 7 holds unchanged). It logs no connection. Nothing else opens:
+  the backend is never bound to `0.0.0.0`, because its admin listener (the Server-Owner operations, ADR 0065) binds to
+  the same host as the API (`AdminListener`), and Vite stays on loopback with its source and its dev credentials
+  (`/__dev/seed-credentials`). Measured 2026-12-02 through the tunnel at the `.local` name: `/api/setup` 200;
+  `/q/dev-ui/`, `GET /blobs/` (with and without `list-type`), `DELETE` and `POST ?uploads` on an object 404; an object's
+  `GET`, `HEAD`, `PUT` 403 (Garage, unsigned); from the Mac's LAN address the door's 18082, the backend's 8080 and the
+  admin's 8090 unreachable, and 18081 too once the tunnel stopped.
+- **The name is the Mac's Bonjour name**, `scutil --get LocalHostName` lower-cased with `.local` — a device resolves
+  it by mDNS, nothing to set up on the network, and it is a tenant domain the contract takes (an IP literal is not).
+- **The tenant is a second one on that name**: the backend picks the tenant from the Host, and a tenant has one
+  domain. `VEYQ_SEED_TENANT` births it for the principal (`src/mobile/CLAUDE.md`, `DevSecondTenantTest`), seeded *at
+  the door* so its origin is the door's: a tenant's origin is its domain at the sign-in's port. It starts empty, and
+  the web cannot fill it — plain http on a `.local` origin is no secure context, so the browser offers no WebCrypto
+  there; the app suite's live cases fill it, pointed at the door (`VEYQ_LIVE=http://<name>.local:18081`).
+- **The store's endpoint follows the door.** `backend:run` signs presigned URLs for `http://<lanHost>:<lanPort>` while
+  `veyq.lanHost` is set. There is one endpoint, so meanwhile the browser at `veyq.localhost` loads no blob (its origin
+  is not the signed one): restart `backend:run` without the property to have it back.
+- **The apps take it in a debug build only.** App Transport Security allows plain http to `*.localhost` in every Apple
+  build; a Debug build's Info.plist also gets `NSAllowsLocalNetworking` (a build step of `project.yml`), so `.local` names
+  load over http — a release build keeps ATS. A server is typed with its scheme, `http://<name>.local:18081`: a bare
+  host other than `*.localhost` is https (`SessionModel.origin`).
+
+```sh
+# once per machine: the name, kept for every task of this checkout (or -P on each call)
+echo "veyq.lanHost=$(scutil --get LocalHostName | tr A-Z a-z).local" >> local.properties
+./gradlew infra:up            # + traefik-lan, on loopback
+./gradlew backend:run         # signs blobs for the door
+./gradlew infra:lan           # opens it to the network, until Ctrl+C
+# the LAN tenant, through the door (from src/mobile; VEYQ_ENV_FILE=<main checkout>/.run/.env from a worktree)
+VEYQ_LIVE=http://<name>.local:18081 VEYQ_SEED_TENANT="<name>.local|TV im LAN" ./gradlew :core:jvmTest --tests '*DevSecondTenantTest*' --rerun
+```
+
+Then point the device at `http://<name>.local:18081` (an Apple debug build: `VEYQ_DEV_SERVER` in its scheme, or
+`devlogin.py` with `VEYQ_DEV_SERVER`). Measured 2026-12-02 on the tvOS 27.2 and iOS 27.2 simulators against this Mac:
+the TV signed in by QR through the door, read the tenant's Pot and drew a Memory's tiles from blobs fetched through it.
+Measured on a real device too, 2026-12-02: an Apple TV 4K (3rd generation, tvOS 27.2.1) on the same network ran the debug build at `http://macbook-pro-von-kevin.local:18081` and signed in by QR through the door; tvOS asked for no local-network access. Linux's
+Docker reaches a loopback-bound backend through `host-gateway` only where the backend listens on the bridge — not
+measured. `infra:down` takes `traefik-lan` down with the rest. The chart has no
+dev stack, so LAN mode has no counterpart there: a cluster is reached by its own ingress.
 
 ## Mail (test mailbox, `--profile mail`)
 
@@ -260,7 +331,40 @@ gh workflow run publish.yml --ref main               # the tip's snapshot now, a
   Major `0` is pre-release: it exercises the whole path and promises no upgrade path.
 - **The packages must be pullable.** The first publish creates `veyq`, `veyq-admin`, `veyq-tools` and `charts/veyq` under the
   owner's GHCR packages. Make all four public, or every operator needs registry credentials — and the chart has no
-  `imagePullSecrets` value, so public is the state it supports.
+  `imagePullSecrets` value, so public is the state it supports. `veyq-apps` (the desktop apps' packages, created by the
+  first Checks push that stages them) need not be public: a person takes a package from its release, and only the
+  repository's own workflows read it, which a package their token created grants (remembered from GHCR's defaults,
+  not measured — the first publish shows it).
+- **The desktop app's Windows signer** (built, never run: [ADR 0139](../docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md)
+  decisions 7 and 12). `app-release.yml`'s `msix-sign` job signs the staged MSIX on Windows with **the project's own
+  self-signed certificate, subject `CN=veyq`** (the owner, 2026-11-13), and refuses unless the payload and the block
+  map are unchanged and the signer is the certificate committed as `src/mobile/windows/veyq.cer`
+  (`scripts/msix_sign.py`). Until that file exists, a Windows release is refused at `check`, by name, before it writes
+  anything. **Setting it up — the owner's, once, before the first Windows release:**
+  1. Make the certificate on a Windows machine you trust, its key exportable, valid as long as released packages
+     should install (the signature carries no timestamp, so a package installs only while its certificate is valid):
+     ```powershell
+     $c = New-SelfSignedCertificate -Type Custom -Subject 'CN=veyq' -FriendlyName 'veyq release signing' `
+       -KeyUsage DigitalSignature -KeyExportPolicy Exportable -KeyAlgorithm RSA -KeyLength 3072 -CertStoreLocation Cert:\CurrentUser\My `
+       -NotAfter (Get-Date).AddYears(5) -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+     Export-PfxCertificate -Cert $c -FilePath veyq.pfx -Password (Read-Host -AsSecureString 'PFX password')
+     Export-Certificate -Cert $c -FilePath veyq.cer
+     ```
+  2. Commit `veyq.cer` as `src/mobile/windows/veyq.cer` (public: the tree's pin of the signer;
+     `python3 scripts/msix_sign.py certificate` prints its subject and SHA-256 and refuses another subject).
+  3. Create the environment: GitHub → Settings → Environments → **New environment** `msix-signing`; under *Deployment
+     branches and tags*, **Selected branches**: `main` and `release/*` (the branches a release is promoted from); a
+     required reviewer if each signing should wait for one.
+  4. Its two secrets (environment secrets, never repository ones): `MSIX_PFX_BASE64` — the PFX as base64
+     (`[Convert]::ToBase64String([IO.File]::ReadAllBytes('veyq.pfx'))`, or `base64 -i veyq.pfx` on a Mac) — and
+     `MSIX_PFX_PASSWORD`. Then delete `veyq.pfx` and the certificate's key from the machine you made it on, or keep
+     them offline: the environment is the one place the release reads them from.
+  No key, PFX or password is ever committed. **Rotation:** a new certificate under the same subject replaces
+  `veyq.cer` (a commit) and the two secrets together — the signing job refuses a PFX that is not the committed
+  certificate's — and installs over the released app as before; a different subject is a different package family —
+  the next package installs beside the old app instead of updating it — so it is a change of identity, not a rotation
+  (remembered from MSIX's package identity, not measured). Each person trusts the certificate itself, once: a new one
+  is a new trust step for everyone, so say so in the notes of the first release it signs.
 - **Bumping a pin is no part of cutting a release** (ADR 0158 decision 7): Renovate proposes every pin's bump on
   Saturday with what moves with it (`.github/workflows/renovate.yml`, `renovate.json5`), and what is merged by Monday is
   in that week's snapshot. A pull request of Renovate's that stays red is read like any other. A Renovate run is green
@@ -287,7 +391,8 @@ per release:
    refuses a draft that still has a **Needs a note** section. An edited draft is never overwritten: a later Publish leaves it, with a notice, until it
    is released or deleted — so a draft from an older week waits for you rather than moving on. A fix release on
    `release/<major>.x`, and the first release of a major, get no draft: write one on their snapshot's tag by hand.
-   Leave no other draft lying around: the promotion releases exactly one draft and refuses when there are several.
+   Leave no other draft of the server lying around: the promotion releases exactly one and refuses when there are
+   several. An app's draft beside it is another line's (below).
 2. **GitHub → Actions → Release → Run workflow**, on the branch the snapshot came from: `main`, or `release/<major>.x`
    for a fix of a previous major. Tick `unscheduled_major` only for an unscheduled major (ADR 0085 decision 4).
 3. **Watch the run.** `check` decides — every refusal names what it saw, and the `refused` job writes it into the
@@ -309,6 +414,22 @@ and the next run accepts and completes them. A `<major>.<minor>` tag that names 
 a release name is never replaced. One case needs your hand: should `promote` report that a release name it just set is
 not the tested digest (Buildx copying an index differently from its documentation), delete that `<major>.<minor>` tag
 of that package in GHCR before running again.
+
+**An app family's release** ([ADR 0165](../docs/decisions/0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md);
+written, not run yet) goes the same way, apart from the server's and in any order beside it, but **not before a server
+release that reads GitHub's release list in pages** (ADR 0097):
+
+1. **Read the family's draft**, `veyq for Linux <version>` on `linux-v<version>`. The same Publish writes it when the
+   family changed since its last release, from the items under **The apps** and the family's own heading. **Needs a note**
+   means nobody wrote one: write it, or delete the draft if there is nothing to tell. The tag does not exist yet, and the
+   draft's target is the snapshot's commit: leave both as they are.
+2. **GitHub → Actions → App release → Run workflow**, on `main`, the family.
+3. `check` decides and, on a refusal, the draft says why. Windows' MSIX is signed, the files get their manifest and
+   bundles, the tag is set and the draft is published last, never as GitHub's *latest*.
+
+```sh
+gh workflow run app-release.yml --ref main -f family=linux
+```
 
 **V1 is `1.0`** (owner 2026-11-10). It was entered the way any first major is: a `0.<n>` release first (v0.2480, the
 last of major 0), then one commit setting `VERSION` to `1` **and** the `release:` line of

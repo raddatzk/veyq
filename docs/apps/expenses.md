@@ -145,8 +145,9 @@ compute alike:
 **Editing and deleting** are open to everyone who may write (ADR 0108 decision 6). Each change keeps the earlier
 version: an entry shows that it was edited, and its history what changed and when — and, for a member, who (the
 writing member or link guest, recorded by the platform, not a participant). A deleted entry moves to the
-Pot's own list of deleted entries, restorable during the trash retention; after it, its receipts are erased and the
-entry stays a line in the history.
+Pot's own trash (a tab on the web, a header action's sheet in the apps, [ADR 0163](../decisions/0163-an-object-restores-what-it-deleted-from-a-trash-of-its-own-behind-one-door-on-every-ui.md)),
+restorable from its row during the trash retention; after it, its receipts are erased and the entry stays a line in
+the history and the trash.
 
 ## Exchange rates
 
@@ -225,6 +226,13 @@ A receipt is an image or a PDF of at most 10 MiB kept with an entry, up to 100 p
 
 ## What the client computes
 
+Every rule below is the Kotlin core's (`src/mobile/apps/expenses`: `Ledger`, `LedgerCheck`, `Money`, `Big`, `Format`,
+`Codec`, `Amounts`, `ExchangeRateTable`), which the apps run and the web draws through `@veyq/core-js/expenses`
+([ADR 0155](../decisions/0155-the-web-draws-over-the-kotlin-core-application-by-application-after-a-measured-pilot.md)
+decision 7.3, built 2026-11-24): one implementation, pinned by `contracts/expenses/v1-vectors.json`. The web keeps the
+types it draws by and its screens (`src/web/src/features/expenses/domain/`); the entry form, the Pot's meta, the writes,
+the re-key and the import and export are still TypeScript beside their Kotlin twins, the next Expenses move.
+
 - **Balances**: per participant, what they paid (and received as refunds) against their share of every expense and
   refund, transfers included.
 - **Settle up**: transfers that bring every balance to zero, computed greedily — debtors and creditors each sorted by
@@ -267,7 +275,8 @@ stays inside the Pot (§ Entries).
 ## Download and import
 
 A Pot downloads ([ADR 0082](../decisions/0082-a-node-and-everything-under-it-exports-as-a-plaintext-zip-and-imports-under-the-importer.md))
-as a JSON file of its participants and entries, which an import reads back, a CSV of the entries for a spreadsheet,
+as its participants and entries in the download's manifest (the node's `content`, `contracts/export/expenses/content.schema.json`),
+which an import reads back, a CSV of the entries for a spreadsheet,
 and its receipts as files beside them, each under the name and type its sealed meta holds, opened on the downloading
 device. History is not exported; an import starts each entry at its current revision, under new ids, a batch of at most
 256 records after another, each on what the one before wrote, and uploads each receipt under a new id into the new Pot

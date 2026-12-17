@@ -6,7 +6,7 @@
 - Date: 2026-08-10
 - Model: [release-and-deployment](../crosscutting/release-and-deployment.md)
 - Replaced in part: § 1 by ADR 0091 (built: the snapshot and its promotion), § 7 by ADR 0091 (built: lanes L2 and L3 prove the upgrade, the jar-level proof's CI job retired 2026-11-28, ADR 0091 decision 7); § 3 by ADR
-  0096 (built); § 6's last sentence (bumping a pin at a release) by ADR 0158 (built)
+  0096 (built); § 6's last sentence (bumping a pin at a release) by ADR 0158 (built); §§ 1 and 2 for the apps by ADR 0165 (not built)
 
 ## Context
 
@@ -108,7 +108,9 @@ about what actually runs. So every third-party image is pinned by digest at run 
 values, the backup tool's helper images), written `repo:tag@sha256:…` so a human can still read the version; and
 everything a release is built from is pinned at build time — base images by index digest, downloaded tools by SHA-256,
 the backend's dependencies by Gradle verification, the build's actions by commit SHA with the full version as a comment
-(a tag can be moved; a major-only comment goes stale at the first bump). The list of pins is
+(a tag can be moved; a major-only comment goes stale at the first bump). Since Gradle holds each file to a SHA-256, where
+it came from is no matter of trust: both Gradle builds ask Google's public mirror of Maven Central before Central itself,
+which throttles GitHub's shared runners (2026-12-16). The list of pins is
 [release-and-deployment](../crosscutting/release-and-deployment.md). Bumping a pin is part of cutting a release, not
 something that happens on its own.
 

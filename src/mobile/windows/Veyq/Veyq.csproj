@@ -1,0 +1,83 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The veyq app on Windows (ADR 0161 decision 5; ADR 0123's Consequences, the Windows app): WinUI 3 over the core's
+       veyq.dll, unpackaged in the development loop (run.py build and run), packaged as an MSIX by run.py package (VeyqPackage,
+       below; ADR 0139 decision 6), x64 (Kotlin/Native has no Windows ARM64 target), self-contained
+       with the Windows App SDK and .NET, so its build output runs where it is copied. Its words, theme and the bridge's
+       types are generated (src/mobile/build/generated, never committed); windows/run.py build writes them first. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType Condition="'$(VeyqPackage)' != 'true'">None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SelfContained>true</SelfContained>
+    <!-- No trimming or AOT property: one implies an SDK-versioned package, and the lock file would be the SDK's
+         (IsAotCompatible pulled Microsoft.NET.ILLink.Tasks at each SDK's runtime version; the VM's locked restore was
+         red, NU1004). -->
+    <RootNamespace>Veyq</RootNamespace>
+    <!-- Never `veyq`: a .NET app's own assembly is <AssemblyName>.dll beside its exe, and that one overwrote the core's
+         native veyq.dll in the build output, so the app found no veyq_init and crashed at its start (measured 2026-11-10). -->
+    <AssemblyName>Veyq.App</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Program.cs is the entry: one instance of the packaged app, a veyq: link handed to the running one (ADR 0150 § O3). -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The words' fallback language, the .pri's default qualifier. -->
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <!-- The Mac restores it too (the lock file, the deprecation gate); only Windows builds it. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <VeyqWords>$(VeyqGenerated)words/windows/</VeyqWords>
+    <VeyqTheme>$(VeyqGenerated)theme/windows/</VeyqTheme>
+    <!-- The exe's own icon (Explorer, the taskbar's pinned entry); the window sets the same file as its own. After
+         VeyqTheme: a property reads only those set above it. -->
+    <ApplicationIcon>$(VeyqTheme)veyq.ico</ApplicationIcon>
+  </PropertyGroup>
+  <!-- The MSIX (ADR 0139 decision 6): single-project packaging through the Windows App SDK's own MSBuild tooling
+       (Microsoft.Windows.SDK.BuildTools.MSIX, already in the lock through the Windows App SDK), unsigned — a copy is
+       signed after, so the payload the block map hashes is the one built here (decision 7). The manifest is the
+       template Package.appxmanifest.in filled by run.py package; the images are generate_theme.py's. Still
+       self-contained: the package needs no Windows App Runtime framework package installed. -->
+  <PropertyGroup Condition="'$(VeyqPackage)' == 'true'">
+    <WindowsPackageType>MSIX</WindowsPackageType>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
+    <AppxBundle>Never</AppxBundle>
+    <AppxSymbolPackageEnabled>false</AppxSymbolPackageEnabled>
+    <GenerateTestArtifacts>false</GenerateTestArtifacts>
+    <GenerateTemporaryStoreCertificate>false</GenerateTemporaryStoreCertificate>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(VeyqPackage)' == 'true'">
+    <AppxManifest Include="$(VeyqGenerated)msix/Package.appxmanifest" />
+    <Content Include="$(VeyqTheme)msix/*.png" Link="Assets/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Veyq.Bridge/Veyq.Bridge.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(VeyqWords)Words.g.cs" Link="Words.g.cs" />
+    <!-- The build *About veyq* names (ADR 0165): run.py writes it. -->
+    <Compile Include="$(VeyqGenerated)stamp/windows/BuildStamp.g.cs" Link="BuildStamp.g.cs" />
+    <PRIResource Include="$(VeyqWords)Strings/**/*.resw" Link="Strings/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Page Include="$(VeyqTheme)Theme.xaml" Link="Theme.xaml" />
+    <Content Include="$(VeyqTheme)veyq.ico" Link="veyq.ico" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(VeyqNative)" Link="veyq.dll" CopyToOutputDirectory="PreserveNewest" Condition="'$(VeyqNative)' != ''" />
+  </ItemGroup>
+  <Target Name="VeyqAppGenerated" BeforeTargets="PrepareForBuild">
+    <Error Condition="!Exists('$(VeyqWords)Words.g.cs') Or !Exists('$(VeyqTheme)Theme.xaml') Or !Exists('$(VeyqTheme)veyq.ico')"
+           Text="No generated words, theme or icon under $(VeyqGenerated): run windows/run.py build." />
+    <Error Condition="'$(VeyqPackage)' == 'true' And !Exists('$(VeyqGenerated)msix/Package.appxmanifest')"
+           Text="No filled package manifest under $(VeyqGenerated)msix: run windows/run.py package." />
+    <Error Condition="'$(VeyqNative)' == '' Or !Exists('$(VeyqNative)')"
+           Text="VeyqNative names no veyq.dll ('$(VeyqNative)'): windows/run.py build passes the core's DLL." />
+  </Target>
+</Project>

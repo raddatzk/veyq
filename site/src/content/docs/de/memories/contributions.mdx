@@ -2,6 +2,7 @@
 title: "Sehen, wer was beigetragen hat"
 sources:
   - docs/features/memory/use-cases/uc.memory.buckets.md
+  - docs/decisions/0149-the-apps-take-memories-rest-a-memory-re-keyed-downloaded-and-copied-its-marks-filter-and-contributions-and-tiles-the-webs-rules-in-the-core.md
 ---
 
 import Screenshot from '../../../../components/Screenshot.astro';
@@ -24,15 +25,18 @@ den Link öffnen.
 Die Gruppierung passiert auf deinem Gerät. Die Namen, auch die, die beim Beitragen über einen Link eingetippt werden,
 werden verschlossen gespeichert; der Server kann sie nie lesen.
 
-## Eigene Fotos in Unter-Buckets sortieren
+## Fotos in Unter-Buckets sortieren
 
-In deiner eigenen Gruppe kannst du aufräumen:
+Jedes Mitglied des Bereichs darf die Gruppe jeder Person aufräumen, nicht nur die eigene:
 
-1. Wähle **Neues Unter-Bucket**, tippe einen **Namen** ein (zum Beispiel „Oma (WhatsApp)“) und speichere.
+1. Wähle die Hauptgruppe einer Person, dann **Neues Unter-Bucket**; tippe einen **Namen** ein (zum Beispiel
+   „Oma (WhatsApp)“) und speichere.
 2. Wähle Fotos aus oder öffne das Menü eines Fotos und wähle **Medium verschieben**; wähle dann das **Ziel-Bucket**.
-   **In den Papierkorb** steht im selben Menü.
-3. **Umbenennen** und **Löschen** findest du im Menü des Buckets. Löschst du ein Bucket, wandern seine Fotos zurück in
-   deine Hauptgruppe; es wird nichts gelöscht.
+   Ein Foto wandert nur zwischen der Hauptgruppe einer Person und deren Unter-Buckets. **In den Papierkorb** steht im
+   selben Menü.
+3. Ein Unter-Bucket hat **Umbenennen** und **Löschen** neben der Gruppenauswahl; die Hauptgruppe einer Person hat
+   beides nicht. Löschst du ein Unter-Bucket, wandern seine Fotos zurück in die Hauptgruppe dieser Person; es wird
+   nichts gelöscht.
 
 ## Die Zeit mehrerer Fotos auf einmal korrigieren
 
@@ -56,3 +60,23 @@ Betrag daneben. Du korrigierst eines davon, und die anderen ziehen mit:
 
 Die neuen Zeiten werden auf deinem Gerät berechnet und verschlossen, ein Foto nach dem anderen. Der Server speichert sie
 wie jede Korrektur und erfährt nie, um wie viel sie verschoben wurden.
+
+## In der App
+
+In der veyq-[App](/de/getting-started/install-the-app/) ist **Beiträge** die vierte Wahl neben **Fotos**, **Musik** und
+**Karte**, für die Mitglieder des Bereichs. Wähle die Gruppe einer Person; ein Foto, das du daraus öffnest, blättert nur
+durch diese Gruppe.
+
+- **Neues Unter-Bucket** legt ein Unter-Bucket in der gewählten Gruppe an. Jedes Mitglied des Bereichs darf in der
+  Gruppe jeder Person aufräumen, nicht nur in seiner eigenen. Ein Unter-Bucket hat **Umbenennen** und **Löschen**; zum
+  Löschen tippst du seinen Namen ein.
+- **Um ein Foto zu verschieben**, halte es gedrückt (am Computer: Rechtsklick) und wähle **Medium verschieben**. Ein
+  Foto wandert nur zwischen der Hauptgruppe einer Person und deren Unter-Buckets.
+- **Wer über einen Link beigesteuert hat**, steht in den Details eines Fotos mit dem eingetippten Namen, als Gast
+  gekennzeichnet.
+- **Offline** bleiben die Gruppen und Namen so, wie die App sie zuletzt gesehen hat, und es lässt sich nichts
+  sortieren.
+- **Um die Zeit mehrerer Fotos auf einmal zu korrigieren**, wähle in einer Gruppe **Auswählen**, tippe oder klicke die
+  Fotos an — das erste, das du wählst, ist das, dessen richtige Zeit du kennst — und dann **Aufnahmezeit verschieben**.
+  Stell Tag und Uhrzeit dieses Fotos ein, wähle **Weiter**, dann **Alle 3, um … verschoben** oder **Nur dieses**. Danach
+  setzt **Rückgängig** im selben Dialog jede Zeit zurück. Dafür brauchst du eine Verbindung.

@@ -15,7 +15,7 @@
 ## Main flow
 
 1. The member shares the Pot; the dialog offers `READ` and `READ_WRITE`, never an upload-only link.
-2. The guest opens the link; the Pot renders as it does for a member: entries, history, deleted entries, balances,
+2. The guest opens the link; the Pot renders as it does for a member: entries, history, the Pot's trash, balances,
    settle-up and overviews, under the keys the link's chain gives.
 3. **Contributor:** the guest names itself once per link (core's guest identity), then adds, edits, deletes and
    restores entries, adds and renames participants, and adds and removes receipts

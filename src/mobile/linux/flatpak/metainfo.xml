@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Linux app's AppStream metainfo (ADR 0139 decision 5), a template. `generate_words.py` (its metainfo output) replaces
+     @SUMMARY@ and @DESCRIPTION@ with the catalog's words in English and German (src/mobile/words/words.json's `metainfo`
+     keys; a hand-written summary or paragraph here is English only, and scripts/validate_mobile_words.py refuses it).
+     `run.py flatpak` runs it, then fills @APP_ID@ (desktop-identity.json), @VERSION@ (the tree's <major>.<minor>, as
+     the pipeline counts it) and @DATE@ (the commit's date, not the build's), and the manifest installs the result;
+     `appstreamcli validate` holds it. -->
+<component type="desktop-application">
+  <id>@APP_ID@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <name>veyq</name>
+  @SUMMARY@
+  <description>
+    @DESCRIPTION@
+  </description>
+  <developer id="app.veyq">
+    <name>veyq</name>
+  </developer>
+  <launchable type="desktop-id">@APP_ID@.desktop</launchable>
+  <url type="homepage">https://veyq.app</url>
+  <url type="vcs-browser">https://github.com/raddatzk/veyq</url>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

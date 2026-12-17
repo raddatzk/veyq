@@ -39,7 +39,8 @@ import { computed, ref, watch, type Ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { LevelNotice, LevelRow, LevelRowAction, LevelRowDetail, LevelRowSource, LevelRowsContext, LevelRowsHost } from '../../core/node/levelRow'
 import type { TreeNode } from '../../core/node/tree'
-import { collidingSibling, nameTakenMessage } from '../../core/node/siblingCollision'
+import { nameTakenMessage } from '../../core/node/siblingCollision'
+import { collidingSibling } from '../../core/node/treeRules'
 import { enqueue, removeFile, useUploadQueue, APPLICATION_OFF, QUOTA_EXCEEDED, type UploadItem } from '../../core/blob/queue'
 import { activeSpace } from '../../app/activeSpace'
 import { useConfirm } from '../../shared/state/useConfirm'
@@ -55,7 +56,6 @@ import { canUploadFolder, depotRights } from './rights'
 import { rowRightsOf, targetOf, type GuestAccess, type TreeSource } from '../../core/access'
 import { pickedDirectory, type DirectoryInput } from '../../core/export/importSource'
 import { tenantStorageFits } from '../tenant/tenantStorage'
-import { createFolders, planFolderUpload, takeBackEmptyFolders } from './uploadFolder'
 import { guestDepotSource, memberDepotSource, sourceRights, type FileUploadEntry, type DepotSource } from './source'
 
 /** The id of Depot's "Upload files" level action (`register.ts` declares the menu entry under it). */
@@ -221,8 +221,8 @@ export function depotRows(ctx: Readonly<Ref<LevelRowsContext>>, host: LevelRowsH
       const existing = replaceNode ?? (rights.value.replace ? siblingFile(file.name) : undefined)
       if (existing && !confirmed && !isEmpty(existing)) {
         const accepted = await ask({
-          header: t('depot.replaceTitle'),
-          message: t('depot.replaceConfirm', { name: existing.name }),
+          header: t('words.depot_replace_title'),
+          message: t('words.depot_replace_confirm', [existing.name]),
           acceptLabel: t('depot.replaceAccept'),
           acceptIcon: 'upload',
         })
@@ -281,13 +281,15 @@ export function depotRows(ctx: Readonly<Ref<LevelRowsContext>>, host: LevelRowsH
     const upload = source.upload
     if (!upload || !folderReady.value || dir.files.length === 0) return
     const level = ctx.value.folder
+    // the plan is Depot's Kotlin rule (ADR 0155 § Depot's move): its module loads with the first folder upload, never with the rows
+    const { createFolders, planFolderUpload, takeBackEmptyFolders } = await import('./uploadFolder')
     const plan = planFolderUpload(dir, (ctx.value.tree as TreeSource<TreeNode>).children(folderId()))
     // Before anything is written: would the tree fit the tenant's quota? Only a member can ask (a guest's link has a limit of
     // its own, which its uploads meet); a "no" says so and writes nothing, an unanswered question never blocks.
     if (!guest && plan.bytes > 0) {
       const tenantId = activeSpace.tenantId
       if (tenantId && (await tenantStorageFits(tenantId, plan.bytes)) === false) {
-        refuse(t('depot.uploadFolderNoRoom', { name: plan.root.name, size: formatBytes(plan.bytes, locale.value) }))
+        refuse(t('words.depot_folder_no_room', [plan.root.name, formatBytes(plan.bytes, locale.value)]))
         return
       }
     }
@@ -297,12 +299,12 @@ export function depotRows(ctx: Readonly<Ref<LevelRowsContext>>, host: LevelRowsH
     try {
       made = await createFolders(plan, tree)
     } catch {
-      refuse(t('depot.uploadFolderFailed', { name: plan.root.name }))
+      refuse(t('words.depot_folder_failed', [plan.root.name]))
       return
     } finally {
       refresh()
     }
-    for (const path of made.failed) refuse(t('depot.uploadFolderPartFailed', { name: path }))
+    for (const path of made.failed) refuse(t('words.depot_folder_part_failed', [path]))
     // Once nothing more can land, a guest takes back the folders that hold nothing (a full link refused every file).
     const takeBack = (items: Parameters<typeof takeBackEmptyFolders>[2]) => void takeBackEmptyFolders(made, tree, items).then(refresh)
     if (made.jobs.length === 0) {
@@ -347,6 +349,8 @@ export function depotRows(ctx: Readonly<Ref<LevelRowsContext>>, host: LevelRowsH
       const other = sibling(name)
       if (other && other.kind !== FILE_KIND) return takenBy(name, other)
     }
+    // a peer's replace is said in the apps' notices' words (ADR 0161 § The web's words)
+    if (code === FileUploadError.staleFile) return t('words.depot_error_stale_file', [name])
     return t(`depot.errors.${code}`, { name })
   }
 
@@ -376,7 +380,7 @@ export function depotRows(ctx: Readonly<Ref<LevelRowsContext>>, host: LevelRowsH
         return [{
           key: item.id, severity: 'error', text: noticeText(code, item.name),
           actions: code === FileUploadError.staleFile && rights.value.replace
-            ? [{ id: 'replace-anyway', label: t('depot.replaceAnyway'), onClick: () => void replaceAnyway(item) }]
+            ? [{ id: 'replace-anyway', label: t('words.depot_replace_anyway'), onClick: () => void replaceAnyway(item) }]
             : [],
           dismiss: () => removeFile(item.id),
         }]
@@ -395,7 +399,7 @@ export function depotRows(ctx: Readonly<Ref<LevelRowsContext>>, host: LevelRowsH
       await source.download(key, node.id, blob, node.name)
     } catch (e) {
       if (e instanceof SaveTooLarge) toast.error(t('depot.downloadTooLarge'))
-      else if (!isSaveCancelled(e)) toast.error(t('depot.downloadFailed'))
+      else if (!isSaveCancelled(e)) toast.error(t('words.download_failed', [node.name]))
     } finally {
       downloading.value = null
     }
@@ -444,8 +448,13 @@ export function depotRows(ctx: Readonly<Ref<LevelRowsContext>>, host: LevelRowsH
       primary: { label: t('depot.dropBox.open', { name }), onClick: () => host.open?.(node) },
       actions: [],
       // Core's move and delete, its sentence naming what goes with it; a drop box is never renamed here (its page neither).
-      ...rowRightsOf({ ...c, rename: false }),
+      ...withShareLabel(rowRightsOf({ ...c, rename: false }), t('depot.dropBox.share')),
     }
+  }
+
+  /** A drop box's row share is worded as its page's (`DropBoxDetail`'s `depot.dropBox.share`). */
+  function withShareLabel<R extends { standard: object }>(r: R, shareLabel: string): R {
+    return { ...r, standard: { ...r.standard, shareLabel } }
   }
 
   // One computed table per kind, so a render builds each row once (a row's facts open sealed meta).

@@ -130,7 +130,8 @@ Five rules follow:
    2026-11-13 and 2026-11-22; [ADR 0091](../decisions/0091-one-pipeline-per-commit-a-release-promotes-a-tested-snapshot.md)
    decision 5). A CR's phases are commits on that branch, not merges into `main`. **Its body carries the release
    note** — a `## Release note` section in the release's own words (Use-area tone), or `none` when nobody using or
-   running veyq would notice: the Monday release draft is gathered from those sections, so it is written by whoever
+   running veyq would notice (what someone notices in an app stands under the apps' headings, since each app family has
+   releases of its own): the Monday release drafts are gathered from those sections, so it is written by whoever
    built the change, while the context is fresh (`.github/pull_request_template.md`, `release-note.yml`; the form is
    `scripts/release_notes.py`'s docstring). A line that is no note below it — the attribution a session's pull request
    ends with — sits below a `---`, which ends the section.
@@ -215,7 +216,9 @@ safety net, go to a subagent.** When in doubt, delegate.
 
 **Parallel implementers share one working tree.** Two subagents that edit the same files (a CR, a README both
 touch) run one after the other, not side by side. Every implementer stages by explicit path, as § The pipeline
-step 3 says.
+step 3 says. An implementer given a git worktree of its own gets one **outside** every other
+session's `.claude/worktrees/` (its scratchpad, say): a hook refuses edits under another session's worktree directory,
+so a worktree nested there cannot be written (seen 2026-11-15).
 
 **The closing process retro is mandatory and spoken, not just filed.** When the implementer's report arrives, I
 proactively tell the user, in the conversation and not only in the CR's `## Retrospective`, **what could improve
@@ -353,6 +356,11 @@ A refined CR nails **decisions, not keystrokes**:
   first made the owner's-rotation row look like an availability question when a thief with the operator could plant a
   key, the second hid a member-side gap (inbox #650). A refine that weighs a residual writes the attack as a test
   against the untouched tree first, and quotes its result.
+- **A question a throwaway test can answer is answered at refine, not listed as unverified.** The object trash's refine
+  (ADR 0163) left two open — how a trashed GPX track draws in the web's trash, and whether the server refuses a Pot
+  entry's restore past its window. Its first phase answered both in minutes with a throwaway probe, and both changed
+  what later phases built: a tile to design, and a server gap (inbox #1440). A refine that can write the probe writes it,
+  and the phases plan against its answer.
 - **A gated read lists every caller the change sends to it.** The same CR served the key chain to a person's tenant
   co-members, and the anchor check it built reads that chain from an invite accept (not a co-member yet) and from
   moderation delivery (moderators may share no tenant): the first was designed around in implementation, the second
@@ -378,7 +386,36 @@ A refined CR nails **decisions, not keystrokes**:
 - **Spike when the shape is unclear.** The right abstraction often only emerges from N real usages (that is why
   `core/membership/MembershipStore` came out clean — 5 usages, not a guess). If refinement can't settle the
   shape from reasoning, run a time-boxed subagent spike over the surface and fold the inventory back in — don't
-  guess an abstraction into the CR.
+  guess an abstraction into the CR. **A spike's green is the green of the tasks it ran**, and its configure-time
+  warnings are part of its result: the Linux spike compiled every target and concluded the interop commonizes, while
+  the shared source sets' metadata compiles stayed red and Gradle had printed "CInterop Commonization Disabled"
+  throughout. **A fact the refine states about a library is read from the artifact the build links**, not remembered.
+  The same CR named utf8proc's Unicode version wrong (the tarball said 17.0.0, not 16.0), planned a `style-dark.css`
+  that libadwaita 1.9's binary calls deprecated, and hand-built a sidebar the library ships (`AdwSidebar`, in its `.gir`).
+- **A seam the CR designs is read against what each side of it will actually call.** The native bridge's refine
+  had the host answer every `DeviceKeys` call, and those calls carry the Master Key and a refresh token across a
+  bridge no key may cross. Its test door assumed the shell and Pot models take a door, but their constructors take a
+  concrete session. Its wire lacked the switcher's tenants and the space's name, which both apps take from core
+  functions in their own `AppModel` and not from any state. Each surfaced only when building the phase after. A
+  refine that puts an interface between two sides greps what the existing callers call through it, and what each call
+  carries.
+- **A refine's measurement is taken where the product's own path runs, not where it is convenient.** The QR decoder's
+  refine counted ZXing's corpus images but never read their expected texts, and scoped out the Kanji its own threshold
+  needed; ZXing's corpus is photos, and only a round trip through the core's own crisp code found a finder bug every
+  rendered kit page would have hit; "the Camera portal in the container's session" could only answer "no portal" (the
+  container runs no desktop); "no camera" read from a feature flag missed the emulator that claims one and crashed;
+  and a release-build timing had no door until a build was made for it. So a CR that adopts a corpus reads what it
+  expects, holds a port to the product's outputs as well, names which session runs a desktop service, reaches a
+  device state on a device that has it, and names how a build it wants measured reaches the code. A signing check
+  written from the docs alone would have refused the first release: signing an MSIX also adds
+  `AppxMetadata/CodeIntegrity.cat`, which only a real signed pair showed.
+- **A standing change on a machine is an owner step done before the implementation; a question that could stop a phase
+  is its first measurement.** The Windows app's implementer could not register two scheduled tasks on the test VM (its
+  auto-mode classifier refused them as persistence, as the CR foresaw), so a phase's visible proof waited on the owner,
+  while the VM steps the owner had done before (the .NET SDK, `hosts`, power settings) cost nothing. The same CR made
+  "does WinUI build with the .NET SDK alone" a phase's first measurement and stop-and-ask; a five-file probe settled it
+  in one push. A CR that lists candidate means rather than picking one (three for the DLL's export restriction) is
+  cheap where each is one measurement.
 - **`satisfies:` decides where the acceptance criteria land — so decide it, don't inherit it.** A criterion
   that describes a *property with several triggers* belongs to a use-case of its own, not under whichever
   operation's use-case the CR happened to name; the tell that it went wrong is the same refs appearing under
@@ -405,7 +442,9 @@ A refined CR nails **decisions, not keystrokes**:
 **Every use-case owes `backend` and `web`** — covered, or a gap with its reason. The whole surface set (also
 `crypto`, `admin-web` and `stack`, which a use-case may claim but does not owe) is `SURFACES` in
 `scripts/validate_coverage.py`, with `OWED` and `ADMITTED` beside it; read it there, never from a list in prose.
-CR phases follow the dependency order **contracts → backend → web**.
+CR phases follow the dependency order **contracts → backend → web**; where the web draws a rule from the Kotlin core
+([ADR 0155](../decisions/0155-the-web-draws-over-the-kotlin-core-application-by-application-after-a-measured-pilot.md):
+the search so far), **contracts → backend → core → clients**.
 
 The rule underneath, from [ADR 0040](../decisions/0040-coverage-gaps-and-http-not-a-surface.md): **a test that
 no CI run executes makes no coverage claim.** It is not about which directories exist, or even which surfaces —

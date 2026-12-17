@@ -1,6 +1,6 @@
 # Feature: Memory
 
-The product center: a **Memory** (photos, media, places and GPX tracks; a journal in a later slice),
+The Memories application's object: a **Memory** (photos, media, places and GPX tracks; a journal in a later slice),
 organized in an **encrypted tree** of **folders** (organization only) and **Memories** (nested into
 **Chapters**). Everything content lives inside a [scope](../spaces/_index.md) and is **end-to-end encrypted**
 — the server stores only ciphertext, opaque node ids/parents/kinds/ordering/timestamps, and blinded slug

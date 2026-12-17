@@ -190,6 +190,8 @@ def refuses(label: str, world: World, says: str, drafts: list[int] | None = None
 
 
 # ---- the world in which a promotion holds ------------------------------------------------------------------------
+w = World(); w.releases.append({"id": 8, "draft": True, "tag_name": "linux-v0.5", "body": "**Needs a note**"})
+holds("an app family's draft beside the server's", w)
 plan = holds("a promotable snapshot", World())
 if plan:
     w = World()

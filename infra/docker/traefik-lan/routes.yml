@@ -1,0 +1,39 @@
+# LAN mode's only routes (docker-compose.yml § traefik-lan, infra/README.md § LAN mode): a device on the home network
+# reaches the dev instance through these two and nothing else. The Host is passed on as the device sent it — the backend
+# picks the tenant from it (the LAN tenant's domain, the Mac's `.local` name) and SigV4 signs it into every presigned URL.
+# The blobs route mirrors traefik-dev/blobs.yml (prefix kept, the store-response middleware), narrowed to an object's
+# reads and writes; change the two together.
+# The backend's port is a template (Traefik's file provider renders Go templates with Sprig's `env`), from the compose
+# file's VEYQ_LAN_BACKEND_PORT: a worktree's backend on another port is reached by setting it.
+http:
+  routers:
+    veyq-lan-api:
+      rule: "PathPrefix(`/api/`)"
+      entryPoints: [lan]
+      service: veyq-lan-backend
+    # An object's GET, HEAD and PUT alone, the presigned requests the apps make: the dev store's key is public with the
+    # repository (validate_compose_posture.py assertion 7), so a request signed with it from the network may not list
+    # the bucket (no object in the path), delete, copy by POST or start a multipart upload. What stays: reading or
+    # replacing an object needs its random key, which nobody on the network learns; writing a new object does not.
+    veyq-lan-blobs:
+      rule: "PathRegexp(`^/blobs/[^/?]+`) && (Method(`GET`) || Method(`HEAD`) || Method(`PUT`))"
+      entryPoints: [lan]
+      service: veyq-lan-blobs
+      middlewares: [veyq-lan-blobs-inert]
+  services:
+    veyq-lan-backend:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          # single-quoted: the template's own double quotes stay inside one YAML string (validate_image_pins.py parses it)
+          - url: 'http://host.docker.internal:{{ env "VEYQ_LAN_BACKEND_PORT" }}'
+    veyq-lan-blobs:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: "http://garage:3900"
+  middlewares:
+    veyq-lan-blobs-inert:
+      headers:
+        contentTypeNosniff: true
+        contentSecurityPolicy: "sandbox; default-src 'none'"

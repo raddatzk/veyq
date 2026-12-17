@@ -67,9 +67,27 @@ operator's view:
   a field key derived from `K_node` like any other field — so it is shareable to other members **without their device making a request**, and the veyq
   operator still sees only ciphertext.
 
-**The breached-password check is the second instance, and the first exception to opt-in.** The four dialogs that
-choose a password (set up the server, join a tenant, change a password, recover access) ask the Have I Been Pwned
-range API whether the password appears in known breaches. The fences apply like this:
+**In the apps** ([ADR 0143](../decisions/0143-the-apps-draw-a-memorys-places-and-maps-mapkit-on-apple-the-cores-raster-map-elsewhere-one-consent-per-device.md)) the same consent is one per device, and on iOS
+and macOS the map is Apple's MapKit, so **Apple Maps** is the map's recipient there, named in the consent; place names
+come from the operator's geocoder on every platform. A request of the apps names the app and the instance in its
+`User-Agent` and carries no `Referer`. What each service learns:
+
+| Service | Learns | Never learns |
+|---|---|---|
+| The tile host (Android, Linux, Windows; the web) | the tiles in view `{z,x,y}`, the device's IP address, `veyq` and the instance's origin | a track's points, a pin, a photo's coordinate, a name, any veyq id or token |
+| Apple Maps (iOS, macOS) | the region in view (as tiles), the device's IP address, and what MapKit sends of its own (Apple documents rotating random identifiers, not the Apple Account — remembered, not measurable through TLS) | the same as the tile host's column: the overlays are drawn by MapKit on the device (remembered from Apple's documentation; a residual of a closed library) |
+| The geocoder (every platform) | a bare coordinate, the language, the device's IP address, `veyq` and the instance's origin | which Memory, whose, or any veyq id |
+| The veyq operator | nothing more than today: a sealed `wrappedMeta`, a sealed listed tier rewritten, one more medium without tiers | a coordinate, a viewport, a consent, a place name, that a Memory holds a track |
+
+Measured on the apps' passes (2026-11-16, ADR 0143's Consequences): on Android and Linux every tile and geocode left
+with that `User-Agent` and no `Referer`, cookie or `Authorization` (89 and 148 requests), and none before the consent.
+Apple's map was not passed (the owner's).
+
+**The breached-password check is the second instance, and the first exception to opt-in.** The web's five screens
+that choose a password (set up the server, join a tenant, change a password, recover access, replace the keys with a
+new password) and the apps' two, built 2026-11-19 on every app (change a password, replace the keys with a new password —
+[ADR 0151](../decisions/0151-the-apps-account-rest-the-sign-ins-secret-key-control-in-every-flow-that-asks-for-the-key-and-the-breached-password-check-straight-from-the-device.md) decisions 5–6) ask the Have I Been Pwned
+range API whether the password appears in known breaches, straight from the device, never through veyq. The fences apply like this:
 
 - **Only a 5-hex SHA-1 prefix leaves the device** (k-anonymity, padded response); the match against the returned
   suffixes is computed locally.
@@ -82,7 +100,8 @@ range API whether the password appears in known breaches. The fences apply like 
 - **Automatic, not opt-in** (owner decision 2026-10-14). It is one of the two third-party requests that run without
   consent (the exchange rates below are the other), and the reason is what crosses: a 5-hex prefix carries no content and no identity, where a geocoding request
   carries the coordinate itself. **What it does disclose, stated:** the browser's `Origin` header names the veyq
-  instance, so HIBP (and the CDN in front of it) learns that this IP uses this instance and is choosing a password.
+  instance — an app's `User-Agent` (`veyq/<major> (+https://veyq.app; <instance origin>)`) names it alike —, so HIBP
+  (and the CDN in front of it) learns that this IP uses this instance and is choosing a password.
   The docs site says so, in [Is my data safe?](../../site/src/content/docs/privacy/is-my-data-safe.md) and
   [Change your password](../../site/src/content/docs/account/change-password.mdx). The field itself carries no note: the privacy notice names the check, its recipient and its switch
   (ADR 0093 § Legal basis; the note was removed under the copy rule, owner 2026-10-21).
@@ -103,7 +122,11 @@ password the policy refuses; a hit blocks the submit until "Use it anyway"; an e
 that could not run goes ahead. Each dialog's own test (`ChangePasswordPanel.policy`, `TenantJoinView.passwordPolicy`,
 `RecoverView`, admin-web's `SetupView`) pins that its password field's blur runs the check, that its submit awaits
 it, the note and the one line for a check that could not run; `TenantJoinView.passwordPolicy` also pins that the
-sign-in password, which chooses nothing, is never sent.
+sign-in password, which chooses nothing, is never sent. The apps' port answers to the same cases
+(`BreachCheckTest`, the web test's one for one), and `BreachCanaryTest` records every request of a signed-in account's
+check: none holds the password, its full SHA-1 or its suffix, none carries `Authorization`, none goes to the veyq
+server. No app pass has sent a live query: each blocked the range address on its own platform and saw the check that
+could not run go ahead (2026-11-19, [ADR 0151](../decisions/0151-the-apps-account-rest-the-sign-ins-secret-key-control-in-every-flow-that-asks-for-the-key-and-the-breached-password-check-straight-from-the-device.md)'s Consequences).
 
 **The day's exchange rates are the third instance, and the second exception to opt-in** ([ADR 0108](../decisions/0108-expenses-a-pot-is-a-node-its-entries-are-sealed-revisions.md)
 decision 8, [uc.expenses.exchange-rates](../features/expenses/use-cases/uc.expenses.exchange-rates.md)). Where an
@@ -771,6 +794,90 @@ operator lacks can.
 **A stronger unlock method does not move this boundary** ([ADR 0026](../decisions/0026-client-trust-tiers.md)
 records why): the operator ships the code that consumes whatever the unlock produces. Unlock convenience and
 client integrity are orthogonal.
+
+### What a trusted device rests on, per platform
+
+The boundary above is the operator's. A trusted device answers another adversary: **someone who holds the device**.
+Every client trusts a device in the web's two ways ([ADR 0005](../decisions/0005-unlock-methods-and-device-trust.md),
+[ADR 0123](../decisions/0123-the-apps-share-a-kotlin-multiplatform-core-under-native-ui.md) decision 8), one
+convenience wrap per device (ADR 0005 §9):
+- **The password trust** (`DEVICE`): the Master Key under Argon2id over the password and a factor that a bind key on
+  the device computes. A thief needs the veyq password as well; the Secret Key is never asked for again there.
+- **Staying signed in** (`DEVICE_KEY`): the Master Key sealed under an unlock key the device keeps, the refresh token
+  kept beside it without asking. In the apps it has **two levels**, the person's choice after a sign-in (owner
+  2026-11-11): **PRESENCE**, whose unlock key opens only after the person authenticated to the device, and **LOGIN**,
+  whose unlock key opens without asking, the device's own sign-in being the authentication. The web has one level,
+  LOGIN's ("remember me"). What a thief gets is what the level's authentication gives them: at LOGIN, the device's
+  sign-in opens the Master Key.
+
+What each platform's store holds, as built 2026-11-11 (the TV row 2026-11-26). Where a store offers neither level, the
+password trust stays (where a bind key can be kept), and staying signed in is not offered at all. The rule that LOGIN is
+not offered where the device's sign-in authenticates nobody (owner 2026-11-11) has one exception, a TV's, where the
+person chooses it knowing that (owner 2026-11-26).
+
+| Client | The bind key and the refresh token | PRESENCE | LOGIN | Neither level offered |
+|---|---|---|---|---|
+| Android | Keystore keys that never leave it: an HMAC key per account, an AES-256-GCM key without user authentication sealing the token in preferences | A Keystore AES-256-GCM key usable for 15 s after a strong biometric or the device credential, **enforced by the Keystore** (its secure hardware, the TEE, on a device that has one: remembered, only the emulator's was measured), voided by a new biometric enrolment | A second Keystore AES-256-GCM key without user authentication: still non-exportable, opened by the unlocked device | Without a secure screen lock: LOGIN's guarantee is the device's sign-in, which then authenticates nobody (owner 2026-11-11) |
+| Apple (iOS, macOS) | Keychain items of this device only, never in a backup; the HMAC and the GCM run in libsodium, so **the bytes enter the app's memory while in use** | A Keychain item behind `.userPresence` (Face ID, Touch ID or the passcode), asked through LocalAuthentication first; the device's Keychain enforces the item's access control (the Simulator stores it and does not, measured 2026-11-08) | A Keychain item without `.userPresence`, `kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly`: read without asking while the device is unlocked, removed with the passcode | Without a passcode, for Android's reason |
+| Windows | DPAPI (the current user, no UI) protects the bytes the device store keeps; the HMAC runs in libsodium, so the bytes enter memory while in use. A domain's roaming profile carries DPAPI's master key to another PC, and the trust with it | The 32 bytes encrypted to an RSA-2048 key in the **Microsoft Passport key storage provider** (Windows Hello's container, TPM-backed where a TPM is), created as `AUTH_MANDATORY`: **Windows refuses the decryption without Hello**, a prompt the app cannot skip, not a dialog it shows. Creating that key asks for Hello too, so enrolment prompts | The unlock key under DPAPI | Never: LOGIN is always offered, PRESENCE only where Hello is set up |
+| Linux | Items of the Secret Service's default collection (schema `me.raddatz.veyq.DeviceKey`), which the desktop sign-in unlocks; HMAC and GCM in libsodium, the bytes in memory while in use. **Any process of the user's session reads them**: the Secret Service has no per-application access. **In the Flatpak** ([ADR 0139](../decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md) decision 3) the items live in the app's own keyring behind the Secret portal (`~/.var/app/<id>/data/keyrings`, measured on the Fedora VM 2026-11-13, none in the host's collection), opened by a secret the host's keyring holds for the portal, so another sandboxed app does not reach them; an unsandboxed process of the session still can, and the app itself may talk to the host's Secret Service (the name the manifest grants for the core's availability probe) | Not offered: the Secret Service has no presence check, and a fingerprint reader (fprintd, polkit) has no standard way to a key, so none is planned | The unlock key an item of that collection: the desktop sign-in is the authentication (owner 2026-11-11) | Without a Secret Service on the session bus, or without libsecret: then no bind key can be kept either, so every start signs in with the Secret Key |
+| Web | A non-extractable WebCrypto HMAC key in IndexedDB | — | A non-extractable WebCrypto key in IndexedDB, **no presence check at all** | Where WebCrypto or IndexedDB is missing, or the operator switched `core.remember-device.passwordless` (or its parent) off |
+| A TV (Android TV, Apple TV) | The phone's stores, without a lock: Android's Keystore, tvOS's Keychain items `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` (this device only, never in a backup) | Not offered: a TV has no presence check. Its own level is the PIN, `DEVICE_PIN` ([ADR 0160](../decisions/0160-a-tv-unlocks-an-account-by-a-pin-the-device-hardware-binds-and-the-server-counts.md)): a hardware factor, the PIN and a server share, ten tries counted by the server | **Staying signed in without a PIN** (owner 2026-11-26, ADR 0160 § Staying signed in without a PIN): the unlock key bound to nothing but this device (Android a Keystore key without user authentication; tvOS a Keychain item without a passcode binding), so it **authenticates nobody** — anyone with the remote opens the account. Offered only beside the PIN, after a warning that says so | Never: a TV's store keeps the login level whatever its lock screen |
+
+What the rows rest on:
+- **The contract each store meets** (`DeviceKeysContract`, the same cases over every store): `./gradlew :core:jvmTest
+  :core:macosArm64Test` from `src/mobile/` over the test store; `/usr/bin/python3 src/mobile/linux/run.py test` over
+  gnome-keyring in a Fedora 44 container, which then runs again with no session bus and with libsecret moved away;
+  `/usr/bin/python3 src/mobile/windows/run.py test` over DPAPI on the Windows host. **Windows Hello's half runs only with
+  a person at the console** (an agent never types a PIN): `/usr/bin/python3 src/mobile/windows/run.py hello-probe`,
+  measured 2026-11-11 on an ARM64 Windows 11 VM under x64 emulation, a local account with a PIN — the seal, the open,
+  a cancel told apart from a failure.
+- **Each app's pass** (2026-11-11, against the dev instance): Android on an emulator with a test PIN, Apple on a
+  simulator with Face ID enrolled, Linux in that container with gnome-keyring, Windows on that VM with the owner
+  answering Hello. ADR 0123's Consequences, the device trust, records each.
+
+**The offline store** ([ADR 0140](../decisions/0140-the-apps-keep-content-as-ciphertext-sealed-to-the-device-by-choice-or-within-a-limit-an-unlock-opens-it-offline.md), built on
+Android, Linux and Windows and passed there 2026-11-15, built on Apple and not yet passed; the apps only, never the web): content a person viewed (within a limit they set) or made available offline, kept as ciphertext exactly as the
+server sent it, each entry sealed again under a random key of the account on this device, itself wrapped under an HKDF
+of the Master Key; file names are an HMAC of what the entry is. To open it offline the device keeps a copy of its own
+wrap (the Master Key under its unlock key, ciphertext the server holds too), so **an offline unlock is the record's
+level and nothing more**: PRESENCE asks the person, LOGIN rests on the device's sign-in, a device that keeps no trust
+gets no store. Each platform's directory is in ADR 0140 decision 3, under the protection the rows above already name.
+
+**Residuals, written here so nothing implies more:**
+- **The offline store, without the keys:** someone who reads the store's directory but cannot pass the device's unlock
+  learns the number of entries, their sizes and the store's total — never content, names or ids.
+- **The offline store, after an escalation** (accepted, owner 2026-11-15): a thief who holds the device, passes its
+  authentication at the record's level and **keeps it offline** opens what the store held when it went offline, even
+  after the owner pressed "Sign out and remove saved key" on another device ([ADR 0058](../decisions/0058-revoke-never-takes-key-material.md)):
+  the escalation removes the wrap's copy and wipes the store at the device's next contact, not before. Online the same
+  thief, before the escalation, reads everything the account reads; the store adds that window, bounded to what was kept.
+- **The offline store, replayed:** each entry is authenticated, but someone who can write the device's disk can put back
+  older store files, and the app then shows an older state offline — content the account could read at that time, never
+  another account's and never a forged one. A counter against it would live on the same rollbackable disk.
+- **The offline store, a suspended space seen as offline** (our reading, accepted by the owner 2026-11-15, not a
+  reviewed answer): a space the operator suspends or holds is hidden and its automatic entries dropped the moment the app
+  reaches the server's refusal (ADR 0140 decision 6), but a suspension that withdraws the space's routing makes the
+  server unreachable, which the app cannot tell from being offline, so it shows that space's kept content until it next
+  reaches the server. The reading: a hold or a suspension stops the server making content available; a member's own
+  device copy was already delivered to them, as a saved file would be.
+- **A TV kept without a PIN** (owner 2026-11-26): the account opens for whoever holds the remote — on Apple TV also
+  from another profile, since tvOS profiles switch without a passcode — and for a thief who carries the TV away, until
+  the account holder removes the device from another device's list. The idle lock and *Lock* close it but bind nothing.
+  The person is told this before choosing it; the PIN stays the recommended way ([ADR 0160](../decisions/0160-a-tv-unlocks-an-account-by-a-pin-the-device-hardware-binds-and-the-server-counts.md)
+  § Staying signed in without a PIN). Not yet run on a TV or a simulator: held by `TvSessionModelTest` only.
+- **Windows, a local account without a password:** the Windows sign-in authenticates nobody, so LOGIN opens the Master
+  Key for anyone at the PC. The app does not ask whether the account has a password, so LOGIN is offered there too
+  (not measured on such an account: the VM's has one).
+- **Windows, an unseen Hello prompt:** the prompt is owned by the app's window, yet it can sit behind the app unnoticed
+  until Windows closes it — measured once, about 17 minutes, reported as the generic failure, not as a cancel. The
+  next try prompts again.
+- **Linux:** the items are open to every process of the session while the collection is unlocked; KWallet, KeePassXC
+  and a collection that stays locked on a real desktop are untried ([native-apps](native-apps.md) § Open).
+- **Apple, Windows and Linux** hold the key bytes in the app's memory while sealing or opening; Android's never leave
+  the Keystore.
+- **Every level keeps the refresh token without asking,** so whoever opens the device's store can resume the session
+  (a session, not content: the Master Key still needs the unlock key or the password).
 
 ## Recovery — no escrow
 

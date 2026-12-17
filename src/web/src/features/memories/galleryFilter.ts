@@ -1,9 +1,10 @@
 // A Memory's gallery narrowed by facts (uc.memory.gallery step 8): a capture day, a capture year where the Memory spans more
 // than one, a place, a kind (photo, video), who added it where more than one did (inbox #1356: the medium's `created_by`
 // owner key, named as the Contributions tab names it), and free text over the original's name. It is the search's chip grammar over the
-// gallery's own items - core's `core/search/query.ts` reads the typed text, suggests and tests the year, place and kind chips
+// gallery's own items - core's search (`core/search/query.ts`, the Kotlin core's rules) reads the typed text, suggests and tests the year, place and kind chips
 // and matches the name - plus the capture DAY, which only a gallery has and which therefore lives here (core has no use for
-// it) - and who added it, Memories' own. One reading of the text, never a copy of it.
+// it) - and who added it, Memories' own. One reading of the text, never a copy of it. The Kotlin core's `GalleryFilter` is
+// this file's twin (ADR 0149 decision 5; moving the web onto it is inbox #1321's).
 //
 // **What it reads.** Only what the opened listing holds (ADR 0105): an item's facts are Memories' search document of it
 // (`mediaDocuments` in `search.ts`: the original's name, its capture time with the correction first, its place), so the
@@ -16,7 +17,7 @@
 //
 // **Combining** ({@link galleryPredicate}): an item stays when it passes the mark filter (ADR 0068) AND every chip AND the
 // text. The grid's order is untouched; the predicate only removes items.
-import { fold } from '../../shared/text/fold'
+import { fold } from '@veyq/core-js/search'
 import { searchDocument, type SearchDocument } from '../../core/search/model'
 import { chipKey, MIN_TAIL, PER_TYPE, Rank, satisfies, suggestChips, tailsOf, textRank, wordPrefix, type SearchChip } from '../../core/search/query'
 import { mediaDocuments, PHOTO_DOCUMENT, VIDEO_DOCUMENT } from './search'

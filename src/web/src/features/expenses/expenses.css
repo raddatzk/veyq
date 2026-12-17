@@ -48,6 +48,27 @@
   min-height: 3.25rem;
 }
 
+/* A Pot's trash row (PotTrashPanel): the entry's words are the button that opens it, its amount and Restore beside them —
+   the row itself no button, so Restore is not nested in one. */
+.expenses-trash-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.expenses-trash-open:hover .veyq-row-title {
+  text-decoration: underline;
+}
+
+.expenses-trash-open:focus-visible {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 2px;
+}
+
 .expenses-row-badges {
   display: flex;
   flex-wrap: wrap;

@@ -19,6 +19,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import app_family  # noqa: E402
 import release_notes as rn  # noqa: E402
 
 failures: list[str] = []
@@ -167,9 +168,13 @@ with tempfile.TemporaryDirectory(prefix="release_notes_range_") as tmp:
     repo = pathlib.Path(tmp)
     git(repo, "init", "-q", "-b", "main")
     shas = []
+    # the tree's own families' file, as every commit a draft is written for has one
+    (repo / app_family.FILE).parent.mkdir(parents=True)
+    (repo / app_family.FILE).write_text((app_family.ROOT / app_family.FILE).read_text(encoding="utf-8"), encoding="utf-8")
+    (repo / "VERSION").write_text("1\n")
     for n in range(6):
         (repo / "f").write_text(f"{n}\n")
-        git(repo, "add", "f")
+        git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", f"c{n}")
         shas.append(git(repo, "rev-parse", "HEAD"))
     git(repo, "tag", "v1.9", shas[0])
@@ -187,7 +192,7 @@ with tempfile.TemporaryDirectory(prefix="release_notes_range_") as tmp:
                                                   "merge_commit_sha": s, "title": f"t{n}", "user": {"login": "someone"},
                                                   "body": f"## Release note\n\n**Fixed**\n- fix {n}.\n"}]
              for s, n in pulls_by_sha.items()}
-    world["repos/o/veyq/releases?per_page=100"] = [{"id": 1, "draft": False, "tag_name": "v1.10", "body": ""}]
+    world["repos/o/veyq/releases?per_page=100&page=1"] = [{"id": 1, "draft": False, "tag_name": "v1.10", "body": ""}]
     for bad, why in ((None, "does not exist"), (shas[4], "names another commit")):
         if bad:
             git(repo, "tag", "snapshot-1.11", bad)
@@ -199,21 +204,99 @@ with tempfile.TemporaryDirectory(prefix="release_notes_range_") as tmp:
         if bad:
             git(repo, "tag", "-d", "snapshot-1.11")
     git(repo, "tag", "snapshot-1.11", shas[5])
-    got, summary = rn.draft("o/veyq", "1.11", shas[5], "main", repo, lambda url: world.get(url, []))
+    plans, summary = rn.draft("o/veyq", "1.11", shas[5], "main", repo, lambda url: world.get(url, []))
+    got = plans[0]
     body = got["payload"]["body"]
     check(got["action"] == "create" and body.find("- fix 11.") < body.find("- fix 12.") and body.find("- fix 11.") >= 0,
           f"the draft does not gather the range's notes in merge order: {got}")
     check(any(shas[4][:12] in line for line in summary) and shas[4][:12] not in body,
           f"a commit without a pull request is not named in the summary alone: {summary}")
     git(repo, "tag", "snapshot-3.0", shas[5])
-    got, _ = rn.draft("o/veyq", "3.0", shas[5], "main", repo, lambda url: world.get(url, []))
-    check(got["action"] == "leave", f"the first release of a major is drafted: {got}")
+    plans, _ = rn.draft("o/veyq", "3.0", shas[5], "main", repo, lambda url: world.get(url, []))
+    got = plans[0]
+    check(got["line"] == "server" and got["action"] == "leave", f"the first release of a major is drafted: {got}")
     for bad in (("1.11", shas[5], "release/1.x"), ("1.11-SNAPSHOT", shas[5], "main"), ("1.11", "HEAD", "main")):
         try:
             rn.draft("o/veyq", bad[0], bad[1], bad[2], repo, lambda url: world.get(url, []))
             failures.append(f"a draft for {bad} is planned")
         except rn.Refused:
             pass
+
+# ---- the apps' drafts (ADR 0165 decision 5) ----------------------------------------------------------------------------
+check(rn.parse("**The apps**\n- a\n\n**linux**\n- b\n") == {rn.THE_APPS: ["- a"], "Linux": ["- b"]},
+      "an app's headings are not read")
+mixed = "## Release note\n\n**Fixed**\n- the server's.\n\n**The apps**\n- every app's.\n\n**Linux**\n- Linux's.\n\n**Windows**\n- Windows'.\n"
+P = [{"number": 1, "title": "a", "author": "someone", "body": mixed},
+     {"number": 2, "title": "bump", "author": "veyq-renovate[bot]", "body": ""},
+     {"number": 3, "title": "bump elsewhere", "author": "veyq-renovate[bot]", "body": ""},
+     {"number": 4, "title": "no note", "author": "someone", "body": ""},
+     {"number": 5, "title": "refactor", "author": "someone", "body": "## Release note\n\nnone\n"}]
+body = rn.assemble_app("Linux", P[:3] + P[4:], {1, 2, 5})
+check("- every app's.\n- Linux's." in body and "Windows'" not in body and "server's" not in body.split(rn.APP_FOOTER)[0]
+      and "#2." in body and "#3" not in body and "Needs a note" not in body and rn.untouched(body),
+      f"an app's draft does not hold its own items and the bumps that touched it alone: {body}")
+check("every app's" not in rn.assemble(P) and "- the server's." in rn.assemble(P), "an app's item reaches the server's notes")
+check("- #4 no note —" in rn.assemble_app("Linux", P, {1, 4}) and "#4" not in rn.assemble_app("Linux", P, {1}),
+      "a missing note is not asked for where, and only where, it touched the app")
+silent = rn.assemble_app("Linux", [P[4]], {5})
+check("**Needs a note**" in silent and "- #5 refactor" in silent, f"an app's draft without a word is ready to release: {silent}")
+check("Needs a note" not in rn.assemble_app("Linux", [P[1]], {2}), "a draft of dependency bumps alone asks for a note")
+check([rn.line_of(t) for t in ("snapshot-1.9", "linux-v1.8", "v1.9", "")] == ["server", "linux", "server", "server"],
+      "a draft is not told to its line")
+
+with tempfile.TemporaryDirectory(prefix="release_notes_apps_") as tmp:
+    repo = pathlib.Path(tmp)
+    git(repo, "init", "-q", "-b", "main")
+    (repo / app_family.FILE).parent.mkdir(parents=True)
+    (repo / app_family.FILE).write_text((app_family.ROOT / app_family.FILE).read_text(encoding="utf-8"), encoding="utf-8")
+    (repo / "VERSION").write_text("1\n")
+
+    def change(*files: str) -> str:
+        for f in files:
+            (repo / f).parent.mkdir(parents=True, exist_ok=True)
+            with (repo / f).open("a") as out:
+                out.write("x\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-q", "-m", "c")
+        return git(repo, "rev-parse", "HEAD")
+
+    change("src/backend/a.kt")
+    git(repo, "tag", "v1.0")
+    first = change("src/mobile/core/a.kt")  # 1.1 of every family
+    git(repo, "tag", "linux-v1.1")
+    windows = change("src/mobile/windows/a.cs")  # 1.2 of Windows alone
+    git(repo, "tag", "snapshot-1.2")
+    world = {f"repos/o/veyq/commits/{windows}/pulls": [
+        {"number": 9, "merged_at": "x", "base": {"ref": "main"}, "merge_commit_sha": windows, "title": "t",
+         "user": {"login": "someone"}, "body": mixed}]}
+
+    def plans_at(commit: str, version: str, drafts: list[dict]) -> dict[str, dict]:
+        pages = {"repos/o/veyq/releases?per_page=100&page=1": [{"id": 0, "draft": False}] * 100,
+                 "repos/o/veyq/releases?per_page=100&page=2": drafts}
+        got, _ = rn.draft("o/veyq", version, commit, "main", repo, lambda url: pages.get(url, world.get(url, [])))
+        return {p["line"]: p for p in got}
+
+    got = plans_at(windows, "1.2", [])
+    check(set(got) == {"server", "windows"}, f"drafts are planned for {sorted(got)}: Linux has nothing new, the others no package")
+    check(got["windows"]["payload"] == {"tag_name": "windows-v1.2", "name": "veyq for Windows 1.2", "draft": True,
+                                        "target_commitish": windows, "body": rn.first_app_release("Windows")},
+          f"the first Windows draft is {got['windows']}")
+    git(repo, "tag", "windows-v1.1", first)
+    got = plans_at(windows, "1.2", [])
+    check("- Windows'." in got["windows"]["payload"]["body"] and "Linux's" not in got["windows"]["payload"]["body"],
+          f"the Windows draft does not gather its notes since its own release: {got['windows']}")
+    mine = {"id": 5, "draft": True, "tag_name": "windows-v1.2", "target_commitish": windows, "body": got["windows"]["payload"]["body"]}
+    server = {"id": 6, "draft": True, "tag_name": "snapshot-1.1", "body": got["server"]["payload"]["body"]}
+    got = plans_at(windows, "1.2", [mine, server])
+    check(got["windows"]["action"] == "none" and got["server"]["action"] == "update" and got["server"]["draft_id"] == "6",
+          f"two lines' drafts are taken for two of one, or one behind the list's first page is missed: {got}")
+    later = change("docs/a.md")
+    git(repo, "tag", "snapshot-1.3")
+    got = plans_at(later, "1.3", [mine])
+    check(got["windows"]["action"] == "update" and got["windows"]["payload"]["target_commitish"] == later
+          and got["windows"]["payload"]["tag_name"] == "windows-v1.2", f"an app's draft does not move to the newer snapshot: {got['windows']}")
+    got = plans_at(later, "1.3", [{**mine, "body": "the owner's words"}])
+    check(got["windows"]["action"] == "leave", f"an edited app's draft is overwritten: {got['windows']}")
 
 if failures:
     print("RELEASE NOTES SELFTEST FAILED:")

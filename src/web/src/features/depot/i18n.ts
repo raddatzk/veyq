@@ -9,18 +9,16 @@ const en = {
   depot: {
     title: 'Depot',
     upload: 'Upload files',
-    // "Upload folder…" (inbox #424): a picked directory uploaded as its tree. Said above the list when the tree is not sent.
+    // "Upload folder…" (inbox #424): a picked directory uploaded as its tree. What is said when the tree is not sent is the
+    // apps' notices' words (`words.depot_folder_*`, ADR 0161 § The web's words).
     uploadFolder: 'Upload folder…',
-    uploadFolderNoRoom: '“{name}” was not uploaded: there is not enough storage space for it ({size}). Free some space, or ask whoever runs your space.',
-    uploadFolderFailed: '“{name}” could not be created, so nothing of it was uploaded.',
-    uploadFolderPartFailed: 'The folder “{name}” could not be created, so nothing in it was uploaded.',
     empty: 'No files yet — choose New to upload the first one.',
     // Where nothing can be uploaded (a pending deletion): no pointer to the "New" menu, which is not there.
     emptyReadOnly: 'No files yet.',
     notUploaded: 'Not uploaded yet',
     // The noun that leads a row's meta line in the unified level list (inbox #407): "File · 157 B · Modified …".
     kindFile: 'File',
-    // A file's noun with its article, for core's `node.nameTakenBy` (the registry's `nounWithArticle`).
+    // A file's noun with its article, for core's `words.node_name_taken_by` (the registry's `nounWithArticle`).
     aFile: 'a file',
     modified: 'Modified {date}',
     download: 'Download {name}',
@@ -29,14 +27,12 @@ const en = {
     replace: 'Replace the content of {name} — the name stays',
     // A file that holds no content (an upload that never finished, inbox #384): its page's header uploads into it.
     uploadInto: 'Upload {name} again',
-    replaceTitle: 'Replace file',
     // Every replace of content asks (inbox #383): a same-name upload (a member's and a contributor's), and an opened file's
     // replace with the picked file named.
-    replaceConfirm: 'Replace “{name}”? A file with this name is already here: its content is replaced by the file you picked. The old content cannot be restored: there is no version history.',
     replaceRowConfirm: 'Replace the content of “{name}” with “{file}”? The name stays. The old content cannot be restored: there is no version history.',
     replaceAccept: 'Replace',
     deleteTitle: 'Delete file',
-    deleteConfirm: '“{name}” moves to the trash. You can restore it from there until it is deleted for good.',
+    deleteConfirm: '“{name}” moves to the trash.',
     deleteAccept: 'Delete',
     deleteFailed: 'The file could not be deleted. Please try again.',
     // An opened file (components/FileDetail.vue, inbox #378): the page of one file, a single-file link's page included.
@@ -74,6 +70,13 @@ const en = {
         copiedShown: 'Copied the shown part of the text to the clipboard.',
         copyManual: 'Your browser does not allow copying with the button here. The text is selected: press Ctrl+C (Cmd+C on a Mac) to copy it.',
       },
+      // An SVG's zoom (components/SvgView.vue): the picture is drawn again at each zoom, so it stays sharp.
+      image: {
+        toolbar: 'Image controls',
+        zoomOut: 'Zoom out',
+        zoomIn: 'Zoom in',
+        fit: 'Fit to the view',
+      },
       // A PDF's viewer: its pages and toolbar are core's renderer (`shared/pdf/PdfPages.vue`, its texts core's `pdf.*`);
       // what stays here is Depot's own part of it.
       pdf: {
@@ -104,22 +107,19 @@ const en = {
       // A file's READ_WRITE role keeps its own word: a folder's ("View + add files") would be wrong for one file.
       roleContributor: 'View + contribute',
       roleContributorHint: 'Anyone with the link can see and download this file and replace its content — the old content cannot be restored: there is no version history.',
-      deleteConfirm: 'Delete this link for good? It can never be switched on or renewed again. Content guests replaced stays in this file.',
+      deleteConfirm: 'Delete this link for good? Content guests replaced stays in this file.',
       reissueWarning: 'This makes a new link and deletes the old one. Hand out the new link.',
     },
     // Core's trash, on a trashed file that holds no content (inbox #391): what a restore brings back.
     trashEmpty: 'No content — its upload did not finish. Restoring brings back an empty file you can upload into.',
-    downloadFailed: 'The file could not be downloaded. Please try again.',
     downloadTooLarge: 'This file is too large to download in this browser.',
-    replaceAnyway: 'Replace anyway',
     dismiss: 'Dismiss',
     // A picked file whose name a sibling of another kind holds (inbox #400): not sent; `{reason}` is core's
-    // `node.nameTakenBy`, naming that sibling by its kind.
+    // `words.node_name_taken_by`, naming that sibling by its kind.
     nameTakenBy: '“{name}” was not uploaded. {reason}',
     errors: {
       slug_taken: '“{name}” was not uploaded: a folder, Memory or file with a similar name already exists here.',
       illegal_structure: '“{name}” was not uploaded: a file cannot be stored here.',
-      stale_file: '“{name}” was not uploaded: someone else replaced this file in the meantime. Replace it anyway, or look at theirs first.',
       quota_exceeded: '“{name}” was not uploaded: there is no space left. Deleted files only free space once the trash is emptied.',
       capability_disabled: '“{name}” was not uploaded: Depot is switched off here.',
       failed: '“{name}” could not be uploaded.',
@@ -150,9 +150,9 @@ const en = {
       delete: 'Delete drop box',
       deleteFolder: 'Delete {name}',
       moveFolder: 'Move {name} out…',
-      deleteFolderConfirm: '“{name}” and everything in it move to the trash. You can restore it from there until it is removed for good.',
+      deleteFolderConfirm: '“{name}” and everything in it move to the trash.',
       // Core's delete dialog for a drop box (`deleteCopy`, inbox #395): what goes with it.
-      deleteConfirm: '“{name}” moves to the trash with every guest’s folder in it, and its links take no files while it is there. You can restore it from the trash until it is removed for good.',
+      deleteConfirm: '“{name}” moves to the trash with every guest’s folder in it; its links take no files while it is there.',
       readOnlyHint: 'Open a guest’s folder to download or delete their files. To remove everything someone sent, delete their folder; to keep it as an ordinary folder, move it out.',
       shareTitle: 'Drop box links',
       shareHint: 'Anyone with a link can add files. Nobody with it sees the drop box or what others added.',
@@ -162,17 +162,14 @@ const en = {
       shareCopied: 'Copied',
       shareRevoke: 'Switch off',
       shareDelete: 'Delete link',
-      shareDeleteConfirm: 'Delete this link for good? Nobody can send files with it any more. What guests already sent stays in the drop box.',
+      shareDeleteConfirm: 'Delete this link for good? What guests already sent stays in the drop box.',
       // Switching off asks first and can be undone (inbox #394), as on a folder's links.
       shareRevokeConfirm: 'Switch this link off? Nobody can send files with it until you switch it back on. What guests already sent stays in the drop box.',
       shareReactivate: 'Switch on again',
-      shareReissueHint: 'This link cannot be switched back on: someone who has left this space may still hold it. Create a new link instead.',
       shareOff: 'Off',
-      shareFailed: 'That didn’t work. Please try again.',
       close: 'Close',
       guestTitle: 'Send files',
       guestHint: 'Your files go to {name}. You cannot see what others sent, and you cannot see your files again here after you leave.',
-      guestNameHint: 'The owner sees your files under this name.',
       guestStartOver: 'Start over under a new name',
       // The folder's name when a session saved before names were kept sends its first file (its folder exists already).
       guestNameFallback: 'Guest',
@@ -190,7 +187,7 @@ const en = {
       guestGone: 'This link no longer takes files from you. Files marked as sent have arrived.',
       guestFailed: 'Something went wrong. Please try again.',
       // A drop box inside a shared folder, seen by that folder's guest (inbox #380): read-only.
-      sharedHint: 'Files people sent through this drop box’s links, one folder each. You can open them and download the files; only the owner can delete or move them.',
+      sharedHint: 'Files people sent through this drop box’s links, one folder each. Only the owner can delete or move them.',
       sharedEmpty: 'Nobody has sent anything here yet.',
     },
   },
@@ -201,9 +198,6 @@ const de: typeof en = {
     title: 'Depot',
     upload: 'Dateien hochladen',
     uploadFolder: 'Ordner hochladen…',
-    uploadFolderNoRoom: '„{name}“ wurde nicht hochgeladen: Dafür ist nicht genug Speicherplatz vorhanden ({size}). Gib Platz frei oder frage die Person, die deinen Bereich betreibt.',
-    uploadFolderFailed: '„{name}“ konnte nicht angelegt werden, deshalb wurde nichts davon hochgeladen.',
-    uploadFolderPartFailed: 'Der Ordner „{name}“ konnte nicht angelegt werden, deshalb wurde nichts darin hochgeladen.',
     empty: 'Noch keine Dateien — mit „Neu“ lädst du die erste hoch.',
     emptyReadOnly: 'Noch keine Dateien.',
     aFile: 'eine Datei',
@@ -213,12 +207,10 @@ const de: typeof en = {
     download: '{name} herunterladen',
     replace: 'Inhalt von {name} ersetzen — der Name bleibt',
     uploadInto: '{name} erneut hochladen',
-    replaceTitle: 'Datei ersetzen',
-    replaceConfirm: '„{name}“ ersetzen? Eine Datei mit diesem Namen liegt schon hier: Ihr Inhalt wird durch die gewählte Datei ersetzt. Der alte Inhalt lässt sich nicht wiederherstellen: Es gibt keinen Versionsverlauf.',
     replaceRowConfirm: 'Den Inhalt von „{name}“ durch „{file}“ ersetzen? Der Name bleibt. Der alte Inhalt lässt sich nicht wiederherstellen: Es gibt keinen Versionsverlauf.',
     replaceAccept: 'Ersetzen',
     deleteTitle: 'Datei löschen',
-    deleteConfirm: '„{name}“ kommt in den Papierkorb. Dort kannst du sie wiederherstellen, bis sie endgültig gelöscht wird.',
+    deleteConfirm: '„{name}“ kommt in den Papierkorb.',
     deleteAccept: 'Löschen',
     deleteFailed: 'Die Datei konnte nicht gelöscht werden. Bitte versuche es erneut.',
     detail: {
@@ -254,6 +246,12 @@ const de: typeof en = {
         copiedShown: 'Den angezeigten Teil des Textes in die Zwischenablage kopiert.',
         copyManual: 'Dein Browser erlaubt das Kopieren per Schaltfläche hier nicht. Der Text ist markiert: Drücke Strg+C (Cmd+C auf dem Mac), um ihn zu kopieren.',
       },
+      image: {
+        toolbar: 'Bildsteuerung',
+        zoomOut: 'Verkleinern',
+        zoomIn: 'Vergrößern',
+        fit: 'In die Ansicht einpassen',
+      },
       pdf: {
         passwordTitle: '{name} ist passwortgeschützt',
         passwordLabel: 'Passwort',
@@ -279,19 +277,16 @@ const de: typeof en = {
       roleViewerHint: 'Wer den Link hat, kann diese Datei ansehen und herunterladen — schreibgeschützt.',
       roleContributor: 'Ansehen + mitwirken',
       roleContributorHint: 'Wer den Link hat, kann diese Datei ansehen, herunterladen und ihren Inhalt ersetzen — der alte Inhalt lässt sich nicht wiederherstellen: Es gibt keinen Versionsverlauf.',
-      deleteConfirm: 'Diesen Link endgültig löschen? Er lässt sich danach nie wieder einschalten oder erneuern. Inhalt, den Gäste ersetzt haben, bleibt in dieser Datei.',
+      deleteConfirm: 'Diesen Link endgültig löschen? Inhalt, den Gäste ersetzt haben, bleibt in dieser Datei.',
       reissueWarning: 'Dadurch entsteht ein neuer Link, und der alte wird gelöscht. Gib den neuen Link weiter.',
     },
     trashEmpty: 'Ohne Inhalt — das Hochladen wurde nicht abgeschlossen. Wiederherstellen bringt eine leere Datei zurück, in die du hochladen kannst.',
-    downloadFailed: 'Die Datei konnte nicht heruntergeladen werden. Bitte versuche es erneut.',
     downloadTooLarge: 'Diese Datei ist zu groß, um sie in diesem Browser herunterzuladen.',
-    replaceAnyway: 'Trotzdem ersetzen',
     dismiss: 'Ausblenden',
     nameTakenBy: '„{name}“ wurde nicht hochgeladen. {reason}',
     errors: {
       slug_taken: '„{name}“ wurde nicht hochgeladen: Hier gibt es schon einen Ordner, eine Erinnerung oder eine Datei mit ähnlichem Namen.',
       illegal_structure: '„{name}“ wurde nicht hochgeladen: Hier kann keine Datei liegen.',
-      stale_file: '„{name}“ wurde nicht hochgeladen: Jemand anderes hat diese Datei inzwischen ersetzt. Ersetze sie trotzdem oder sieh dir zuerst die andere an.',
       quota_exceeded: '„{name}“ wurde nicht hochgeladen: Es ist kein Speicherplatz mehr frei. Gelöschte Dateien geben erst Platz frei, wenn der Papierkorb geleert ist.',
       capability_disabled: '„{name}“ wurde nicht hochgeladen: Depot ist hier abgeschaltet.',
       failed: '„{name}“ konnte nicht hochgeladen werden.',
@@ -302,7 +297,7 @@ const de: typeof en = {
       replaceFileConfirm: 'Den Inhalt von „{name}“ durch „{file}“ ersetzen? Er ändert sich für alle, die diesen Link haben, auch für die Person, der die Datei gehört. Der alte Inhalt lässt sich nicht wiederherstellen: Es gibt keinen Versionsverlauf.',
     },
     dropBox: {
-      copyLoss: 'Ein Briefkasten wird ein gewöhnlicher Ordner, die Ordner der Personen darin gewöhnliche Ordner: keine Links, niemand kann mehr einwerfen, kein Titelbild.',
+      copyLoss: 'Ein Briefkasten wird ein gewöhnlicher Ordner, die Ordner der Personen darin gewöhnliche Ordner: keine Links, niemand kann mehr einwerfen, kein Cover.',
       kind: 'Briefkasten',
       people: 'Noch niemand | 1 Person | {count} Personen',
       aDropBox: 'einen Briefkasten',
@@ -314,8 +309,8 @@ const de: typeof en = {
       delete: 'Briefkasten löschen',
       deleteFolder: '{name} löschen',
       moveFolder: '{name} herausverschieben …',
-      deleteFolderConfirm: '„{name}“ und alles darin kommen in den Papierkorb. Dort lässt sich alles wiederherstellen, bis es endgültig entfernt wird.',
-      deleteConfirm: '„{name}“ kommt mit den Ordnern aller Gäste in den Papierkorb, und seine Links nehmen dort keine Dateien an. Dort lässt er sich wiederherstellen, bis er endgültig entfernt wird.',
+      deleteFolderConfirm: '„{name}“ und alles darin kommen in den Papierkorb.',
+      deleteConfirm: '„{name}“ kommt mit den Ordnern aller Gäste in den Papierkorb; seine Links nehmen dort keine Dateien an.',
       readOnlyHint: 'Öffne den Ordner einer Person, um ihre Dateien herunterzuladen oder zu löschen. Um alles zu entfernen, was jemand eingeworfen hat, lösche den Ordner der Person; um ihn als gewöhnlichen Ordner zu behalten, verschiebe ihn heraus.',
       shareTitle: 'Links zum Briefkasten',
       shareHint: 'Wer einen Link hat, kann Dateien einwerfen. Den Briefkasten und was andere eingeworfen haben, sieht damit niemand.',
@@ -325,16 +320,13 @@ const de: typeof en = {
       shareCopied: 'Kopiert',
       shareRevoke: 'Ausschalten',
       shareDelete: 'Link löschen',
-      shareDeleteConfirm: 'Diesen Link endgültig löschen? Niemand kann damit noch Dateien einwerfen. Was Gäste schon eingeworfen haben, bleibt im Briefkasten.',
+      shareDeleteConfirm: 'Diesen Link endgültig löschen? Was Gäste schon eingeworfen haben, bleibt im Briefkasten.',
       shareRevokeConfirm: 'Diesen Link ausschalten? Niemand kann damit Dateien einwerfen, bis du ihn wieder einschaltest. Was Gäste schon eingeworfen haben, bleibt im Briefkasten.',
       shareReactivate: 'Wieder einschalten',
-      shareReissueHint: 'Dieser Link lässt sich nicht wieder einschalten: Jemand, der diesen Bereich verlassen hat, könnte ihn noch haben. Erstelle stattdessen einen neuen Link.',
       shareOff: 'Aus',
-      shareFailed: 'Das hat nicht geklappt. Bitte versuche es erneut.',
       close: 'Schließen',
       guestTitle: 'Dateien senden',
       guestHint: 'Deine Dateien gehen an {name}. Was andere gesendet haben, siehst du nicht, und deine eigenen Dateien siehst du hier nach dem Verlassen nicht mehr.',
-      guestNameHint: 'Unter diesem Namen sieht die Person, die den Link geteilt hat, deine Dateien.',
       guestStartOver: 'Mit neuem Namen neu beginnen',
       guestNameFallback: 'Gast',
       guestPick: 'Dateien auswählen',
@@ -349,7 +341,7 @@ const de: typeof en = {
       guestRetryLabel: '„{name}“ erneut senden',
       guestGone: 'Dieser Link nimmt von dir keine Dateien mehr an. Dateien, die als gesendet markiert sind, sind angekommen.',
       guestFailed: 'Etwas ist schiefgelaufen. Bitte versuche es erneut.',
-      sharedHint: 'Dateien, die über die Links dieses Briefkastens eingeworfen wurden, ein Ordner pro Person. Du kannst sie öffnen und die Dateien herunterladen; löschen oder verschieben kann sie nur die Person, der der Briefkasten gehört.',
+      sharedHint: 'Dateien, die über die Links dieses Briefkastens eingeworfen wurden, ein Ordner pro Person. Löschen oder verschieben kann sie nur die Person, der der Briefkasten gehört.',
       sharedEmpty: 'Hier hat noch niemand etwas eingeworfen.',
     },
   },

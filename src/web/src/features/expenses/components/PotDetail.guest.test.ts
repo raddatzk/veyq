@@ -105,7 +105,7 @@ describe('a Pot under its own link', () => {
     const page = await w
     expect(page.find('h1').text()).toBe('Trip')
     expect(page.text()).toContain('Dinner for two')
-    expect(tabLabels(page)).toEqual([t('expenses.tabs.entries'), t('expenses.tabs.overview'), t('expenses.tabs.settings')])
+    expect(tabLabels(page)).toEqual([t('expenses.tabs.entries'), t('expenses.tabs.overview'), t('expenses.tabs.settings'), t('expenses.tabs.trash')])
     await openTab(page, t('expenses.tabs.settings'))
     // the people, without the Pot's currency or its categories (a member's who may change the meta)
     expect(page.find('.expenses-people').exists()).toBe(true)
@@ -184,12 +184,12 @@ describe('a Pot under its own link', () => {
     await flushPromises()
     await buttonIn(dialog()!, t('common.save'))!.click()
     await flushPromises()
-    expect(dialog()!.textContent).toContain(t('expenses.entry.blocked'))
+    expect(dialog()!.textContent).toContain(t('words.ed_blocked'))
     vi.mocked(appendPotWrites).mockRejectedValueOnce(httpError(500))
     await buttonIn(dialog()!, t('common.save'))!.click()
     await flushPromises()
-    expect(dialog()!.textContent).toContain(t('expenses.entry.saveFailed'))
-    expect(dialog()!.textContent).not.toContain(t('expenses.entry.blocked'))
+    expect(dialog()!.textContent).toContain(t('words.ed_save_failed'))
+    expect(dialog()!.textContent).not.toContain(t('words.ed_blocked'))
   })
 
   it('READ: reads everything, writes nothing (control: READ_WRITE above adds)', async () => {
@@ -201,12 +201,42 @@ describe('a Pot under its own link', () => {
     expect(buttonIn(dialog()!, t('common.save'))).toBeUndefined()
     expect(buttonIn(dialog()!, t('expenses.entry.delete'))).toBeUndefined()
     expect([...dialog()!.querySelectorAll('input')].every((i) => i.disabled)).toBe(true)
-    // no Settings tab at all: nothing in it is the guest's to change (control: READ_WRITE above has one, its people)
-    expect(tabLabels(page)).toEqual([t('expenses.tabs.entries'), t('expenses.tabs.overview')])
+    // no Settings tab at all: nothing in it is the guest's to change (control: READ_WRITE above has one, its people); the
+    // Pot's trash is every reader's (ADR 0163 decision 4)
+    expect(tabLabels(page)).toEqual([t('expenses.tabs.entries'), t('expenses.tabs.overview'), t('expenses.tabs.trash')])
     expect(buttonIn(page.element, t('expenses.people.add'))).toBeUndefined()
     await openTab(page, t('expenses.tabs.overview'))
     expect(buttonIn(page.element, t('expenses.balances.record'))).toBeUndefined()
     expect(vi.mocked(appendPotWrites)).not.toHaveBeenCalled()
+    expect(authenticatedCalls).toEqual([])
+  })
+
+  /** The Pot's trash as [role] sees it, with Dinner deleted by a member. */
+  async function trashRow(role: ShareRole) {
+    server.current.append([{ entryId: DINNER, content: { kind: 'deleted' } }], 'user:u-ben')
+    const page = await mountShare(role)
+    expect(page.find(`[data-entry="${DINNER}"]`).exists()).toBe(false) // the live list holds no deleted entry
+    await openTab(page, t('expenses.tabs.trash'))
+    const row = page.find(`[data-trash-entry="${DINNER}"]`)
+    expect(row.text()).toContain('Dinner for two')
+    return { page, row: row.element }
+  }
+
+  it('READ: the Pot’s trash lists a deleted entry without Restore, and erases nothing', async () => {
+    const { row } = await trashRow(ShareRole.Read)
+    expect(buttonIn(row, t('expenses.entry.restore'))).toBeUndefined()
+    expect(row.querySelectorAll('button')).toHaveLength(1) // only the row's own, which opens the entry
+    expect(vi.mocked(appendPotWrites)).not.toHaveBeenCalled()
+    expect(authenticatedCalls).toEqual([])
+  })
+
+  it('READ_WRITE: the same row is restored from the trash (control for READ)', async () => {
+    const { page, row } = await trashRow(ShareRole.ReadWrite)
+    buttonIn(row, t('expenses.entry.restore'))!.click()
+    await flushPromises()
+    expect(vi.mocked(appendPotWrites)).toHaveBeenCalledTimes(1)
+    expect(page.find(`[data-trash-entry="${DINNER}"]`).exists()).toBe(false)
+    expect(server.targets.at(-1)).toMatchObject({ kind: 'guest' })
     expect(authenticatedCalls).toEqual([])
   })
 

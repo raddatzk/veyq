@@ -761,6 +761,65 @@ describe('MediaLightbox — video playback from the blob meta type (ADR 0047, #1
     expect(store.api.updateMediaMeta).not.toHaveBeenCalled()
     expect(wrapper.emitted('updated')).toBeFalsy()
   })
+
+  // ADR 0142 decision 13: a playing video interrupts core's music player; its pause, its end, the next item and closing
+  // each end the interruption (the player's own tests hold what the end resumes).
+  describe('the music', () => {
+    /** A video then a photo, the video played: its <video> is on the stage, the player's `interrupt` recorded. */
+    async function playedVideo() {
+      const memoryKey = v1.randomBytes(32)
+      const store = galleryFakeStore()
+      fakeApi(mediaApi, store.api)
+      fakeApi(blobApi, store.blob)
+      vi.stubGlobal('fetch', store.fetchStub)
+      await addMedia(SCOPE_ID, NODE_ID, memoryKey, { blob: new Blob([FTYP_MP4 as BlobPart]), mediaType: 'video/mp4' }, stubDeriver())
+      await addMedia(SCOPE_ID, NODE_ID, memoryKey, { blob: new Blob([new Uint8Array(8).fill(1) as BlobPart]), mediaType: 'image/png' }, stubDeriver())
+      const items = await listMedia(SCOPE_ID, NODE_ID)
+      const end = vi.fn()
+      const interrupt = vi.spyOn(audioPlayer(), 'interrupt').mockImplementation(() => end)
+      const w = mountLightbox(memoryKey, items, 0)
+      await flushPromises()
+      await w.find(`[aria-label="${t('media.playVideo')}"]`).trigger('click')
+      await flushPromises()
+      const video = () => w.find('.media-lightbox-stage video').element
+      expect(video(), 'the video is on the stage').toBeTruthy()
+      return { w, video, interrupt, end }
+    }
+
+    it("a video's playing pauses the player; its pause and its end each resume it", async () => {
+      const { w, video, interrupt, end } = await playedVideo()
+      expect(interrupt, 'not before it plays').not.toHaveBeenCalled()
+      video().dispatchEvent(new Event('playing'))
+      expect([interrupt.mock.calls.length, end.mock.calls.length]).toEqual([1, 0])
+      video().dispatchEvent(new Event('playing')) // again after a seek or a stall: still the one interruption
+      expect(interrupt).toHaveBeenCalledTimes(1)
+      video().dispatchEvent(new Event('pause'))
+      expect(end, 'its pause').toHaveBeenCalledTimes(1)
+      video().dispatchEvent(new Event('playing'))
+      expect(interrupt).toHaveBeenCalledTimes(2)
+      video().dispatchEvent(new Event('ended'))
+      expect(end, 'its end').toHaveBeenCalledTimes(2)
+      w.unmount()
+      expect(end, 'nothing held: closing ends nothing more').toHaveBeenCalledTimes(2)
+    })
+
+    it('the next item resumes it', async () => {
+      const { w, video, end } = await playedVideo()
+      video().dispatchEvent(new Event('playing'))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+      await flushPromises()
+      expect(w.find('.media-lightbox-stage video').exists(), 'the photo is shown').toBe(false)
+      expect(end).toHaveBeenCalledTimes(1)
+      w.unmount()
+    })
+
+    it('closing the lightbox resumes it', async () => {
+      const { w, video, end } = await playedVideo()
+      video().dispatchEvent(new Event('playing'))
+      w.unmount()
+      expect(end).toHaveBeenCalledTimes(1)
+    })
+  })
 })
 
 describe('MediaLightbox — SW switchover (ADR 0047)', () => {
@@ -894,6 +953,52 @@ describe('MediaLightbox — delete (cr-0110)', () => {
     expect(hasTrash(), 'its own').toBe(true)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete' }))
     expect(wrapper.emitted('delete')?.[0]?.[0]).toEqual({ mediaId: own })
+  })
+})
+
+describe('MediaLightbox — the item mark (inbox #986, uc.memory.gallery step 7)', () => {
+  /** A parent's mark over a reactive set of the caller's own marks and a count per item, as `MemoryDetail` hands it. */
+  function markOver(counts: Record<string, number>) {
+    const state = reactive({ mine: new Set<string>(), counts })
+    const toggle = vi.fn((it: MediaItem) => {
+      const had = state.mine.has(it.mediaId)
+      if (had) state.mine.delete(it.mediaId)
+      else state.mine.add(it.mediaId)
+      state.counts[it.mediaId] = (state.counts[it.mediaId] ?? 0) + (had ? -1 : 1)
+    })
+    return { toggle, mark: { mine: (it: MediaItem) => state.mine.has(it.mediaId), count: (it: MediaItem) => state.counts[it.mediaId] ?? 0, toggle } }
+  }
+  const heartOf = (w: ReturnType<typeof mountLightbox>) => w.find('.media-lightbox-actions [data-testid="lightbox-mark"]')
+
+  it('no heart where the parent hands no mark (a guest, a session without the marks door)', async () => {
+    const memoryKey = v1.randomBytes(32)
+    const { items } = await seedTwo(memoryKey)
+    const wrapper = mountLightbox(memoryKey, items, 0)
+    await flushPromises()
+    expect(wrapper.find('.media-lightbox-actions').exists()).toBe(true) // control: the toolbar is drawn
+    expect(heartOf(wrapper).exists()).toBe(false)
+  })
+
+  it("shows the shown item's count and the caller's own mark, follows the item paged to, and toggles that item", async () => {
+    const memoryKey = v1.randomBytes(32)
+    const { items } = await seedTwo(memoryKey)
+    const { mark, toggle } = markOver({ [items[0].mediaId]: 0, [items[1].mediaId]: 3 })
+    const wrapper = mountLightbox(memoryKey, items, 0, { mark })
+    await flushPromises()
+
+    expect(heartOf(wrapper).attributes('aria-pressed')).toBe('false')
+    expect(heartOf(wrapper).attributes('aria-label')).toBe(t('media.marks.mark'))
+    expect(heartOf(wrapper).text()).toBe('') // nobody marked it: no count, as on the tile
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await flushPromises()
+    expect(heartOf(wrapper).text()).toBe('3') // the second item's count
+    await heartOf(wrapper).trigger('click')
+    expect(toggle).toHaveBeenCalledWith(items[1])
+    expect(heartOf(wrapper).attributes('aria-pressed')).toBe('true')
+    expect(heartOf(wrapper).attributes('aria-label')).toBe(t('media.marks.unmark'))
+    expect(heartOf(wrapper).text()).toBe('4')
+    expect(heartOf(wrapper).classes()).toContain('is-marked')
   })
 })
 
@@ -1728,6 +1833,25 @@ describe('MediaLightbox — slideshow (cr-lightbox-zoom-slideshow)', () => {
       player.nowPlaying.value = null
       w.unmount()
     }
+  })
+
+  // ADR 0142 decision 13: the slideshow's step to the next item ends a playing video's interruption of the music.
+  it("the slideshow's next item resumes the music a playing video interrupted", async () => {
+    const memoryKey = v1.randomBytes(32)
+    const { items } = await seed(memoryKey, ['video/mp4', 'image/png', 'image/png'])
+    const end = vi.fn()
+    const interrupt = vi.spyOn(audioPlayer(), 'interrupt').mockImplementation(() => end)
+    const w = mountLightbox(memoryKey, items, 0)
+    await flushPromises()
+    await w.find(`[aria-label="${t('media.playVideo')}"]`).trigger('click')
+    await flushPromises()
+    w.find('.media-lightbox-stage video').element.dispatchEvent(new Event('playing'))
+    expect(interrupt).toHaveBeenCalledTimes(1)
+    await press(w)
+    await advance(5000)
+    expect(position(w)).toBe(at(2))
+    expect(end).toHaveBeenCalledTimes(1)
+    w.unmount()
   })
 
   it('a video shows its poster for one interval and is never played', async () => {

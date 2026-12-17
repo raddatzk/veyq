@@ -123,7 +123,8 @@ reads).
   or drop; any other - a guest's always, its `.veyq/` included as files - is uploaded as its tree (`uploadFolder.ts`):
   `planFolderUpload` makes a `FOLDER` per directory and a `FILE` per file, every name through core's `archiveName` with its
   clash suffix and numbered further where a sibling's slug (each kind's own folding) holds it, the top folder numbered among
-  the level's siblings; then a member's quota preflight for the tree's bytes (core's `tenantStorageFits`: a "no" is a
+  the level's siblings (the plan is Depot's Kotlin `FolderUpload`, drawn through `@veyq/core-js/depot` — one rule with the
+  apps, `contracts/depot/v1-vectors.json`'s `folderPlan`; its module loads with the first folder picked or dropped); then a member's quota preflight for the tree's bytes (core's `tenantStorageFits`: a "no" is a
   notice and writes nothing, an unanswered question never blocks; a guest asks none, its link has its own limit); then
   `createFolders` creates the folders top-down through the session's `FilesUpload.beginTree` (a guest is named first, and
   each folder it creates joins its key chain) and hands one queue job per file to core's queue. A folder that cannot be
@@ -134,7 +135,7 @@ reads).
   retry could still land one stays. A member's refused folders stay for the member to delete. Core's "New → Import…" is gone: upload recognises an archive
   itself.
 - **The upload** is one job of core's upload queue per file (`uploadFile.ts`): create the `FILE` node (or, for a name a
-  FILE sibling already holds by `fileNameSlug`, replace that file after the uploader confirmed (`depot.replaceConfirm`,
+  FILE sibling already holds by `fileNameSlug`, replace that file after the uploader confirmed (`words.depot_replace_confirm`,
   for a member and a contributor guest alike — the one way a row's file is replaced, owner decision 2026-10-14); the
   opened file's replace asks too, naming the file and the picked one, and both questions say the old content cannot be
   restored, there being no version history (owner decision 2026-10-08, inbox #383); a file that holds no content is
@@ -144,7 +145,7 @@ reads).
   `expectedBlobId` — nothing is written after it. The status menu shows progress; a final refusal (`slug_taken`, `illegal_structure`, `stale_file` — the job's `isFinal`, core's queue) fails the item at once and the menu offers no retry for it; the level shows, above the list, why a file of its
   folder was not uploaded (a taken name, `stale_file` with "replace anyway", no space). **A name another kind holds is
   not sent** (inbox #400): before anything is asked, every picked name is folded by the file's function and each
-  sibling's by its own kind's (core's `collidingSibling`, the dialogs' pre-check), and one that meets a folder or a drop
+  sibling's by its own kind's (core's `collidingSibling`, the platform's sibling check the dialogs run too), and one that meets a folder or a drop
   box is skipped with a notice naming that sibling by its kind (core's `nameTakenMessage`; a Memory or an Expenses Pot is
   another route group and never meets a file, ADR 0080 decision 16) — for a guest too, who
   is then not even asked to name itself; a server `409 slug_taken` for such a sibling (the race backstop) is named the
@@ -168,7 +169,8 @@ reads).
   without a link (`guestUploaderName`, inbox #431: inside a drop box the identity folder of that identity, else the
   sealed name `listFiles` serves beside a `share:` key - `uploaderName` `{sealedName, shareId}`, core's identity row read
   once per listing, a deleted link's too - opened by core's `openIdentityName` under the file's key or the nearest
-  ancestor's), marked as a guest's - "Ben (guest)", core's `guestDisplayName` (inbox #433: a guest names itself freely
+  ancestor's; the apps the same in the core — `depot/Uploaders.guestName` over core's `sharing/IdentityNames.open`, built
+  2026-11-28, inbox #1301), marked as a guest's - "Ben (guest)", core's `guestDisplayName` (inbox #433: a guest names itself freely
   and could pick a member's name; the identity folder itself keeps its plain name, listed in the drop box as a guest's
   folder) -, or "a guest" where that does not open; a directory that cannot be read names nobody. The key comes from the member
   source's `listWithUploaders` door (the same one `listFiles` request as `listBlobs`); the guest's source has no such door
@@ -193,13 +195,16 @@ a guest's link presign) with the chunk provider the download uses (`fileChunkPro
 
 | What the bytes are | Shown as | Cap |
 |---|---|---|
-| JPEG, PNG, GIF, WebP, AVIF, BMP, SVG (HEIC is tried) | `<img>` on an object URL typed with the **sniffed** type (`useObjectUrl`, revoked on replace/unmount) | 64 MiB, then the download |
+| JPEG, PNG, GIF, WebP, AVIF, BMP (HEIC is tried) | `<img>` on an object URL typed with the **sniffed** type (`useObjectUrl`, revoked on replace/unmount) | 64 MiB, then the download |
+| SVG (its markup **and** its claim) | pixels painted on `<canvas>` elements (`svgRaster.ts`, `SvgView.vue`): decoded off the page in image mode, its own URL revoked at once; painted again at each zoom (×1–×16), so it stays sharp | 64 MiB; no canvas over 4096 × 4096 px or 8192 px on a side |
 | text: valid UTF-8 (BOM dropped) or UTF-16 with a BOM, no NUL or other control byte, and a text-ish type or extension | `<pre>` through `textContent`, monospace, wrapping (a toggle), selectable, with a Copy button | first 1 MiB, a note says so; Copy copies what is shown |
 | MP4, MOV, WebM, Matroska, Ogg, MP3, AAC, WAV, FLAC, M4A | `<video controls playsinline>` / `<audio controls>` on the service worker's `/__media/<handle>` ([ADR 0047](../decisions/0047-inline-video-playback-range-streaming.md); the page holds the key, the worker none) | none: streamed |
 | PDF (`%PDF-` in the first KiB) | drawn page by page onto `<canvas>` elements by pdf.js, in the page (below) | 64 MiB and 1000 pages, then the download |
 | anything else, a text in another encoding, an image the browser cannot decode (`<img>` `error`), a codec it lacks, no usable worker, an unreadable PDF | message + download | — |
 
-- **The bytes decide** (`core/blob/sniff.ts`, `view.ts`): the first chunk is opened and sniffed; the blob's sealed type
+- **The bytes decide** (the platform's `blob/Sniff.kt` and Depot's `FileView.decide`, through `@veyq/core-js/depot` behind
+  `view.ts` — one rule with the apps, `contracts/platform/files/v1-vectors.json` and `contracts/depot/v1-vectors.json`'s
+  `view`; ADR 0155 § Depot's move): the first chunk is opened and sniffed; the blob's sealed type
   and the name only *narrow*. A PNG claimed as `text/plain` is an image; a binary claimed as `image/png` shows nothing;
   an SVG is an image only when its markup (first element `<svg`) **and** the type/extension say so — any other markup is
   text. Legacy 8-bit encodings are not guessed (they are not valid UTF-8, so the file is not shown as text).
@@ -207,9 +212,39 @@ a guest's link presign) with the chunk provider the download uses (`fileChunkPro
   too — never inline, never in `<object>`/`<iframe>`), blob URL types are the sniffed ones, and the media route sets
   `Content-Type` from the sniffed container (protocol 4 accepts `audio/*` besides `video/*`, same one-essence rule).
   Nothing is logged, no new network origin is used, and the object URL, the playback handle and the read in flight
-  (an `AbortSignal` into the stream pump) are released on a new file, on navigation and on unmount. A blob URL document
-  opened by the user in a tab inherits the app's CSP (`script-src 'self'`), so an SVG's script cannot run there either
-  (remembered from the specification, not measured in a browser).
+  (an `AbortSignal` into the stream pump) are released on a new file, on navigation and on unmount.
+- **An SVG never reaches the page by its own URL** (inbox #1059). A blob URL is the app's origin, and a blob URL document
+  opened in a tab of its own does **not** inherit the page's CSP: an SVG's `<script>`, `onload` and `foreignObject` script
+  ran there (measured 2026-11-22, headless Chrome, the file facts' browser pass — the earlier note here that it inherits
+  `script-src 'self'` was remembered and wrong). So the SVG is decoded in image mode into an `Image` no document holds,
+  its URL revoked before anything else happens (`features/depot/svgRaster.ts`), and the page shows only pixels painted from
+  it onto `<canvas>` elements (`components/SvgView.vue`): no `<img>`, no URL a tab could open. The same pass: five SVGs
+  (benign; script and `onload`; `<image href>`, `xlink:href`, `<use>`, CSS `@import`/`url()`, a `javascript:` link; a
+  `foreignObject` frame, image and script; an external and a file entity) named a loopback listener: no request reached it
+  and nothing ran, in the page or in a tab. One the canvas refuses (a `foreignObject` taints it: a one-pixel read-back
+  throws, checked before anything is shown and after every paint) is shown as "cannot be shown" with the download.
+- **A zoomed SVG stays sharp** (owner 2026-11-22; ADR 0155 § The file facts' slice D14). The viewer has zoom out / in / fit
+  buttons (×1–×16; the steps and the canvas caps are Depot's Kotlin `SvgView`, drawn through `@veyq/core-js/depot`, one list
+  and one cap with the apps) for an SVG. A base canvas holds the whole picture at the size that fits (never larger than its own) ×
+  the screen's ratio; zoomed, a tile canvas holds only the part in view, painted again at the zoom's actual scale (zoom ×
+  `devicePixelRatio` × a pinch zoom's scale) 150 ms after the last zoom, scroll or resize — the vectors drawn anew, never a
+  bitmap enlarged. No canvas holds more than 4096 × 4096 pixels or 8192 px on a side (the ratio is lowered past it), and
+  as the tile is the view's size, not the zoom's, a huge SVG at 16× holds no more than the view (measured: the hostile set
+  at 1×, 4× and 16× — nothing ran or was fetched, the device ratio kept at every zoom, the cap held at dpr 3 in full screen).
+- **On the apps an SVG is drawn as on the web** (inbox #1059; ADR 0155 § The file facts' slice D9, D15). The core decides
+  it as an image only where the platform's start says it draws one with nothing in it run or fetched
+  (`FileView.svgAsImage`; every app now), and refuses one holding a `foreignObject` before any renderer sees it
+  (`SvgView.refused`: by its markup, character references undone, anything unreadable refused — the apps' form of the
+  web's taint gate), said as not shown here with the download. **Android, iOS/macOS and Windows** show it in their
+  system web view's image mode — the core's page (`SvgView.document`) holds the SVG only as its `<img>` under a policy that
+  loads nothing else; the page's script is off, the page and the picture are served from memory under a host or scheme
+  that resolves nowhere, every other request and every navigation refused (Android's `WebView`, Apple's `WKWebView`,
+  WebView2 on the PDF viewer's hardened browser). The zoom (the web's nine steps, ×1–×16, and the platform's pinch) lays the
+  picture out again, so the engine paints its vectors anew and only the tiles in view. **Linux** keeps glycin's
+  sandboxed librsvg and draws it again at each step's size × the screen's scale, within 4096 × 4096 pixels
+  (`File.SvgRaster`: a large picture far zoomed is coarser there, as no region is rendered). The proofs: Linux's
+  hostile-file test (`file_page.rs`) and WebKit's measured on macOS; Windows' `SvgWebTest`, Linux's zoom test, Android's on
+  a device and a committed Apple one are owed (inbox #1110).
 - **Memory.** Per-kind caps above; a file of another kind is read no further than its first chunk. Images and text are
   collected chunk by chunk (four frames in flight) into one `Blob`/string.
 - **A PDF is drawn inline by pdf.js, not by the browser's viewer** (owner decision 2026-10-12). The browser's own viewer
@@ -533,7 +568,7 @@ leading visual (ADR 0110 decision 10), the row/tile and the sidebar's Favorites 
   opens it to its guests' folders — under core's header (`NodeHeader`, the one a folder opens with: the
   drop box's name, its share, and its delete in the header's ⋯ menu; inbox #385 (b), ADR 0110) — (a repeated guest name numbered at display time, never stored: `Anna`, `Anna (2)` in
   creation order — the server-observed `createdAt` of core's listing, then the node id for one millisecond, core's
-  `compareByCreation`, by core's `displayNamesOf`, which the folder's heading and breadcrumb use too; the same two folders' URL segments are `anna`, `anna-2` by the same order,
+  `compareByCreation`, by the platform's numbering (`displayNamesOf`, `tree/DisplayNames` on every client), which the folder's heading and breadcrumb use too, and every app's level, title and guest page (among sibling folders only, inbox #1062); the same two folders' URL segments are `anna`, `anna-2` by the same order,
   core's `segmentsOf` in `core/node/location.ts`; a download's ZIP names them so too, made safe by core's `archiveName`), opens a folder
   (core's level view, read-only there: download and a delete per file — a content-less one too — through the level's
   `deletable`, no share, and no tab that has nothing to show — core's `hideEmptyTabs`) and deletes a folder. **Members place nothing** in a drop box or

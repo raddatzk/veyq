@@ -102,6 +102,14 @@ jobs:
           "${RUNNER_TEMP}/venv/bin/python" scripts/archive_backup.py check --tag "$TAG" --registry "$REGISTRY" \
             --ref "$GITHUB_REF" --outputs "$GITHUB_OUTPUT"
 
+      # The release's web client is built with its Kotlin core compiled for JavaScript (`prepare_predecessor`).
+      - name: Set up Java
+        if: steps.check.outputs.needed == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
       - name: Set up Node
         if: steps.check.outputs.needed == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

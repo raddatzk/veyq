@@ -60,6 +60,7 @@ import {
   type MediaListPage,
   type MediaMetaResponse,
   type MediaRequestItem,
+  type MediaSummary,
 } from '../../api/generated/media'
 import {
   type BlobApi,
@@ -1790,7 +1791,10 @@ describe('live-updates data layer (uc.memory.live-updates, cr-0107)', () => {
     })
 
     it('lists the trash in every page, newest-trashed first', async () => {
-      const trashed = (id: string, at: string) => ({ ...row(id), deletedAt: new Date(at) })
+      // A trashed row carries when it is erased, as the server derives it (ADR 0163 decision 5): one use of the field.
+      const trashed = (id: string, at: string): MediaSummary => ({
+        ...row(id), deletedAt: new Date(at), purgeAfter: new Date(Date.parse(at) + 30 * 86_400_000),
+      })
       fakeApi(mediaApi, {
         listNodeMedia: async (r) => {
           expect(r.state).toBe('trashed')

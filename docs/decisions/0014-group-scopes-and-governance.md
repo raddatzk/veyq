@@ -176,7 +176,13 @@ and which is confidential even from the tenant owner.**
      rotation of that scope; it is the lowest of the owner row's values (`failed` and `stalled` win), so it lands where
      the switcher's *Needs a new lock* mark and the members panel's notice already read, and it has no dismiss: it
      stands until a lock is in. A client lands a left group on the tenant's Home, and a left tenant on the leaver's own
-     personal Home there, read-only in its grace — where a removed member finds themself.
+     personal Home there, read-only in its grace — where a removed member finds themself. The apps reach the same
+     places by reading their lists anew after the leave: the core's shell gives a space no longer listed way to the
+     default one (`ShellModel.next`), so no client steers the landing itself. The core decides who is offered the leave
+     (`TenantMembers.Roster.leave`, `TenantGroups.GroupPage.leave`, each with its line for the last owner), every client
+     draws it as the last section of Members and of a group's page, and the apps' `departed` line carries no button of
+     its own: its remedy is the *New lock* section the same page already offers an owner, as `stalled`'s is the list's
+     co-owner.
 
 ## Consequences
 

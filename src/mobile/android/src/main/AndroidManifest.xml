@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The unlock key of a remembered account opens after the system prompt: a biometric or the device's code. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Memories' upload: a picked photo keeps its place and its name only where the app may read the media themselves
+         (the picker alone hands it over with its location zeroed and under a number); asked for once, before the first pick. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!-- A QR code read through the camera (an Emergency Kit, linking a device): asked for when a scan opens. The app
+         installs on a device without one, which picks the kit as a file or lets the other device scan (ADR 0059 §1). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <!-- the CAMERA permission implies the back camera as required unless it is said otherwise -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- One APK for phones and TVs (ADR 0159 decision 1, Google's "a single app that supports both"): the TV's launcher
+         and Compose for TV are used where the device has them, and a TV has no touchscreen, which Google Play otherwise
+         takes as required. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- A pin's fetch (ADR 0140 decision 9) and an upload (ADR 0145 decision 1): WorkManager's worker, promoted to a dataSync
+         foreground service with its notification while it fetches or uploads, so leaving the app does not stop it. The
+         notification is shown where the person allowed notifications (asked where a pin is made); the service runs either way. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- A Memory's music plays on with the app left or the screen off (ADR 0142 decision 3): a mediaPlayback foreground
+         service with its media notification while a queue is loaded, and the player's partial wake lock while it plays. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application
+        android:name=".VeyqApplication"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Veyq">
+        <!-- an SVG's WebView (apps/depot/SvgPicture.kt) reports no usage metrics to Google; Safe Browsing is off per view -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
+        <!-- the decrypted copy of a file a person chose to send to another app ("Send a copy…"), and nothing else -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
+        <!-- WorkManager's own foreground service, typed for a pin's fetch and an upload (Android 14 asks each one its type). -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+        <!-- The music's foreground service (MusicPlayback.kt), started from the press that plays, stopped at the queue's stop. -->
+        <service
+            android:name=".MusicService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- What another app shares to veyq (ADR 0138): any type (decision 1: a folder takes any file; each target still
+                 takes only what its answer takes, and a share with no file says so), to the app's own task (singleTask), so
+                 the session, the navigation and the editor are the app's. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <!-- A veyq: link (ADR 0150 § O): `veyq://link` opens *Open a link*, `veyq://open` (and any other host) the app where
+                 it is. The link carries nothing and the app reads nothing of it but its host (core's DeepLink.parse); it
+                 arrives at onCreate or, the app running (singleTask), at onNewIntent. No app link: a self-hosted domain has no
+                 association file. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="veyq" />
+            </intent-filter>
+        </activity>
+        <!-- The TV form (ADR 0159 decisions 1 and 6): the TV's launcher starts it, under the brand's banner (320 × 180 dp,
+             generated from the mark by src/mobile/theme/generate_theme.py); it takes no share, no link and no file. -->
+        <activity
+            android:name=".TvActivity"
+            android:banner="@drawable/tv_banner"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

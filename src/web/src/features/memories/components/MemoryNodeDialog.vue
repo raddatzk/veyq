@@ -32,7 +32,8 @@ import { account } from '../../../app/account'
 import { ScopeKind } from '../../../api/generated/scopes'
 import { CHAPTER_KIND } from '../kinds'
 import { treeStore } from '../../../core/node/treeStore'
-import { collidingSibling, nameTakenMessage } from '../../../core/node/siblingCollision'
+import { nameTakenMessage } from '../../../core/node/siblingCollision'
+import { collidingSibling } from '../../../core/node/treeRules'
 import { useMapConfig } from '../../../shared/state/useMapConfig'
 import { useAsyncAction } from '../../../shared/state/useAsyncAction'
 import { httpStatus, HttpStatus } from '../../../shared/httpError'
@@ -94,7 +95,7 @@ const { run: runSubmit, pending: loading } = useAsyncAction(
   {
     onError: (e) => {
       const status = httpStatus(e)
-      error.value = status === HttpStatus.conflict ? t('memory.slugTaken') : status === HttpStatus.unprocessable ? t('node.illegalStructure') : t('node.saveFailed')
+      error.value = status === HttpStatus.conflict ? t('memory.slugTaken') : status === HttpStatus.unprocessable ? t('words.node_illegal_structure') : t('words.node_save_failed')
     },
   },
 )

@@ -34,7 +34,7 @@
    **Transfer**.
 7. **Edit:** the same editor over the entry's current revision; the save is the next revision. The entry shows that it
    was edited.
-8. **Delete:** a tombstone revision; the entry leaves the list and the balances and moves to the Pot's deleted entries
+8. **Delete:** a tombstone revision; the entry leaves the list and the balances and moves to the Pot's trash
    ([uc.expenses.entry-history](uc.expenses.entry-history.md)).
 9. **Receipts** are attached in the same editor ([uc.expenses.attach-receipts](uc.expenses.attach-receipts.md)).
 

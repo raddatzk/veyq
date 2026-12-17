@@ -62,7 +62,9 @@ asks the report whether a manager extracted each one.
 
 **Not pins.** `runs-on:` labels name GitHub-hosted runner images, which GitHub moves and nobody here can pin. An
 image given by a variable with no default (`image: ${VEYQ_IMAGE:?…}`) is the operator's input, not a value of this
-tree. An `engines` range says what the package runs on, not what is installed. A `docker run "$IMAGE_REF"` names an
+tree. An `engines` range says what the package runs on, not what is installed. An Android API level (a version
+catalog's `android-compileSdk`, `-minSdk`, `-targetSdk`, one whole number) says which Android the app is written
+against and runs on: a decision with its own behaviour changes, which no datasource offers as a version. A `docker run "$IMAGE_REF"` names an
 image built here.
 
 **Its limits — what a green run does NOT prove.** That a reached pin is UPDATED: a manager may extract it and a
@@ -497,6 +499,10 @@ def shape_gradle_wrapper(path: str, text: str) -> list[Pin]:
 COORD_RE = re.compile(r'"([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+):([0-9][A-Za-z0-9_.+-]*)"')
 
 
+# An Android API level, no pin (the docstring's § Not pins).
+ANDROID_API_LEVEL = re.compile(r"^android-(?:compile|min|target)Sdk$")
+
+
 def shape_gradle(path: str, text: str) -> list[Pin]:
     pins = []
     if path.endswith(".versions.toml"):
@@ -515,6 +521,8 @@ def shape_gradle(path: str, text: str) -> list[Pin]:
                     raw = match.group(2)
                     found = re.search(r'"([^"]*)"', raw)
                     value = found.group(1) if found else ""
+                    if ANDROID_API_LEVEL.match(match.group(1)) and value.isdigit():
+                        continue
                     pin = Pin(path, number, "gradle", stripped, value=value)
                     if not re.search(r"\d", value):
                         pin.problem = "no version"

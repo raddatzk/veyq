@@ -16,7 +16,9 @@ its signature `veyqctl.bundle`, and a `manifest.json` naming the three images by
 sha256, with its signature `manifest.json.bundle` ([ADR 0057](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0057-release-identity-and-deployment-recipe.md) §3,
 [ADR 0096](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0096-veyqctl-manages-an-instance-from-immutable-releases.md)).
 A release signs the images, the chart, `veyqctl` and the manifest keylessly with cosign, under one identity: veyq's
-release workflow, which is not the pipeline that signs every snapshot (below).
+release workflow, which is not the pipeline that signs every snapshot (below). The apps are released apart
+from the server, under another identity; how a person checks one is
+[Verify it yourself](/security/verify-it-yourself/#the-desktop-apps-packages).
 
 On Docker Compose, `veyqctl` runs every check below itself, before it pulls anything: the manifest's signature first,
 because every other check trusts what the manifest names. You verify one thing by hand: `veyqctl`, the first time you

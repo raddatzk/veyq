@@ -52,7 +52,6 @@ const g = props.gates
     <form class="veyq-surface share-name-card" @submit.prevent="g.submitPassword">
       <VeyqIcon name="lock" class="share-password-icon" />
       <component :is="heading">{{ t('share.passwordTitle') }}</component>
-      <p class="share-name-intro">{{ t('share.passwordIntro') }}</p>
       <label for="share-password-input">{{ t('share.passwordLabel') }}</label>
       <VeyqInput v-bind="NOT_A_LOGIN"
         id="share-password-input"
@@ -108,7 +107,8 @@ const g = props.gates
       :forget="g.forgetGuest"
       :record-days="g.head.value.share.guestWriteRecordDays"
     />
-    <!-- Core's page of the link's tree (the member's views), or a WRITE_ONLY link's drop page (its naming too). -->
+    <!-- Core's page of the link's tree (the member's views), or a WRITE_ONLY link's drop page (its own "You are here as …"
+         line; its name asked at the write through the dialog below, inbox #1090). -->
     <component
       :is="g.body.value"
       :share-id="shareId"

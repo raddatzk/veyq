@@ -32,8 +32,11 @@ tags:
       ([en.memory.buckets](../../../docs/features/memory/enablers/en.memory.buckets.md), ADR 0034). A lazy virtual
       **primary** bucket per uploader (keyed by an opaque `owner_key`) plus optional **one-level sub-buckets** with
       `K_node`-sealed names; media link via `bucketId` + a denormalized `createdBy`. Operator-blind — opaque
-      `owner_key` + structure, sealed names, **own-bucket authz** (`owner_key == caller`). A distinct resource
-      interface from `media`, sharing the node subtree.
+      `owner_key` + structure, sealed names. **Membership-gated curation:** any member of the scope creates, renames
+      and deletes a sub-bucket under any owner's primary and moves media within one owner root — never a primary
+      created, renamed or deleted here, never a move across roots (ADR 0034 point 6). The gate is membership, not
+      the owner: no `owner_key == caller` guarantee. A distinct resource interface from `media`, sharing the node
+      subtree.
 
 paths:
   /api/scopes/{scopeId}/media-batch:
@@ -153,8 +156,8 @@ paths:
             Which media to list: **`active`** (default) — the live gallery, the conditional-GET delta above; or
             **`trashed`** — the node's soft-deleted media for the Trash tab (uc.memory.delete-media), a plain list
             paged by the same `since` / `limit` / `more` (`If-None-Match`/`sinceDelete` do not apply, `mediaIds` is
-            null; the client orders the rows by `deletedAt` once it holds them all), each row carrying `deletedAt` +
-            `deletedBy`. Trashed media never appear in the `active` listing.
+            null; the client orders the rows by `deletedAt` once it holds them all), each row carrying `deletedAt`,
+            `deletedBy` and `purgeAfter`. Trashed media never appear in the `active` listing.
           schema: { type: string, default: active, maxLength: 8, example: active }
       responses:
         "200":
@@ -1060,6 +1063,17 @@ components:
             Who trashed this media — the member's opaque user id (the deletion audit), or null for a live media.
             The client compares it to the signed-in user to show "trashed by you" vs. another member.
           maxLength: 64
+          example: null
+        purgeAfter:
+          x-veyq-visibility: time
+          type: [string, "null"]
+          format: date-time
+          description: >
+            When the retention purge erases this trashed media — `deletedAt` plus the operator's trash retention
+            (`veyq.node.trash.retention`, the one window of a node's trash, ADR 0113 decision 5), **derived** at the
+            resource boundary and never stored, so it follows a reconfigured window (ADR 0061 decision 6). Non-null
+            exactly when `deletedAt` is; the Trash tab says it as the day the media is erased, never as a number of
+            days (ADR 0163 decision 5). After this instant a restore answers 404.
           example: null
         ownerKey:
           x-veyq-visibility: structure

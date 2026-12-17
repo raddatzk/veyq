@@ -24,6 +24,7 @@ import me.raddatz.veyq.memories.generated.model.ScopeMediaNode
 import me.raddatz.veyq.memories.generated.model.ScopeMediaPage
 import me.raddatz.veyq.memories.generated.model.ScopeMedium
 import me.raddatz.veyq.memories.generated.model.UploaderKey
+import me.raddatz.veyq.core.config.VeyqConfig
 import me.raddatz.veyq.core.http.Failures
 import me.raddatz.veyq.core.items.ItemsCursor
 import me.raddatz.veyq.core.items.ItemsETag
@@ -35,6 +36,7 @@ import me.raddatz.veyq.core.validation.validated
 import io.quarkus.security.Authenticated
 import io.quarkus.security.identity.SecurityIdentity
 import jakarta.ws.rs.core.Response
+import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -64,7 +66,12 @@ class MediaResource(
     private val scopeMedia: ScopeMediaHandler,
     private val blocks: ModerationBlocks,
     private val identity: SecurityIdentity,
+    config: VeyqConfig,
 ) : MediaApi {
+
+    /** A trashed medium's window (ADR 0113 decision 5): core's node trash retention, which its `purgeAfter` is derived
+     *  from here and never stored, so it follows a reconfigured window (ADR 0061 decision 6, ADR 0163 decision 5). */
+    private val trashRetention: Duration = config.node().trash().retention()
 
     override fun completeMedia(scopeId: UUID, mediaBatchRequest: MediaBatchRequest): Response {
         val items = mediaBatchRequest.items.map { item ->
@@ -244,6 +251,7 @@ class MediaResource(
         wrappedMeta = row.wrappedMeta,
         deletedAt = row.deletedAt?.atOffset(ZoneOffset.UTC), // cr-0110: non-null only in the trashed listing
         deletedBy = row.deletedBy,
+        purgeAfter = row.deletedAt?.plus(trashRetention)?.atOffset(ZoneOffset.UTC), // ADR 0163: with deletedAt, or null
         ownerKey = row.ownerKey, // cr-0113: the uploader's opaque owner_key (the buckets attribution)
         bucketId = row.bucketId?.let(UUID::fromString), // cr-0113: the media's bucket (null = the uploader's primary)
         metaRevision = row.metaRevision,

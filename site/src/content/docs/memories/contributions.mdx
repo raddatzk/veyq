@@ -2,6 +2,7 @@
 title: "See who added what"
 sources:
   - docs/features/memory/use-cases/uc.memory.buckets.md
+  - docs/decisions/0149-the-apps-take-memories-rest-a-memory-re-keyed-downloaded-and-copied-its-marks-filter-and-contributions-and-tiles-the-webs-rules-in-the-core.md
 ---
 
 import Screenshot from '../../../components/Screenshot.astro';
@@ -22,14 +23,15 @@ add through a link are shown to the people the Memory belongs to, never to other
 The grouping happens on your device. The names, including the ones people type in when they add through a link, are
 stored locked, so the server never reads them.
 
-## Sort your own photos into sub-buckets
+## Sort photos into sub-buckets
 
-Inside your own group you can keep things tidy:
+Any member of the space may tidy any person's group, not only their own:
 
-1. Choose **New sub-bucket**, type a **Name** (for example "Grandma (WhatsApp)") and save.
-2. Select photos, or open a photo's menu, and choose **Move item**; then pick the **Target bucket**. **Move item to trash** is in the same menu.
-3. **Rename** and **Delete** are in the bucket's menu. Deleting a bucket moves its photos back to your main group;
-   nothing is deleted.
+1. Choose a person's main group, then **New sub-bucket**; type a **Name** (for example "Grandma (WhatsApp)") and save.
+2. Select photos, or open a photo's menu, and choose **Move item**; then pick the **Target bucket**. A photo moves only
+   between a person's main group and that person's sub-buckets. **Move item to trash** is in the same menu.
+3. A sub-bucket has **Rename** and **Delete** beside the group picker; a person's main group has neither. Deleting a
+   sub-bucket moves its photos back to that person's main group; nothing is deleted.
 
 ## Fix the time of several photos at once
 
@@ -51,3 +53,20 @@ took. You fix one of them, and the others follow:
 
 The new times are worked out and locked on your device, one photo at a time. The server stores them as it stores any
 correction and never learns by how much they moved.
+
+## In the app
+
+In the veyq [app](/getting-started/install-the-app/) **Contributions** is the fourth choice beside **Photos**, **Music**
+and **Map**, for the members of the space. Choose a person's group; a photo opened from it pages through that group
+only.
+
+- **New sub-bucket** makes a sub-bucket in the group you chose. Any member of the space may tidy any person's group,
+  not only their own. A sub-bucket has **Rename** and **Delete**; to delete it, you type its name.
+- **To move a photo**, hold it (on a computer, right-click it) and choose **Move item**. A photo moves only between a
+  person's main group and that person's sub-buckets.
+- **Someone who added through a link** is named in a photo's details by the name they typed, marked as a guest.
+- **Offline** the groups and the names stay as the app last saw them, and nothing can be sorted.
+- **To fix the time of several photos at once**, choose **Select** in a group, tap or click the photos — the first one
+  you pick is the one whose right time you know —, then **Shift capture time**. Set that photo's day and time, choose
+  **Continue**, then **All 3, shifted by …** or **Only this one**. When it is done, **Undo** in the same dialog puts every
+  time back. It needs a connection.

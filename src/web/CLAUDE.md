@@ -4,7 +4,14 @@ The web client. Loaded in addition to the root `CLAUDE.md` when working here. Al
 here; the server is blind.
 
 ## Prove your work
-- `pnpm run check` (lint + typecheck + test + build).
+- `pnpm run check` (lint + typecheck + test + build), after `pnpm run core`: the search's, the node tree's and the share
+  links' rules are the Kotlin core's (`@veyq/core-js`, ADR 0155), whose `dist/` Gradle writes (`src/mobile`, JDK 21) and git never holds, so `check` and
+  `dev` build it first, and the dev server keeps Gradle watching the core (`VEYQ_CORE_WATCH=0` turns that off). A fresh
+  worktree: `pnpm install`, then `pnpm run core`. A change under `src/mobile/core` that a façade reaches also runs
+  `@veyq/core-js`'s check (`src/packages/core-js`: `pnpm run build && pnpm run check`).
+- `src/test/formatVectors.test.ts` is red on any tree under a Node whose ICU major is not the one
+  `src/mobile/words/format-vectors.json` was written under (Node 26.14's ICU 79.1 against its 78.3, inbox #1442). Run
+  `pnpm run check` once before the first edit; where only that case is red, run the steps after `test` by hand and say so.
 - API client is **generated** and **not tracked** (gitignored, mirrors the backend) — `pnpm run generate:api`
   from the specs under `../../contracts/api/` (core's at its top level, the Memories ones in `memories/`, one client
   directory per spec) produces it (and runs automatically on install via `prepare`). Never
@@ -169,7 +176,7 @@ here; the server is blind.
   `app/`, `shared/`, `sw/`, `views/`, `components/app/`, every other `features/*`, and `core/`: `core/node/` (the
   node tree: `tree`, `treeStore`, `location`, `browse`, the delete/trash dialogs, the sealed-meta write loop
   `sealedMetaWrite`), `core/applications/registry.ts`
-  (the registry) and `core/sharing/` (the kind-independent half of a public share, the subtree walk and the share management — mint, list, revoke, re-issue, recovery — and the drop key with its guests' identity keys, `dropKey.ts`, since cr-files-application F3: Memories' uploader media and Depot's drop-box folders both open through it), and `core/bookmark/` (core's second kind, `SHARE_BOOKMARK`, ADR 0120: a received link kept as a node, registered by the composition root through `registry.registerCoreKind` - no application, no switch, no route; its Report hands the share's report to the share page, `&report`, and reports the bookmark here by its name alone; its page shows the share in place, ADR 0121, `BookmarkEmbed.vue`: a guest access of its own whose `apiBase` sends every guest read and write to the link's instance - every public factory takes that base, REQUIRED, and a guest access is itself the share's address, `core/sharing/shareAt.ts`, so a view hands `access` to every guest call and what the device keeps of a share is keyed by its origin too - under a region with no door, no core action and no header sink of the member's page). Dependencies run application →
+  (the registry) and `core/sharing/` (the kind-independent half of a public share, the subtree walk and the share management — mint, list, revoke, re-issue, recovery — and the drop key with its guests' identity keys, `dropKey.ts`, since cr-files-application F3: Memories' uploader media and Depot's drop-box folders both open through it), and `core/bookmark/` (core's second kind, `SHARE_BOOKMARK`, ADR 0120: a received link kept as a node, registered by the composition root through `registry.registerCoreKind` - no application, no switch, no route; its Report hands the share's report to the share page, `&report`, and reports the bookmark here by its name alone; a pasted link's check, its host, its report link and the share page's `&report` are the platform's `sharing/ReceivedLink` (`@veyq/core-js/sharing` through `bookmarkLink.ts`, which holds no rule), as are a link's last end day under a tenant's limit (`LinkDays`, through `core/sharing/linkRules.ts`' `lastExpiryDay`, counted from when the link was made) and whether a share's instance embeds (`ShareInstance.embedding`, through `shareInstance.ts`' `embeddability`): a rule changes in `src/mobile/core/…/sharing`, held by `contracts/platform/share-links/cases.v1.json`, never here; its page shows the share in place, ADR 0121, `BookmarkEmbed.vue`: a guest access of its own whose `apiBase` sends every guest read and write to the link's instance - every public factory takes that base, REQUIRED, and a guest access is itself the share's address, `core/sharing/shareAt.ts`, so a view hands `access` to every guest call and what the device keeps of a share is keyed by its origin too - under a region with no door, no core action and no header sink of the member's page). Dependencies run application →
   core, never back and never application → application, and `scripts/validate_web_core_imports_no_applications.py`
   (no allowlist) is red on a core file that imports an application or one of its generated clients, and on an
   application file that imports another application or its clients (every `generate:api` output whose `-i` lies in an
@@ -181,7 +188,11 @@ here; the server is blind.
   or reads an application's i18n namespace — `'memory.…'` / `'media.…'` / `'depot.…'` / `'expenses.…'` (the guard's `I18N_NAMESPACES`;
   core serves every application's nodes, so its strings are `node.*`/`common.*` and a kind's noun comes from its descriptor). The catalogs sit where they belong: core's names no application namespace, an application's exactly its own, and no application reads another's keys. `src/applicationMessages.ts` (the composition root's catalog half) may import an application's catalog and nothing else of it; `main.ts` calls `registerApplicationMessages()` then `registerApplications()`, and `src/test/setup.ts` calls the first statically for every test file, node environment included. The one exempt file is `src/applications.ts`, the composition root (by exact path, never a
   directory); `main.ts` calls its `registerApplications()` before `boot()`. Build-time only: no glob, no computed
-  `import()`, no loading after the fact (ADR 0079 Decision 5, ADR 0026) — registered code runs with every unlocked key.
+  `import()`, no code the build did not see (ADR 0079 Decision 5, ADR 0026) — registered code runs with every unlocked key.
+  An application's pages, dialogs and async hooks are its own chunks all the same, fetched on first use by a literal
+  `import('./…')` in its `register.ts` (`core/applications/lazy.ts`, ADR 0079 Consequences); what the shell asks
+  synchronously - rights, rows, `validateContent` (each application's `contentSchema.ts`), search facets - stays eager, and
+  `src/test/setup.ts` loads the lazy components at registration (`test/lazyApplications.ts`).
   **People and participants (ADR 0083, `uc.memory.participants`).** A Memory lists who was there as OPAQUE USER IDS in its sealed meta
   (`participants: { userIds }`, `features/memories/memoryParticipants.ts`; cap 100 - `wrappedMeta` is limited to 8192 chars). The id list is the only
   thing stored: **never a name or a snapshot of one** - a share serves the node's meta unchanged and its guest holds `K_node`, so the
@@ -234,14 +245,19 @@ here; the server is blind.
   so it cannot flip. The application only feeds data: its action list
   (`NodeHeaderAction` in `core/node/nodeHeader.ts`: id, label = aria-label + tooltip, icon, handler, `severity` primary|danger, `shown` - REQUIRED, so an
   action nobody gated does not compile, and a row's `LevelRowAction` inherits it -,
-  `disabled`, `pressed`, `menuOnly`), each `shown` by its rights function — fail closed, a share guest gets this very header with fewer actions
-  (inbox #401), never a guest-only one; `standardNodeActions` builds a header's share, move (menu-only) and delete - core's
+  `disabled`, `pressed`), each `shown` by its rights function — fail closed, a share guest gets this very header with fewer actions
+  (inbox #401), never a guest-only one; `standardNodeActions` builds a header's share, move and delete - core's
   defaults, which every kind's page takes from it with its rights answer as the flags, the rename never an entry (a row's four
   are `standardActionList`'s; a kind with its own implementation passes its own action of that id instead, as the row's rule
   below, and its own rename write, Depot's file through its source's `renameTo`); and its kind's priority, the descriptor's `header.order` (the
-  ids first as buttons, core's included; an unlisted one follows, never vanishes). **As many as fit are buttons, the rest one ⋯ menu:** core
+  ids first as buttons, core's included; an unlisted one follows, never vanishes). **Which actions may be buttons and which are the menu's last
+  group is the core's plan** (ADR 0154 decision 2, ADR 0155 § The rights and plans' slice): `core/node/plans.ts` hands
+  `@veyq/core-js/navigation`'s `headerPlan` what is offered — each standard or core action's presence its `NodeHeader.Rights`
+  flag, every other id the page's own entry — and draws exactly the ids it returns with the web's own action objects; an id
+  the core does not know throws (a web entry of its own is a defect), and each id is a `HeaderAction`'s serial name (a kept
+  link's reports `report` and `report-shared`), held by contracts/platform/plans/v1-vectors.json. **As many as fit are buttons, the rest one ⋯ menu:** core
   measures the row (on mount, on each resize of the header or the name, `fitHeaderActions` the pure count; unmeasured, as in every unit test, the
-  header is wide and each action that may be a button is one; an e2e spec reaches an action through `tests/e2e/src/header.ts`, never a button by name, and the name through its `renameInHeader`) and puts the rest, then the menu-only ones (a `danger` action is one; move and core's copy and report set `menuOnly`: move, copy, report, then delete) behind
+  header is wide and each action that may be a button is one; an e2e spec reaches an action through `tests/e2e/src/header.ts`, never a button by name, and the name through its `renameInHeader`) and puts the rest, then the plan's last group (move, copy, a Memory's banner, report, then delete) behind
   a separator, into one `VeyqMenu` (`actionMenuItems`, `core/node/actionMenu.ts`, the entries the level rows share). Delete and report are never
   buttons. Core owns the look, the fit, the keyboard (real labelled buttons, the layer's menu) and the dark mode (tokens). Tests reach the two
   halves through `src/test/nodeHeader.ts` (`headerButtonIds`, `headerMenuIds`, `chooseHeaderEntry`, and for a page in `document.body`
@@ -253,8 +269,8 @@ here; the server is blind.
   provides (`provideCoreNodeActions`): the level (`LevelView`: every row and the folder header) and core's node page
   `core/node/components/NodePage.vue` - both hosts (`views/SpaceView.vue`, `core/sharing/ShareTreePage.vue`) mount
   every kind's `detail` through it, never bare; it mounts the dialog of core's cover action.
-  `NodeHeader` takes the REQUIRED `node` it heads (null only for the space's top level) and merges core's actions for it
-  (`CoreHeaderAction`, `placement` before|after|{after: id}, `mergeHeaderActions`) with the application's; a page builds,
+  `NodeHeader` takes the REQUIRED `node` it heads (null only for the space's top level) and plans core's actions for it
+  (`CoreHeaderAction`) with the application's (`plans.ts`: where each sits is the core's); a page builds,
   lists and forwards none, so it cannot leave Report out (a legal duty) - `NodePage.report.test.ts` walks every
   registered kind's page and the folder level, and that a detail mounted bare draws no header. A test of what core adds to a page mounts it through `src/test/nodePage.ts`
   (`mountNodePage`; `coreActionsStandIn` + `coverStandIn` for a header test). A kind's `order` may still name a core id. Deleting from a
@@ -287,9 +303,12 @@ here; the server is blind.
   contents (every other kind MIXED, never a section per kind), each its own `<ul>`; only where both have something under the
   shown tab is each a `<section>` named by its quiet `h2` ("Folders", "Contents": `node.groupFolders` / `node.groupContents`).
   Select's All / None and count act on the level, not on a group. **Core draws every row and tile** (`core/node/components/LevelRowItem.vue`); an application only supplies ROW DATA. **The order**
-  (`core/node/levelList.ts`, a pure function): folders first, then ALL other nodes mixed by name - natural (`Foto 2` before
-  `Foto 10`), locale-aware and case-insensitive (`Intl.Collator`), equal names in `compareByCreation` order; the Memory's date
-  no longer sorts. A row is `{ icon, leading?, title, meta, primary, actions }` (`LevelRow`, `core/node/levelRow.ts`): the
+  is the platform's (`@veyq/core-js/tree` through `core/node/treeRules.ts`, the apps' `LevelOrder` too): folders first, then
+  ALL other nodes mixed by name - digits as numbers (`Foto 2` before `Foto 10`), case and accents aside, in no one's locale,
+  equal names in creation order; the Memory's date no longer sorts. So are the numbering of equal names (`displayNamesOf`),
+  a name's sibling collision (`collidingSibling`) and the move's plan (`moveHereBlock(Of)`, `planMove`, `movePlaces`, …):
+  `treeRules.ts` holds the handles and maps ids back, a rule changes in `src/mobile/core/…/tree` (its `TreeVectorsTest` writes
+  `contracts/platform/tree/v1-vectors.json`, which `core/node/tree.vectors.test.ts` runs through the package), never here. A row is `{ icon, leading?, title, meta, primary, actions }` (`LevelRow`, `core/node/levelRow.ts`): the
   leading visual (the kind's icon, or an application component with props - Memories' cover), the name, ONE meta line (the kind's noun in `meta`, then the application's
   `details`: "File - 157 B - Modified ...", "Memory - date range - place", "Drop box - 3 people"; each detail an `{ id, text }` the application
   LEAVES OUT when the node has no such fact - never a placeholder - and core joins, wraps and styles, `levelRowDetails`; the profile
@@ -299,10 +318,11 @@ here; the server is blind.
   severity, shown, disabled, pressed) plus `first` and `loading`: AT MOST TWO actions marked `first` are real buttons on the
   row (Depot: download, every kind: core's heart), every other shown action sits in ONE "more" menu (the layer's `VeyqMenu`, entries
   `veyq-row-action-<id>`), `shown` by the application's fail-closed rights function - a share guest gets this very row with
-  fewer actions, never a guest-only one. **The menu's order** (`splitRowActions`): rename and move first, the other actions in
-  their merge order, then after a separator the menu-only group - report, then delete (`danger`); delete and report are never
-  row buttons. Core's own actions (the favorite heart of inbox #409) plug in as the
-  level's `coreRowActions`, merged around the application's by `mergeRowActions`, with no change to any application.
+  fewer actions, never a guest-only one. **The menu's order is the core's row plan** (`plans.ts` over
+  `@veyq/core-js/navigation`'s `rowPlan`, the menu every app draws): rename and move first, the other actions in their merge
+  order, then after a separator report and delete; the `first` buttons are taken from its first group, so delete and report
+  are never row buttons. Core's own actions (the favorite heart of inbox #409) come in as the level's `coreRowActions` beside
+  the application's, with no change to any application.
   **Rename, move and delete are core's DEFAULTS** (owner 2026-11-01, `core/node/standardRowActions.ts`, the row's mirror of
   `standardNodeActions`): an application builds none of them; its row answers `standard: { rename, move, delete }` from its
   rights function for THAT node (a folder's is core's `folderRights`), and the level adds the granted ones through the
@@ -325,8 +345,10 @@ here; the server is blind.
   `{ notModified: true }` (a `304`) as no work, drops a result for a view that moved on, and lets a failed `fetch` reject so the loop
   backs off; `reconcileItems` merges the keyset delta by id (a known item is patched in place through the application's `patch`, a
   `skip` keeps an optimistic removal out) and drops what the id set no longer lists; the keyset `cursor` the server answered with the last page
-  read (`readItemPages`) is the `since` the next poll echoes. An application supplies only its FETCH (its generated client) and its REDUCER: Memories' gallery
-  (`useMediaGalleryLive`, bound to the loop by `mediaRevisionPolling.ts`) is the first user. Core imports no application.
+  read (`readItemPages`) is the `since` the next poll echoes. An application supplies only its FETCH (its generated client) and its REDUCER. Memories'
+  gallery uses the conditional read and the reducer but not the loop: its cadence is its Kotlin model's (`GalleryModel`, core's `LivePoll`,
+  the same numbers, observed by `useGalleryModel.ts` and started while the tab is visible; ADR 0155 § The gallery model's move), and its
+  door (`galleryDoor.ts`) applies the delta. Core imports no application.
 
   **Covers are core's (inbox #411, `core/node/cover/`).** Any node whose kind carries a `cover` descriptor (`KindDescriptor.cover`: FOLDER
   pre-registered by core, Depot's drop box, Memories' MEMORY and CHAPTER, Expenses' Pot - the server's `NodeKindRules.takesCover` is the authority and must
@@ -363,7 +385,9 @@ here; the server is blind.
   guest's page does not, a bookmark's embed blocks it; its document of an object replaces the space's). An object found
   outside the page opens its node and leaves `openRequest.ts`'s in-memory request, which the node's page takes - no
   address. Memories: `features/memories/search.ts`. Text is compared through
-  `shared/text/fold.ts`, never `slugify`. A Memory's gallery filter (`features/memories/galleryFilter.ts`) reads its
+  `fold` of `@veyq/core-js/search`, never `slugify`. The search's rules - folding, chips, matching, ranking, the order -
+  are the Kotlin core's (ADR 0155): `query.ts` and `results.ts` hold the web's shapes and the adapter only, and a rule
+  changes in `src/mobile/core` (its `SearchVectorsTest` records the vectors), never here. A Memory's gallery filter (`features/memories/galleryFilter.ts`) reads its
   text with the same grammar - `tailsOf`, `wordPrefix`, `suggestChips`, `satisfies`, `textRank` - and adds only the
   capture day, a chip of its own; never a second copy of the chip logic. **One list after the suggestions** (decision 5,
   `results.ts`): no result groups and no heading below *Filter by*; ordered by the match, then where the result lies (the
@@ -571,7 +595,7 @@ here; the server is blind.
   too for the shared labels; the kind is an open string token (the generated client has no `NodeKind` enum), so core names its one
   `FOLDER_KIND` (`core/node/kind.ts`), each application its own (`features/memories/kinds.ts`, `features/depot/kinds.ts`), and no compiler lists the
   kinds — the registry's `{ supported: false }` answer and its tests do; each application's strings are
-  its own catalog (`features/<owner>/i18n.ts`, added at build time by `src/applicationMessages.ts`; core's `src/i18n/index.ts` holds core's alone), Memories' global classes its own `features/memories/memories.css` (the media lightbox included, #517) and Expenses' its `features/expenses/expenses.css`, each imported last by its application's `register.ts` (inbox #513, #517); the PDF text layer's rules are core's `shared/pdf/pdf.css`, imported by the renderer `shared/pdf/PdfPages.vue`, which every application that shows a PDF mounts. An application's global classes are its own sheet in its directory, imported by the application: it loads BEFORE `style.css`, so a rule styling an element a core class also styles compounds with that class (`.veyq-card.memory-card`) and wins by specificity, never by order; its dark twins sit at its end. `validate_stylesheet_anchors.py` reads every `.css` under `src/`.
+  its own catalog (`features/<owner>/i18n.ts`, added at build time by `src/applicationMessages.ts`; core's `src/i18n/index.ts` holds core's alone; a sentence the apps say too is paired with their `words.json` and worded alike, `scripts/validate_web_words.py`, ADR 0161 § The web's words — a rewording of one changes both), Memories' global classes its own `features/memories/memories.css` (the media lightbox included, #517) and Expenses' its `features/expenses/expenses.css`, each imported last by its application's `register.ts` (inbox #513, #517); the PDF text layer's rules are core's `shared/pdf/pdf.css`, imported by the renderer `shared/pdf/PdfPages.vue`, which every application that shows a PDF mounts. An application's global classes are its own sheet in its directory, imported by the application: it loads BEFORE `style.css`, so a rule styling an element a core class also styles compounds with that class (`.veyq-card.memory-card`) and wins by specificity, never by order; its dark twins sit at its end. `validate_stylesheet_anchors.py` reads every `.css` under `src/`.
   **Testing against it:** `src/test/setup.ts` fills the registry in a `beforeAll` *dynamic* import (a static one
   evaluates the application before the test file's `vi.mock`s and disarms them — 119 files went red). A
   node-environment suite gets no registry, so one that exercises a hook registers the real `memoriesLifecycle`

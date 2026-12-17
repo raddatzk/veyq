@@ -46,7 +46,8 @@ into a CR — if you feel the urge, the state doc is what should be updated inst
 
 A small CR is single-phase. Each phase ends with the repo in a
 working, verifiable state (its own "Done when:"). The natural seam is the dependency order:
-contracts → backend → web. **Genuinely independent work = separate CRs, not phases.**
+contracts → backend → web (contracts → backend → core → clients for what the web draws from the core, ADR 0155).
+**Genuinely independent work = separate CRs, not phases.**
 
 **A phase commits before the next phase's first edit of a file the two share.** cr-report-and-hold's phase 4 (the
 hold) wired itself into the report handler, the module-composition test, the stored-time readers and the migration pins
@@ -646,7 +647,9 @@ no file restates it, because a restated list drifts out of step with the one tha
 *"point at a canonical source, don't restate it"*, applied to itself. A red guard means the CR isn't done.
 (The glob sees files, not commits: CI runs it over the **committed** tree, so an *untracked* guard — or an
 untracked file a guard would have rejected — is green locally and unchecked in CI. Commit before believing a
-local green.) One guard runs on its own trigger: `validate_guard_gaps.py` tests the guards, not the commit, so
+local green. The reverse holds locally too: a guard that reads `git ls-files` does not see a new file until it is
+staged — `validate_image_pins.py` counted 26 references before the Linux app's `Containerfile` was added and 27 after,
+so its first green said nothing about the new file. Stage new files before the local run.) One guard runs on its own trigger: `validate_guard_gaps.py` tests the guards, not the commit, so
 locally it prints `SKIPPED` while nothing under `scripts/` or the trust-chain skill changed since the checkout's last
 green full run, and in CI it runs in full as `trust-chain.yml`'s `guard-gaps` job when a push or pull request
 changes those same inputs, and nightly on `main` ([ADR 0091](../docs/decisions/0091-one-pipeline-per-commit-a-release-promotes-a-tested-snapshot.md)
@@ -943,7 +946,9 @@ cr-release-identity's injections). Two forms that do work with an uncommitted ba
 protocol said `grep -c "deletedAt is null" … # expect 2`; the honest answer is **3**, because the comment above
 the predicate quotes it in order to explain it. A tally over source text counts prose as code, so it reports a
 successful restore as a failed one — and the repair it invites is deleting the comment that documents the rule.
-Compare trees, not occurrences. For an **automated, repeated** guard that re-injects on
+Compare trees, not occurrences. **A snapshot under `/tmp` does not outlive a crash of the machine** (macOS clears it at
+boot): a scripted bite keeps its snapshots beside the build, and the tree is compared with them before anything is
+committed — a Mac that crashed mid-run left a mutant in the mobile bridge's dispatch twice (2026-11-14). For an **automated, repeated** guard that re-injects on
 every run, work on a throwaway *copy* of the tree, not the live one: `scripts/validate_guard_gaps.py`
 copies → forges → runs → discards, so even an abort leaves an orphaned tempdir, never a dirty tree
 (every guard's `__file__`-relative `ROOT` makes a copied `scripts/<guard>.py` resolve to the copy).
@@ -995,6 +1000,15 @@ cr-config-secret-state-on-admin-channel's second bite printed `compileKotlin UP-
 the test file had been edited, because Gradle's file-system watching missed an edit in a tree several sessions
 write at once. The green it reported was the previous run's. Run a bite with `--no-watch-fs`, and read the task
 lines before the verdict: an injected file whose compile task says `UP-TO-DATE` was not run.
+
+**And check what turned it red.** A mutant that does not compile fails the build, and an exit code cannot tell that
+from a failing test: the first scripted bites of the apps' pairing crypto counted `BUILD FAILED` and were re-run (2026-11-13).
+A scripted bite greps the run's output for the failing test's own name. The converse holds too: **a bite that stays
+green can mean a second, accidental guard, not a missing test.** The pairing's "a second code sent" stayed green because
+its `sent` flag sat behind a step check that already refused the call (both became one atomic move, and the bite went
+red); an unchecked move to `FINISHING` stayed hidden because the keys a close zeroes made the forged grant unopenable
+until the test planted one a relay could make under the zeroed keys. Before writing "redundant" next to a green bite,
+find what else refused it.
 
 **And check the lever reaches the oracle, in the form the oracle searches for.** Surviving the tool is not
 enough — the injected value has to *arrive*, and arrive *recognisably*. cr-wire-assertion-db-sweep picked a lever
@@ -1677,7 +1691,12 @@ defining a symbol to another symbol is legal — bundled cleanly, printed its si
 died on its first line with `ReferenceError: production is not defined`. Nothing in `pnpm run check` would ever
 have caught it; only `node dist-cli/cli.js` did. So the "Done when" for any phase that emits a runnable
 artifact (a bundle, a binary, a container) names **running it**, never just building it — and shell quoting
-inside a JSON string is a specific place to look first, because it fails silently in exactly this way.
+inside a JSON string is a specific place to look first, because it fails silently in exactly this way. A **shared
+library** runs when a host built against its header alone has called it: the native bridge's JVM tests were green
+and `libveyq.so` linked, and only a C program in the target OS (`run.py bridge`) showed the callbacks across threads
+working — and its first `nm -D` that the library exported 11,348 symbols of what it linked in. **Generated source**
+runs when its consumer compiles it: two defects of the bridge's Rust generator (`pub` on an enum variant's fields, a
+`Box` inside a `Vec`) were invisible to every Kotlin test and red at the first `cargo build`.
 
 ### A generated pin file is written from the substrate the release builds on
 
@@ -1721,7 +1740,14 @@ the proof so the part that needs no daemon is done by whoever implements.
 `infra:wipe` as the owner's, so it never stood as an agent's open item. It did not mark the two other steps only the
 owner could unblock — recreating the shared dev database its browser upload needed, and a start and stop from
 IntelliJ's Gradle tool window — and both surfaced only at close, as "not proven". A done-when says per live step who
-runs it, and an owner's step is asked for when its phase starts, not discovered when the CR closes.
+runs it, and an owner's step is asked for when its phase starts, not discovered when the CR closes. **A click-through
+on the Mac's own screen is such a step:** the apps' music and maps CRs (ADR 0142, ADR 0143) each gave it to an agent's
+phase, and the screen locked through every attempt of both — an agent builds and probes headless on the Mac (the
+maps' MapKit probe ran with the screen locked), but a window is drawn and clicked only on a screen someone keeps
+unlocked. So a refine names the Mac's and an iPhone's passes as the owner's from the start. **A sign-in through
+`devlogin.py` is such a step too:** it reads the owner's `.run/.env`, which an implementing session's classifier
+refuses; the apps' curation CR (ADR 0144) had its Android click wait for it until the owner allowed the read in the
+coordinating session. A phase whose live step signs in names that read as the owner's grant when the phase starts.
 
 **And a live proof across two releases names, per step, which release's tool runs it.** cr-veyqctl's phase 3 said
 "install the first … `upgrade` to the second"; its harness ran `self-update` with the first release's `veyqctl`, which
@@ -2333,6 +2359,36 @@ tag could not be retried, since its own checks refuse an existing tag. The build
 publication and added the `refused` job that rolls a half-done run back. So a refine of a workflow with more than one
 write lists, for each write, what a failure just after it leaves and which job or person restores it.
 
+### A device-local path is passed from every way the device can have been left
+
+The offline-content CR's core tests
+([ADR 0140](../docs/decisions/0140-the-apps-keep-content-as-ciphertext-sealed-to-the-device-by-choice-or-within-a-limit-an-unlock-opens-it-offline.md))
+opened the account offline after an online **unlock**, and they were green; the Linux pass signed in, closed the app
+and found nothing would open offline, because only an unlock had kept the server's instance salt that a
+password-trusted offline unlock needs. The same pass found that an account opened offline read no pins: every pin test
+had started online. A feature that runs from what the device kept is entered in as many ways as the device can have
+been left — signed in and closed, unlocked and closed, killed while fetching, opened offline first — and the CR lists
+them in its tests' done-when, not only the path the refine drew. **And a device can lose its server while running.** The
+apps' maps (ADR 0143) reasoned "no map offline" from an account opened offline, which reads no capabilities, and every
+offline test started that way; the Android and Linux passes cut the connection mid-session, and the map kept drawing
+from the capabilities read before. A state the app enters from outside — offline, signed out, a switch turned off — is
+listed entered while the feature is open, too.
+
+### A first measurement is checked for its instrument before the phase is planned on it
+
+The same CR planned phase 4 to begin by measuring, on the simulator, whether `BGContinuedProcessingTask` exists. The
+framework's own header says the simulator supports no background processing at all, so the simulator could tell only
+that the symbol compiles; what mattered (a submit accepted, the time granted) moved to a real iPhone, a step the
+owner's. A refine that names a measurement reads what the instrument can observe — the header, the tool's docs, one
+dry run — and names a device that can answer, or says no device here can. **An instrument named "in a debug build" is
+looked for in a build:** the maps CR (ADR 0143) named its passes' request log "Android's OkHttp event listener, or the
+core's `PlayedMapServices` in a debug build" — `PlayedMapServices` lives in `commonTest` only, so Android grew a
+debug-only interceptor in its pass, Linux printed from a line never committed, and Windows, whose standard output
+goes nowhere, had none. **An instrument on the server's side measures every client alike:** the apps' curation CR
+(ADR 0144), with no request log in the desktop builds (#947), counted an equal file's uploads from the store's own
+request log (`docker logs veyq-garage`, the `PUT`s in each save's window) for Android, Linux and Windows — one
+instrument, nothing built into a client.
+
 ### A done-when names the proof; a command is one way to get it
 
 The same CR's phase 1 named `run_pipeline.py --job version` as its bar, and the phase's brief forbade pipeline runs
@@ -2340,6 +2396,170 @@ The same CR's phase 1 named `run_pipeline.py --job version` as its bar, and the 
 scenario proved the same thing. Name what must be shown; the command is an example of how. And before a CR decides to
 *record* a value somewhere, grep where it would come from: the same CR planned to record the major entry, which the
 tools image already carried (`/opt/veyq/release.json`).
+
+### A measurement lands in its ADR in the phase that makes it
+
+The apps' music CR (ADR 0142) measured the format matrix on four platforms in two phases. Phase 7 wrote Windows' and
+Linux's into the ADR's Consequences; phase 6 left Android's and the Mac's in its own phase note, so until the harvest
+the ADR said that a platform not listed there was not measured yet — for two that were. A phase whose done-when
+records a measurement writes it where it binds (the ADR's Consequences, the doc of state) in the same phase; the CR's
+note says only that it did. The maps CR (ADR 0143) did it again: its phase 8 measured both desktops' dashed strokes
+into its phase note only, and the harvest moved them. The Memories-rest CR (ADR 0149) did it a third time: the Android
+and Linux passes' outputs went into inbox rows (#992, #998) and the phase notes, and the harvest moved them into the
+ADR's Consequences. The received-links CR (ADR 0150) did it a fourth time — every platform's pass and the core's three
+live tests in phase notes only, its phase 11 ("results into ADR 0150's Consequences") left to the harvest — so the
+platform phases' done-when names the ADR's Consequences, not § Passes' row. The account-rest CR (ADR 0151), refined
+the same day before that sentence was written, did it a fifth time: its platform phases' done-when named § Passes' row,
+and its phase 9 ("results into ADR 0151's Consequences") moved the three passes at the harvest.
+
+### A permission a refine plans is put through the packager's own linter at refine
+
+The same CR planned a Flatpak finish-arg (`--own-name` for the MPRIS name) from the protocol's docs. `flatpak-builder-lint`
+refused it at build (`finish-args-unnecessary-appid-mpris-own-name`: Flatpak grants an app that name by default), and
+the ADR, the CR and the Consequences' permission list had to be corrected after the fact. A refine that adds a
+permission, a capability or a manifest entry runs the platform's own checker over it once (the linter, the store's
+validator, a build of the manifest alone), as a first measurement is checked for its instrument.
+
+### A picker a refine reuses is read for what it hands, not only for what it asks
+
+The apps' curation CR (ADR 0144) reused the upload's photo picker for a banner and recorded "no new permission:
+Android's photo picker asks nothing". True of opening it — but the system picker hands its own copy of a photo with
+the location zeroed, so the copy's digest never equalled the gallery's original, and the equal-file match the ADR
+decided uploaded the photo anew: the pass counted 1 store `PUT` where 0 was decided. The upload had met that copy long
+before and asks once for full media access for it. A refine that reuses a platform's picker for a feature that reads
+the picked bytes (a digest, metadata) reads what that picker hands over, and takes over the question its first user
+asks.
+
+### A conflict's test goes on to the user's next step
+
+The same CR's banner dialog said a peer's change (`banner_stale`) as decided, and its tests stopped at the message. The
+pass against the web pressed **Save** again, as a user does after "please try again", and the dialog answered Stale
+forever: it still stood on the banner it had opened on, where the web's save takes the page's node, which the conflict
+updated. A test of a conflict answer goes one step further — the retry its message asks for — and asserts that it
+lands (`BannerEditorTest.afterAPeersChangeIsSaidSaveAgainWritesOverThePeersBanner`).
+
+### A live case names what the dev instance must hold for it
+
+The same CR's phase 4 planned a live case over a group's and the tenant's Memory; the dev instance's principal is in
+no group, so `PersonProfileLiveTest` skipped (it says so) until a group was made on the web after the CR closed. A refine
+that plans a live case checks that the dev instance holds what it needs — a group membership, a second member, a
+capability switched on — and names the step that makes it, or plans the case without it.
+**And it names what the machines the pass runs on must resolve and send.** The apps' account CR (ADR 0148) planned
+every pass as a throwaway in a fresh tenant `tw-<stamp>.localhost` — and the Windows VM resolves only the names its
+`hosts` file maps, which is the owner's to change, so the Windows pass did not run (inbox #983); it planned the address
+change's confirm live, read from Mailpit, beside a machine hint that this Mac's dev backend sends no mail, so that case
+skipped on every run and the confirm is held by a unit test only. A refine that mints a host name or needs a mail checks
+each machine of its passes once (a `Resolve-DnsName` on the VM, one mail through the dev backend) and plans the step
+that makes it hold, or the pass without it.
+
+### A command a CR hands over is run once at refine, with the identifiers the build sets today
+
+The same CR's phase 5 done-when read `run-as me.raddatz.veyq find . -type f`, copied from `src/mobile/CLAUDE.md`, which
+recorded a measurement from before the Android id moved to `app.veyq` two days earlier; the command failed as written
+(inbox #972). A command a CR copies from a doc is run once at refine, or its identifiers (a package, a bundle id, a
+path) are read from the build file that sets them; a doc that records a measurement under an old identifier says the
+identifier was then.
+
+**And a done-when names only a tool or a section that exists.** The apps' Memories-rest CR (ADR 0149) closed its harvest
+on "the reuse sweep (`core-reuse-sweep` …, changes/README.md § Core first)" — neither the agent nor the section exists
+in the repository (`git grep -n 'core-reuse-sweep\|Core first'` names only that CR), so the step could not be run as
+written and was dropped at the harvest. A refine that names a skill, an agent or a section greps for it once. The
+share CR (ADR 0138), refined beside it, named the same sweep in its harvest phase, and its harvest dropped it too.
+
+### A flow whose last step reopens the session names where its last state survives
+
+The same CR's rotation ends on each space's new lock. On the desktops the bridge reopens the tenant after a rotation
+(its keys were the old identity's), and closing the tenant drops every flow, so Linux and Windows could tell the end
+only in a dialog, without the spaces' states (inbox #984). A refine whose flow ends in an action that closes or reopens
+what the flow's model hangs on (a tenant, a session, an account) says which model carries the outcome across it.
+
+### A refine that puts an application's state on a type reads whose type it is
+
+The same CR's refine put the participants and the banner on the bridge's `HeaderShown`. That is the node's header,
+core's, which names no application (ADR 0079's direction), so phase 5 put them on Memories' `GalleryShown` beside ADR
+0143's facts line and the ADR was corrected after the fact. A refine that adds a field to an existing type checks which
+side of the core/application line the type lives on before it names it.
+
+### A port of the web takes its rule from the server and the enabler, not from what the web displays
+
+The apps' Memories-rest CR (ADR 0149) twinned the web's contributions tests and wrote D6 as "a member's own
+sub-buckets curated". The server lets any member curate any owner root, never across roots (ADR 0034 point 6,
+`en.memory.buckets` § Ownership), and the web shows another member's primary as one's own — so the core ported the
+web's display mistake, and the Android pass found it as offers the server refused (inbox #991; the web's twin #1003).
+A refine that ports a web flow reads, for every action it offers, the enabler's rule and the server's gate
+(`MediaHandler`'s checks), and writes the offer from them; a web test is the list of cases to twin, not the rule.
+
+### An owner question that decides a phase's shape gets each answer's shape at refine
+
+The apps' share CR (ADR 0138) asked whether iOS's share extension stays open through a large upload, recommended yes,
+and planned phase 4 for yes only (S4: the extension running the upload queue). The owner answered no — the extension
+hands the files to the app through the app group — and phase 4 designed that handoff while building it: its file
+layout, its sweep and sign-out clear, and which account and space pick it up. The gap that design left (a handoff for
+a space the app does not list waits unsaid until a sign-out, inbox #1007) was found by the implementation, not by a
+refine. Where an owner question's answer changes what a phase builds, the refine writes the shape of each answer it
+offers — at least its files on disk, who takes them and when they go — so the answer chosen arrives already refined.
+
+### An owner's answer that moves an entry point re-reads what is reached only through it
+
+The received-links CR (ADR 0150) had two owner answers of one day: *Keep* is offered to a signed-in person (decision 6),
+and *Open a link* sits on the sign-in and unlock screens only (decision 4), taken out of the shell's menus after the
+owner saw it there. Each was built and passed alone; together, a freshly received link reaches *Keep* only when the
+sign-in is opened over an open tenant — found by the harvest reading `GuestScreen`'s callers, not by a pass (inbox
+#1013). An answer that removes or moves an entry point lists every function whose only way in it was, and asks the owner
+about each before the platforms build it.
+
+### A core page is opened by the shell in the phase that builds it
+
+The same CR's phase 5 built a kept link's page (`BookmarkPage`) and a viewing guest's reports in the core, each with its
+tests, and the shell listed no `SHARE_BOOKMARK` and opened none; the Android pass found three such gaps at once (#1032–#1034:
+the bookmark never listed, a viewing link's report missing, a READ_WRITE guest's level unable to write), and a branch of
+its own closed them before the other platforms could pass. A core phase that adds a page, a sheet or an action names in
+its done-when the shell model or the menu that reaches it (`ShellModel.openBookmark`, `Home.level`), with a test that
+reaches it from there, not only the model's own test.
+
+### A refactor that moves an existing flow re-runs that flow's pass
+
+The same CR moved the share inbox from the Pot's bytes to sources every kind reads (`navigation/ShareInbox`), so the
+Pot's share now reads its receipts on a new path — held by `ShareInboxTest` and `PotShareTest`, but the Android pass
+shared into a chapter only, and the Pot's share, its HEIC copy and its editor closed unsaved were not clicked since
+(inbox #1006). A CR that reshapes what an already-passed flow runs on lists that flow's pass beside the new one's in §
+Passes, not only the new target's.
+
+### A bite written as a mutation is read against the code it mutates
+
+The account-rest CR (ADR 0151) planned phase 2's bite (a) as "`typed` reading `SecretKeyText` first → the pasted-token
+test red". Reading the bare key first still falls through to the token, which no bare-key reader accepts, so that
+mutation changes nothing a test can see; the implementer bit with `SecretKeyText` **only** — the defect itself — instead.
+A refine that writes a bite as a mutation checks, against the code, that the mutation changes what the test asserts —
+two readers that never both accept one input are no order to swap.
+
+### A pass that plans a third party's answer names where the app gets a played one
+
+The same CR's § Passes asked each platform for a known-breached password warned with its count, the submit held until
+*Use it anyway*. A dev instance serves the real Have I Been Pwned as its range address, no pass sends a chosen password's
+prefix there, and no played range service reaches an app — so all three passes blocked the address (each platform its
+own way, `src/mobile/CLAUDE.md` § Prove your work), measured *could not be checked*, and the hit stayed
+`BreachCheckTest`'s, drawn on no screen. A refine that plans a pass of a third party's answer names the played service
+and how the app is pointed at it (a served address the pass may change, a proxy that rewrites it), or writes the answer
+as the unit test's case and the pass as the failure path.
+
+### An inventory of what one layer knows of another reads literals and shapes, not only names
+
+The core's split ([ADR 0156](../docs/decisions/0156-the-kotlin-core-is-split-into-a-platform-module-and-one-module-per-application.md))
+was refined from a guard that reads package names: 18 platform files named an application. The platform knew the
+applications in three more places the guard could not see — kind literals (`navigation/Library.kt`'s `"MEMORY"`,
+`Notices`' `"EXPENSES_POT"`, the share sheet's words by kind) and the JSON shape of an application's kept answers, which
+the offline store walked to reach a pin's blobs. Each surfaced only as a compile error once the modules existed, and
+grew the registry by five members the CR had not planned. A refine that inventories one layer's knowledge of another
+greps for the other's literals (its kinds, its roles, its routes) and for data the first parses of it, beside the
+imports.
+
+### A move of tests compares the cases that ran, before and after
+
+The same split moved ~90 test files between modules and a shared test module. The totals looked right; a list of the
+executed JVM cases (`testcase` names of every `build/test-results/jvmTest`) from a scratch tree at the phase before,
+against the tree after, showed twelve contract cases gone — their two subclasses sat in the helper file that moved into
+the test module, which runs no tests. A CR that moves tests diffs the executed cases' names, not their count.
 
 ### Every CR closes with a short, honest retrospective
 

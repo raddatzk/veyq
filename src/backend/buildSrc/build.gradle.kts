@@ -7,6 +7,7 @@ plugins {
 }
 
 repositories {
+    maven("https://maven-central.storage-download.googleapis.com/maven2/") // Central's mirror, first: ../gradle.properties says why
     mavenCentral()
     gradlePluginPortal()
 }

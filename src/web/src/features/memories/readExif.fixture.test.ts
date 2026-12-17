@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-// uc.memory.upload — what `media.ts` seals from a photo, over the REAL EXIF reader (inbox #799). Every other suite here
-// mocks `shared/image/exifTags`, which proves the mapping against a record a test wrote and never against one the
-// library produced; `shared/image/exifTags.test.ts` pins the reader's tags, and this file the whole chain from the
-// file's bytes to the two sealed tiers' contents.
+// uc.memory.upload — what `media.ts` seals from a photo, over the REAL EXIF reader (inbox #799; the core's since ADR 0155's
+// media headers' slice, `@veyq/core-js/media`). Every other suite here mocks `shared/image/exifTags`, which proves the
+// mapping against a record a test wrote and never against one the reader produced; `shared/image/media.vectors.test.ts`
+// pins the reader's tags, and this file the whole chain from the file's bytes to the two sealed tiers' contents.
 //
 // **It is also the parity proof of the reader swap.** Every expectation below is what the client produced under
 // `exifr` (captured 2026-10-30 from the same fixtures, before the swap) — except where exifr read nothing: a WebP (it
@@ -13,9 +13,6 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL as FileURL } from 'node:url'
 import { prepareMedia, readCaptureTime, type MediaDeriver, type MediaExif } from './media'
-import { qualifiedAttrNodeNames } from '../../test/attrNodeName'
-
-qualifiedAttrNodeNames() // XMP's attribute-form properties, as a browser parses them
 
 const blobOf = (name: string) =>
   new Blob([readFileSync(fileURLToPath(new FileURL(`./__fixtures__/${name}`, import.meta.url))) as BlobPart])
@@ -60,6 +57,12 @@ describe('media.ts over the real EXIF reader', () => {
     // exifr read nothing of these two; each now reads what its sibling above reads
     ['exif-sample.webp', 'image/webp', BUNDLE],
     ['exif-sample-ftyp52.heic', 'image/heic', BUNDLE_WITHOUT_XMP],
+    // the XMP forms read since inbox #1141: a HEIC's XMP item, a PNG's compressed chunks, a JPEG's extended XMP
+    ['exif-sample-xmp.heic', 'image/heic', BUNDLE],
+    ['exif-sample-compressed.png', 'image/png', BUNDLE],
+    ['exif-sample-extended.jpg', 'image/jpeg', BUNDLE],
+    // inbox #1185: a TIFF laid out as macOS writes one (IFD0 last), its XMP in tag 700 - the title is XMP-only
+    ['exif-sample-xmp.tif', 'image/tiff', BUNDLE],
   ])('%s: the date and the position in the listed tier, the rest in the panel bundle', async (name, mediaType, exif) => {
     expect(await sealedFrom(name, mediaType)).toEqual({
       meta: { dims: null, ...SAMPLE, exif },
@@ -87,9 +90,13 @@ describe('media.ts over the real EXIF reader', () => {
     })
   })
 
-  it('takes the digitised date when there is no original one, and an IPTC object name for a title', async () => {
+  it.each([
+    ['exif-sample-iptc.jpg', 'image/jpeg'],
+    // inbox #1185: the same tags in a PNG, its IPTC a raw profile as exiftool writes one
+    ['exif-sample-iptc.png', 'image/png'],
+  ])('%s: takes the digitised date when there is no original one, and an IPTC object name for a title', async (name, mediaType) => {
     const digitised = new Date(2019, 2, 4, 5, 6, 7).getTime()
-    expect(await sealedFrom('exif-sample-iptc.jpg', 'image/jpeg')).toEqual({
+    expect(await sealedFrom(name, mediaType)).toEqual({
       meta: { dims: null, capturedAt: digitised, exif: { v: 1, title: 'Hofgarten' } },
       captureTime: { capturedAt: digitised, capturedAtSource: 'exif' },
     })

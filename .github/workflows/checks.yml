@@ -50,9 +50,10 @@ concurrency:
 env:
   HELM_VERSION: v4.3.2
   HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
-  # oras for lane L3's `stack-restore`, which reads the backup archive: the pin archive.yml writes the archive with
-  # (validate_release_identity.py holds the two copies equal; `pin_follow.py oras` rewrites both, and the sentence
-  # in archive.yml that says how it was measured).
+  # oras for lane L3's `stack-restore`, which reads the backup archive, and for `apps-stage`, which stages the desktop
+  # apps' packages: the pin archive.yml writes the archive with (validate_release_identity.py holds every copy equal —
+  # archive.yml, this file, publish.yml, release.yml; `pin_follow.py oras` rewrites them all, and the sentence in
+  # archive.yml that says how it was measured).
   ORAS_VERSION: v1.4.0
   ORAS_SHA256: d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1
 
@@ -95,6 +96,11 @@ jobs:
             exit 1
           fi
           echo "$count guards green"
+
+      # The import cases both clients answer to (ADR 0152 decision 4): the committed file is what its generator writes, so
+      # a case edited by hand, or a generator changed without its file, is red here, before either client reads it.
+      - name: Import cases reproduce
+        run: python3 contracts/export/import-cases/generate.py --check
 
       # A Gradle verification metadata change only adds trust: the trust rules and every checksum already committed for
       # a kept artifact stay as the base has them (scripts/verification_metadata_diff.py; ADR 0158 decision 4).
@@ -146,10 +152,23 @@ jobs:
       - name: Stack lane self-test
         run: .venv/bin/python scripts/stack_lane_selftest.py
 
+      # What moves which app family's version (scripts/app_family.py, ADR 0165 decision 3), over a throwaway history.
+      - name: App family self-test
+        run: .venv/bin/python scripts/app_family_selftest.py
+
+      # An app family's release (scripts/app_release.py, run by app-release.yml): every refusal, against a fake registry.
+      - name: App release self-test
+        run: .venv/bin/python scripts/app_release_selftest.py
+
       # Which staging images publish.yml's weekly retention deletes (scripts/staging_retention.py): proven on every
       # commit that could change it, before its next run deletes anything.
       - name: Staging retention self-test
         run: .venv/bin/python scripts/staging_retention_selftest.py
+
+      # How app-release.yml's `msix-sign` holds a signed MSIX to the staged one and to the committed certificate
+      # (scripts/msix_sign.py, ADR 0139 decision 7): proven on every commit, not first on the day of a release.
+      - name: MSIX signing self-test
+        run: .venv/bin/python scripts/msix_sign_selftest.py
 
       # What renovate-follow.yml writes onto a Renovate branch (the Gradle metadata, the rebuilt WebP encoder, the
       # fuzzer's lock), and the forgeries it refuses (scripts/renovate_follow.py): proven on every commit that could
@@ -204,6 +223,11 @@ jobs:
 
       - name: Compare the pins with the extraction
         run: python3 scripts/pin_inventory.py --report "${RUNNER_TEMP}/renovate-report/renovate-report.json"
+
+      # The apps' manifest words (generate_words.py --apple-infoplist, --metainfo): the usage descriptions and the
+      # Flatpak's summary and description in English and German, which no platform's words test reads.
+      - name: Words generator self-test
+        run: python3 src/mobile/words/generate_words_selftest.py
 
       # What a postUpgradeTask's `installTools: { python: {} }` (renovate.json5) needs of the image: that it can install
       # Python and start pin_follow.py with it. Renovate 45's image dropped python3, this job stayed green on the bump
@@ -296,12 +320,24 @@ jobs:
         run: python3 scripts/run_backend_races_on_mariadb.py
 
   frontend:
-    name: Frontend checks (crypto, web, admin-web)
+    name: Frontend checks (crypto, core-js, web, admin-web)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # 11 and 13 minutes since it compiles the core too, and cancelled at 15 with its tests still passing (2026-12-16).
+    timeout-minutes: 25
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # `@veyq/core-js` is the Kotlin core compiled for JavaScript (ADR 0155 decision 6): its build runs src/mobile's
+      # Gradle, whose JVM side compiles for 21 (`jvmToolchain(21)`) and which provisions no JDK itself — as `app-inputs`.
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Validate the Gradle wrapper JAR
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -343,6 +379,23 @@ jobs:
         working-directory: src/packages/crypto
         run: pnpm run check
 
+      # The cache the other jobs that compile it restore (`web-e2e` says why), in the same Gradle home.
+      - name: Restore the core's Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle-core/caches
+            ~/.gradle-core/wrapper
+          key: gradle-core-js-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-core-js-${{ runner.os }}-${{ runner.arch }}-
+
+      # The core's suite over the web's own @noble/* (its conformance over contracts/crypto/vectors/v1.json under Node),
+      # before the web: the build writes `dist/` (Gradle's `:composition:jsPackage`), the check runs it.
+      - name: Build and check the core compiled for JavaScript
+        working-directory: src/packages/core-js
+        run: GRADLE_USER_HOME="$HOME/.gradle-core" pnpm run build && pnpm run check
+
       - name: Run frontend checks
         working-directory: src/web
         run: pnpm run check
@@ -359,6 +412,52 @@ jobs:
       - name: Run browser suite checks
         working-directory: tests/e2e
         run: pnpm run check
+
+  kotlin-core:
+    name: Kotlin core tests on the JVM (src/mobile)
+    # The Kotlin core's own tests (inbox #1085): every module's `jvmTest` — the platform's, each application's, the
+    # composition's, the test support's — selected by task name so a module added to the build is in without an edit
+    # here. They hold the core to the contracts the web and the backend change too — the crypto vectors, the plans' and
+    # the tree's vectors, the import cases, the kinds' facts — which `frontend`'s conformance under Node covers only in
+    # part. A JDK is all it needs: `:android` configures without an Android SDK (no `local.properties`, no
+    # `ANDROID_HOME`; measured 2026-11-22) and none of its tasks is in the graph, no device, no Xcode, no Kotlin/Native.
+    # The one module left out is `:bridge`: its `jvmTest` reads the headers of the bridge's Linux and Windows libraries,
+    # so it links them over C libraries Kotlin/Native's toolchain builds — `core-test-binaries` runs it, where that
+    # toolchain already is. The live cases skip without `VEYQ_LIVE`. The budget is an estimate until the first run replaces it: locally 3.9 min through scripts/run_pipeline.py, a fresh clone over
+    # a warm Gradle cache, under a load of 13–25 (2026-11-23); a cold cache resolves every dependency first, as
+    # `backend`'s first run did.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # src/mobile's Gradle build compiles its JVM side for 21 (`jvmToolchain(21)`) and provisions no JDK itself.
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # As `backend`'s, for its reasons, by src/mobile's build files: setup-java's `cache: gradle` has no restore key, so
+      # one edit to a Gradle file had every job here fetch everything at once, and Maven Central refused one (2026-12-16).
+      - name: Restore the Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-kotlin-core-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-kotlin-core-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Validate the Gradle wrapper JAR
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # `--continue`: one module's red does not hide another's.
+      - name: Run the core's JVM tests
+        working-directory: src/mobile
+        run: ./gradlew --no-daemon --continue jvmTest -x :bridge:jvmTest
 
   webp-encoder:
     name: WebP encoder rebuilds byte for byte
@@ -542,6 +641,25 @@ jobs:
         # The registry half is asked once per commit, by `frontend`.
         run: python3 scripts/pnpm_install_no_deprecated.py --skip-registry-check
 
+      # The web's sources import the Kotlin core compiled for JavaScript, whose `dist/` is never committed (ADR 0155
+      # decision 6): a job that runs them from the checkout compiles it first, as the app image does.
+      # Its dependencies have a cache and a Gradle home of their own: the backend's cache beside it is keyed by the
+      # backend's build files and holds none of them, so every job fetched them anew, and a fetch Maven refused failed
+      # the API fuzzing as a "plugin not found" (2026-12-16).
+      - name: Restore the core's Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle-core/caches
+            ~/.gradle-core/wrapper
+          key: gradle-core-js-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-core-js-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Compile the core for JavaScript
+        working-directory: src/packages/core-js
+        run: GRADLE_USER_HOME="$HOME/.gradle-core" pnpm run build
+
       # Docker-free: who owns the config-secret key a restore places, and that an unplaceable one is refused
       # before the first write. Beside the rehearsal below, which drives the same tool as one user end to end.
       - name: Backup tool self-test (the restored key's owner)
@@ -644,6 +762,25 @@ jobs:
         # The seeder (src/web/scripts/fuzz-seed.mts) runs on web's generated client; the registry half is `frontend`'s.
         run: python3 scripts/pnpm_install_no_deprecated.py --skip-registry-check
 
+      # The web's sources import the Kotlin core compiled for JavaScript, whose `dist/` is never committed (ADR 0155
+      # decision 6): a job that runs them from the checkout compiles it first, as the app image does.
+      # Its dependencies have a cache and a Gradle home of their own: the backend's cache beside it is keyed by the
+      # backend's build files and holds none of them, so every job fetched them anew, and a fetch Maven refused failed
+      # the API fuzzing as a "plugin not found" (2026-12-16).
+      - name: Restore the core's Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle-core/caches
+            ~/.gradle-core/wrapper
+          key: gradle-core-js-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-core-js-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Compile the core for JavaScript
+        working-directory: src/packages/core-js
+        run: GRADLE_USER_HOME="$HOME/.gradle-core" pnpm run build
+
       - name: Fuzz the API against a live backend
         run: python3 scripts/run_api_fuzz.py
 
@@ -670,6 +807,7 @@ jobs:
       major: ${{ steps.veyq-version.outputs.major }}
       version: ${{ steps.veyq-version.outputs.version }}
       kind: ${{ steps.veyq-version.outputs.kind }}
+      apps: ${{ steps.app-versions.outputs.apps }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -735,6 +873,16 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "kind=${kind}" >> "$GITHUB_OUTPUT"
 
+      # Each app family's own version (ADR 0165 decision 3), counted from the same history: per package its staging
+      # platform, version, file name and media type, which `apps-stage`, a job without a checkout, stages by.
+      - name: Count the app families' versions
+        id: app-versions
+        run: |
+          set -euo pipefail
+          packages="$(python3 scripts/app_family.py stage)"
+          echo "$packages"
+          { echo "apps<<PACKAGES"; echo "$packages"; echo "PACKAGES"; } >> "$GITHUB_OUTPUT"
+
   # The image build of a PUSH (`build-local` below is a pull request's, with the same matrix and steps). Only the version,
   # not the tests (ADR 0091 decision 2): the build starts beside the surface checks instead of after them. The Docker
   # build compiles but runs no tests (-x test), and that is safe only because nothing it builds becomes a published name
@@ -747,7 +895,7 @@ jobs:
     name: Build ${{ matrix.image }} (${{ matrix.arch }})
     if: github.event_name == 'push'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25 # 14.1 min with an empty layer cache and Maven Central throttling (2026-12-16)
     needs:
       - version
     permissions:
@@ -967,7 +1115,7 @@ jobs:
     name: Build ${{ matrix.image }} (${{ matrix.arch }}, pull request)
     if: github.event_name == 'pull_request'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 25 # 14.1 min with an empty layer cache and Maven Central throttling (2026-12-16)
     needs:
       - version
     permissions:
@@ -997,8 +1145,9 @@ jobs:
   # request, a local run, a push to another branch — writes to no registry, so there is nothing to pull: the lane builds
   # the two images in its own job, with `build`'s arguments and from its cache, records nothing and pushes nothing. A
   # pull request runs the amd64 leg only; every other run runs both architectures, since nothing else ever starts the
-  # arm64 image. It needs `build` only for a push's staged images: on a pull request `build` is skipped (its twin
-  # `build-local` builds), so its own status function accepts `build` skipped and gates on the rest.
+  # arm64 image. It needs both image builds, one of which every event skips, so its own status function accepts either
+  # skipped: `build` pushes what a staging run pulls, and `build-local` writes the cache a pull request's legs build from.
+  # Without that wait seven legs built the core at once, each from nothing, and Maven Central refused one (2026-12-16).
   stack:
     name: Stack lane L1 (${{ matrix.arch }}, ${{ matrix.domain }})
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
@@ -1011,9 +1160,11 @@ jobs:
       - version
       - frontend
       - build
+      - build-local
     if: >-
       !cancelled() && needs.version.result == 'success' && needs.frontend.result == 'success'
       && contains(fromJSON('["success", "skipped"]'), needs.build.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.build-local.result)
     permissions:
       contents: read
       packages: read # a staging run pulls the staged images by digest
@@ -1234,9 +1385,11 @@ jobs:
       - version
       - frontend
       - build
+      - build-local
     if: >-
       !cancelled() && needs.version.result == 'success' && needs.frontend.result == 'success'
       && contains(fromJSON('["success", "skipped"]'), needs.build.result)
+      && contains(fromJSON('["success", "skipped"]'), needs.build-local.result)
     permissions:
       contents: read
       packages: read # a staging run pulls the staged images by digest
@@ -1268,6 +1421,13 @@ jobs:
           ref="$(sed -n 's/^predecessor=//p' "${RUNNER_TEMP}/resolve.log" | tail -n 1)"
           echo "ref=${ref}" >> "$GITHUB_OUTPUT"
 
+      - name: Set up Java
+        if: steps.predecessor.outputs.ref != ''
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
       - name: Set up Node
         if: steps.predecessor.outputs.ref != ''
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -1295,6 +1455,27 @@ jobs:
       - name: Install dependencies
         if: steps.predecessor.outputs.ref != ''
         run: python3 scripts/pnpm_install_no_deprecated.py --skip-registry-check
+
+      # The web's sources import the Kotlin core compiled for JavaScript, whose `dist/` is never committed (ADR 0155
+      # decision 6): a job that runs them from the checkout compiles it first, as the app image does.
+      # Its dependencies have a cache and a Gradle home of their own: the backend's cache beside it is keyed by the
+      # backend's build files and holds none of them, so every job fetched them anew, and a fetch Maven refused failed
+      # the API fuzzing as a "plugin not found" (2026-12-16).
+      - name: Restore the core's Gradle cache
+        if: steps.predecessor.outputs.ref != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle-core/caches
+            ~/.gradle-core/wrapper
+          key: gradle-core-js-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-core-js-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Compile the core for JavaScript
+        if: steps.predecessor.outputs.ref != ''
+        working-directory: src/packages/core-js
+        run: GRADLE_USER_HOME="$HOME/.gradle-core" pnpm run build
 
       # The starting release's own veyqctl verifies its manifest and both images with cosign, and refuses one older than
       # its floor: the version publish.yml signs with (scripts/validate_release_identity.py holds the three equal).
@@ -1505,6 +1686,13 @@ jobs:
           backups="$(sed -n 's/^backups=//p' "${RUNNER_TEMP}/resolve.log" | tail -n 1)"
           echo "backups=${backups}" >> "$GITHUB_OUTPUT"
 
+      - name: Set up Java
+        if: steps.selection.outputs.backups != ''
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
       - name: Set up Node
         if: steps.selection.outputs.backups != ''
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -1531,6 +1719,27 @@ jobs:
       - name: Install dependencies
         if: steps.selection.outputs.backups != ''
         run: python3 scripts/pnpm_install_no_deprecated.py --skip-registry-check
+
+      # The web's sources import the Kotlin core compiled for JavaScript, whose `dist/` is never committed (ADR 0155
+      # decision 6): a job that runs them from the checkout compiles it first, as the app image does.
+      # Its dependencies have a cache and a Gradle home of their own: the backend's cache beside it is keyed by the
+      # backend's build files and holds none of them, so every job fetched them anew, and a fetch Maven refused failed
+      # the API fuzzing as a "plugin not found" (2026-12-16).
+      - name: Restore the core's Gradle cache
+        if: steps.selection.outputs.backups != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle-core/caches
+            ~/.gradle-core/wrapper
+          key: gradle-core-js-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-core-js-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Compile the core for JavaScript
+        if: steps.selection.outputs.backups != ''
+        working-directory: src/packages/core-js
+        run: GRADLE_USER_HOME="$HOME/.gradle-core" pnpm run build
 
       # The archive's signature is verified with the cosign publish.yml signs with (validate_release_identity.py holds
       # every installer of it equal).
@@ -1700,11 +1909,502 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  # ---- The desktop apps' packages (ADR 0139 decision 10) -------------------------------------------------------------
+  # Built from the same tree by the same commands a developer runs (decision 11), each on the host it needs: the
+  # Kotlin side on x86-64 Linux (`app-inputs`: Kotlin/Native cross-compiles), Windows' icons on macOS (`app-icons`), the Flatpak on
+  # each Linux architecture natively (`flatpak`: flatpak-builder runs the GNOME SDK, no emulation), the MSIX on Windows
+  # x64 (`msix`). Each package is built, tested, installed and started to its sign-in before it counts, and kept as an
+  # artifact of this run; on a push that stages, `apps-stage` pushes them unsigned as `veyq-apps:build-<sha>-<platform>`
+  # for the snapshot to name and sign. A pull request builds and smoke-runs all three and stages nothing. The budgets
+  # are estimates until the first run replaces them.
+  app-inputs:
+    name: Desktop app inputs
+    # Kotlin/Native cross-compiles both targets from x86-64 Linux, the C libraries by its own clang (no Xcode, no Apple
+    # target in the graph). On macOS until 2026-12-16, when GitHub had no Mac for this job in two runs of three and none
+    # of the packages was built (ADR 0156 decision log 80).
+    runs-on: ubuntu-latest
+    timeout-minutes: 90 # an estimate until the first run replaces it
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # src/mobile's Gradle build compiles its JVM side for 21 (`jvmToolchain(21)`) and provisions no JDK itself.
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # As `kotlin-core`'s; a first run starts from that job's, which holds the plugins and the JVM half.
+      - name: Restore the Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-native-${{ runner.os }}-${{ runner.arch }}-
+            gradle-kotlin-core-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Validate the Gradle wrapper JAR
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      # What both packages are built from outside their build sandboxes (decision 4): the bridge's release libraries
+      # (`libveyq.so` for x86_64 and aarch64, `veyq.dll`), its Rust and C# with the samples their round trips read, the
+      # words, and Linux's theme — each verb as a developer runs it, at its path in the tree. Windows' theme is
+      # `app-icons`'.
+      - name: Build the release libraries and the generated sources
+        run: |
+          set -euo pipefail
+          python3 src/mobile/linux/run.py inputs
+          python3 src/mobile/windows/run.py inputs --without-theme
+
+      - name: Keep the inputs for the package builds
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-inputs
+          path: |
+            src/mobile/build/generated/
+            src/mobile/bridge/build/bin/linuxX64/releaseShared/libveyq.so
+            src/mobile/bridge/build/bin/linuxArm64/releaseShared/libveyq.so
+            src/mobile/bridge/build/bin/mingwX64/releaseShared/veyq.dll
+          if-no-files-found: error
+          retention-days: 3
+
+  # Windows' theme with the exe's icon and the MSIX's images, the one part of the packages only a Mac makes: macOS' Quick
+  # Look renders them (src/mobile/theme/generate_theme.py).
+  app-icons:
+    name: Windows app icons (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Render the theme and the icons
+        run: python3 src/mobile/windows/run.py theme
+
+      - name: Keep them for the package build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-icons
+          path: src/mobile/build/generated/theme/windows/
+          if-no-files-found: error
+          retention-days: 3
+
+  # The core's native tests (inbox #1102): every core module's suite over libsodium, utf8proc and libwebp as each native
+  # target links them, and the cases only a native target has. In two jobs of their own beside `app-inputs`, so neither
+  # the packages wait for a test nor one job carries all three (from a fresh checkout macOS's alone took 23 min on a
+  # developer's Mac, the links 9.6 more; ADR 0156 decision log 79). This one runs macOS's and iOS's, on the one host
+  # that can; `--continue`: one module's red hides no other's.
+  core-apple:
+    name: Kotlin core tests on macOS and iOS
+    runs-on: macos-latest
+    timeout-minutes: 90 # an estimate until the first run replaces it
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # src/mobile's Gradle build compiles its JVM side for 21 (`jvmToolchain(21)`) and provisions no JDK itself.
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # As `app-inputs`' (a key of its own by the runner's system).
+      - name: Restore the Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-native-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Validate the Gradle wrapper JAR
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Run the core's macOS tests
+        working-directory: src/mobile
+        run: ./gradlew --no-daemon --continue macosArm64Test
+
+      # The same `appleTest` sources (no module has an `iosTest`) in the iOS simulator, Xcode's default device (inbox
+      # #1130): what only a simulator does differently — its Keychain, and a test variable reaching the process only as
+      # `SIMCTL_CHILD_<name>`, which left 56 fixture cases red until the build sent both forms (2026-12-02). tvOS's task
+      # runs the same sources on the same simulator runtime, so it runs on a developer's Mac and not here.
+      - name: Run the core's iOS simulator tests
+        working-directory: src/mobile
+        run: ./gradlew --no-daemon --continue iosSimulatorArm64Test
+
+  # The Linux and Windows test binaries, linked here and run by `kotlin-core-linux` and `kotlin-core-windows` on their own
+  # hosts: Kotlin/Native cross-compiles them from x86-64 Linux, and no Linux arm64 or Windows host links Kotlin.
+  core-test-binaries:
+    name: Kotlin core test binaries
+    runs-on: ubuntu-latest
+    timeout-minutes: 90 # an estimate until the first run replaces it
+    permissions:
+      contents: read
+    # No Gradle process outlives its step: the links' daemon kept 3.2 GB while the bridge's tests linked beside it in one of
+    # their own (4.2 GB, measured on a Mac), and twice the runner was shut down there (2026-12-16).
+    env:
+      GRADLE_OPTS: -Dorg.gradle.daemon=false
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # src/mobile's Gradle build compiles its JVM side for 21 (`jvmToolchain(21)`) and provisions no JDK itself.
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # `app-inputs`' own: the two resolve the same.
+      - name: Restore the Gradle cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src/mobile/**/*.gradle.kts', 'src/mobile/gradle/libs.versions.toml', 'src/mobile/gradle/verification-metadata.xml', 'src/mobile/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-native-${{ runner.os }}-${{ runner.arch }}-
+            gradle-kotlin-core-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Validate the Gradle wrapper JAR
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Link the core's Linux and Windows test binaries
+        run: |
+          set -euo pipefail
+          python3 src/mobile/linux/run.py test-inputs
+          python3 src/mobile/windows/run.py test-inputs
+
+      # The bridge's own tests (inbox #1085): the wire, the dispatch and the headers of the Linux and Windows libraries
+      # it links — here, beside the core just compiled for both, since `kotlin-core` runs on a JDK alone.
+      - name: Run the bridge's JVM tests
+        working-directory: src/mobile
+        run: ./gradlew --no-daemon :bridge:jvmTest
+
+      # One artifact per host that runs them, each with Unicode's NormalizationTest.txt utf8proc's build fetched; the
+      # paths below src/mobile/ are kept, so `run.py test --prebuilt` finds each binary where `test-inputs` linked it.
+      - name: Keep the Linux x86-64 test binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-tests-linux-x86_64
+          path: |
+            src/mobile/build/utf8proc/NormalizationTest.txt
+            src/mobile/**/build/bin/linuxX64/debugTest/test.kexe
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Keep the Linux arm64 test binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-tests-linux-aarch64
+          path: |
+            src/mobile/build/utf8proc/NormalizationTest.txt
+            src/mobile/**/build/bin/linuxArm64/debugTest/test.kexe
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Keep the Windows test binaries
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-tests-windows
+          path: |
+            src/mobile/build/utf8proc/NormalizationTest.txt
+            src/mobile/**/build/bin/mingwX64/debugTest/test.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  # The core's Linux tests (inbox #1102), each architecture on its own runner, natively: the binaries
+  # `core-test-binaries` linked, run by `run.py test --prebuilt` in the Fedora 44 container a developer runs them in — the
+  # wall clock in Europe/Berlin, the DeviceKeys contract over a real Secret Service (gnome-keyring-daemon on a session bus of its
+  # own), the Secret Service probe without a bus and without libsecret. Docker is the runner's. The budget is an
+  # estimate until the first run replaces it (the same binaries' run on Windows took 2.7 min locally).
+  kotlin-core-linux:
+    name: Kotlin core tests on Linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    needs:
+      - core-test-binaries
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch the test binaries core-test-binaries linked
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: core-tests-linux-${{ matrix.arch }}
+          path: src/mobile
+
+      - name: Run the core's Linux tests
+        run: python3 src/mobile/linux/run.py test --prebuilt
+
+  # The core's Windows tests (inbox #1102) on x64 Windows, the binaries `core-test-binaries` linked, run by `run.py test
+  # --prebuilt` with this runner as its Windows host (`local`), as `msix` builds there. `WallClockTest` reads the host's
+  # own zone, which must be Berlin's: a GitHub runner's is UTC, so the job sets it first (its runner only, which is
+  # thrown away after the job; a local run's zone is the developer's). The budget is an estimate until the first run
+  # replaces it.
+  kotlin-core-windows:
+    name: Kotlin core tests on Windows (x64)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    needs:
+      - core-test-binaries
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch the test binaries core-test-binaries linked
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: core-tests-windows
+          path: src/mobile
+
+      - name: Set the runner's zone to Berlin's
+        if: runner.environment == 'github-hosted'
+        run: tzutil /s "W. Europe Standard Time"
+
+      - name: Run the core's Windows tests
+        env:
+          VEYQ_WINDOWS_SSH: local
+          VEYQ_WINDOWS_DIR: ${{ runner.temp }}\veyq
+          PYTHONUTF8: "1"
+        run: python src/mobile/windows/run.py test --prebuilt
+
+  flatpak:
+    name: Flatpak (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    needs:
+      - app-inputs
+    permissions:
+      contents: read
+      packages: read # our copy of the runtimes
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the bundle's name and the metainfo's release are the Linux family's version, counted over the whole history
+          fetch-depth: 0
+
+      - name: Fetch the inputs app-inputs built
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-inputs
+          path: src/mobile
+
+      # The GNOME runtime, its SDK and the Rust extension take about 6 GB in Docker's volumes, flatpak-builder's build
+      # and repository a few more, beside the two build images, all on the runner's root disk: the toolchains this job
+      # never runs make room first (GitHub's runner only; a local run's disk is the developer's), and the free space
+      # is printed before and after.
+      - name: Make room on the runner's disk
+        if: runner.environment == 'github-hosted'
+        run: |
+          set -euo pipefail
+          df -h /
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # Our copy of the runtimes is private (flatpak-runtime.yml). A fork's run that may not read it builds from Flathub.
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # `run.py flatpak` in the pinned builder container (privileged: bubblewrap) against the runtime, SDK and Rust
+      # extension at runtime.pins' commits: appstreamcli, flatpak-builder (clippy, the tests and the release build in
+      # the SDK), flatpak-builder-lint's manifest and repo checks, the bundle; `--smoke` installs it and starts it
+      # headless in its sandbox until it logs its sign-in, then uninstalls it.
+      - name: Build, lint, install and smoke-start the Flatpak
+        env:
+          ARCH: ${{ matrix.arch }}
+          VEYQ_RUNTIME_COPY: ghcr.io/${{ github.repository_owner }}/veyq-flatpak-runtime
+        run: python3 src/mobile/linux/run.py flatpak --arch "$ARCH" --prebuilt --smoke
+
+      - name: Keep the bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-flatpak-${{ matrix.arch }}
+          path: src/mobile/build/linux/flatpak/veyq-*-${{ matrix.arch }}.flatpak
+          if-no-files-found: error
+          retention-days: 30
+
+  msix:
+    name: MSIX (x64)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    needs:
+      - app-inputs
+      - app-icons
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the package's version is the Windows family's, counted over the whole history
+          fetch-depth: 0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: src/mobile/windows/global.json
+
+      - name: Fetch the inputs app-inputs built
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-inputs
+          path: src/mobile
+
+      - name: Fetch the theme and the icons app-icons rendered
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-icons
+          path: src/mobile/build/generated/theme/windows
+
+      # `run.py package` with this runner as its Windows host (`local`: no ssh, no scheduled task): the locked restores
+      # and the deprecation gate, the tests in Release, the unsigned self-contained x64 MSIX, a copy signed with a
+      # certificate made on this runner and trusted here only (decision 7; the block map held byte-identical), that
+      # copy installed, started by its AUMID until it logs its sign-in, and uninstalled. Deployment refuses session 0,
+      # so the install first says which session this job runs in.
+      - name: Build, test, sign a copy, install and smoke-start the MSIX
+        env:
+          VEYQ_WINDOWS_SSH: local
+          VEYQ_WINDOWS_DIR: ${{ runner.temp }}\veyq
+          PYTHONUTF8: "1"
+        run: python src/mobile/windows/run.py package --prebuilt --sign --smoke
+
+      # The unsigned package: the bytes a release signs at promotion (decision 7), never the smoke's signed copy.
+      - name: Keep the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-msix-x64
+          path: src/mobile/build/windows/package/veyq-*-x64.msix
+          if-no-files-found: error
+          retention-days: 30
+
+  # The one writer of `veyq-apps` (validate_release_identity.py): on a push, and only when it stages, the three packages
+  # the jobs above built and tested, pushed by ORAS as OCI artifacts (decision 10: a release asset is a file, not an
+  # image) under `build-<sha>-<platform>`, unsigned and named nothing published. It checks out nothing: the token that
+  # can write meets no code of the commit. Each pushed digest is kept for the snapshot under `app-digests` (never a
+  # `digest-*` name, which are the images' that publish.yml and the lanes read).
+  apps-stage:
+    name: Stage the desktop app packages
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs:
+      - version
+      - flatpak
+      - msix
+    permissions:
+      contents: read
+      packages: write
+    # ORAS, the OCI project's own client (decision 10): the workflow's pin above (lane L3's, archive.yml's), the official
+    # release tarball checked against its SHA-256 before it runs — the shape the Helm pin has, and no setup action.
+    steps:
+      - name: Fetch the packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: app-{flatpak,msix}-*
+          path: ${{ runner.temp }}/apps
+          merge-multiple: true
+
+      - name: Install ORAS
+        run: |
+          set -euo pipefail
+          tarball="oras_${ORAS_VERSION#v}_linux_amd64.tar.gz"
+          curl -fsSL -o "${RUNNER_TEMP}/${tarball}" "https://github.com/oras-project/oras/releases/download/${ORAS_VERSION}/${tarball}"
+          echo "${ORAS_SHA256}  ${RUNNER_TEMP}/${tarball}" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/oras"
+          tar -xzf "${RUNNER_TEMP}/${tarball}" -C "${RUNNER_TEMP}/oras" oras
+          "${RUNNER_TEMP}/oras/oras" version
+
+      - name: Stage the packages
+        if: needs.version.outputs.kind == 'stage'
+        env:
+          REGISTRY: ghcr.io/${{ github.repository_owner }}
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PACKAGES: ${{ needs.version.outputs.apps }}
+        run: |
+          set -euo pipefail
+          oras() { "${RUNNER_TEMP}/oras/oras" "$@"; }
+          cd "${RUNNER_TEMP}/apps"
+          # exactly the packages src/mobile/families.json names, each at its family's version, under its platform's name
+          declare -A media=()
+          while read -r platform version file type; do
+            media[$file]="${platform} ${version} ${type}"
+          done <<< "$PACKAGES"
+          found="$(printf '%s\n' * | LC_ALL=C sort | tr '\n' ' ')"
+          wanted="$(printf '%s\n' "${!media[@]}" | LC_ALL=C sort | tr '\n' ' ')"
+          if [[ "$found" != "$wanted" ]]; then
+            echo "the build jobs left '${found}', the stage takes exactly '${wanted}'" >&2
+            exit 1
+          fi
+          printf '%s' "$TOKEN" | oras login ghcr.io --username "$ACTOR" --password-stdin
+          mkdir -p "${RUNNER_TEMP}/app-digests"
+          for file in "${!media[@]}"; do
+            read -r platform version type <<< "${media[$file]}"
+            digest="$(oras push --artifact-type application/vnd.veyq.app-package.v1 --annotation "org.opencontainers.image.version=${version}" --annotation "org.opencontainers.image.revision=sha-${GITHUB_SHA}" --format go-template='{{.digest}}' "${REGISTRY}/veyq-apps:build-${GITHUB_SHA}-${platform}" "${file}:${type}")"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "ORAS pushed ${file} and named no digest: '${digest}'" >&2
+              exit 1
+            fi
+            echo "staged ${file} as ${REGISTRY}/veyq-apps:build-${GITHUB_SHA}-${platform}@${digest}"
+            printf '%s\n' "$digest" > "${RUNNER_TEMP}/app-digests/${platform}"
+          done
+
+      - name: Keep the pushed digests
+        if: needs.version.outputs.kind == 'stage'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-digests
+          path: ${{ runner.temp }}/app-digests/
+          if-no-files-found: error
+          # as long as the images' digests: publish.yml reads a run's artifacts for 30 days
+          retention-days: 30
+
   # Every stage passed (ADR 0091 decision 2): the job publish.yml reads, by its result in this run, before it signs
   # this run's staging — so the build may start beside the tests. `always()` so that a job SKIPPED by design does not
   # skip this one, as a skipped need otherwise would: the one build of the two that this event does not run (`build` on
-  # a push, `build-local` on a pull request), and lane L3 on a pull request — accepted skipped on that event alone, so
-  # on a push it must pass. Every result then gates it explicitly, and a red stage SKIPS it.
+  # a push, `build-local` on a pull request), `apps-stage`, which a pull request does not run, and lane L3 on a pull
+  # request — each accepted skipped on that event alone, so on a push they must pass. Every result then gates it
+  # explicitly, and a red stage SKIPS it.
   # validate_release_identity.py holds the list to every job of this file and the skips it accepts to those two.
   green:
     name: Pipeline green
@@ -1716,6 +2416,7 @@ jobs:
       - backend
       - backend-races
       - frontend
+      - kotlin-core
       - webp-encoder
       - chart
       - web-e2e
@@ -1726,6 +2427,15 @@ jobs:
       - stack
       - stack-upgrade
       - stack-restore
+      - app-inputs
+      - app-icons
+      - core-apple
+      - core-test-binaries
+      - kotlin-core-linux
+      - kotlin-core-windows
+      - flatpak
+      - msix
+      - apps-stage
     if: >-
       always()
       && needs.guards.result == 'success'
@@ -1733,6 +2443,7 @@ jobs:
       && needs.backend.result == 'success'
       && needs.backend-races.result == 'success'
       && needs.frontend.result == 'success'
+      && needs.kotlin-core.result == 'success'
       && needs.webp-encoder.result == 'success'
       && needs.chart.result == 'success'
       && needs.web-e2e.result == 'success'
@@ -1744,6 +2455,15 @@ jobs:
       && needs.stack-upgrade.result == 'success'
       && (needs.stack-restore.result == 'success' || github.event_name == 'pull_request')
       && contains(fromJSON('["success", "skipped"]'), needs.stack-restore.result)
+      && needs.app-inputs.result == 'success'
+      && needs.app-icons.result == 'success'
+      && needs.core-apple.result == 'success'
+      && needs.core-test-binaries.result == 'success'
+      && needs.kotlin-core-linux.result == 'success'
+      && needs.kotlin-core-windows.result == 'success'
+      && needs.flatpak.result == 'success'
+      && needs.msix.result == 'success'
+      && contains(fromJSON('["success", "skipped"]'), needs.apps-stage.result)
     permissions:
       contents: read # reads only its needs' results; no checkout
     steps:

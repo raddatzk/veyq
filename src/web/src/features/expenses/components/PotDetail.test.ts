@@ -125,7 +125,7 @@ describe('PotDetail for a member', () => {
     const w = mountPot()
     await flushPromises()
     expect(w.find('h1').text()).toBe('Trip')
-    expect(tabLabels(w)).toEqual([t('expenses.tabs.entries'), t('expenses.tabs.overview'), t('expenses.tabs.settings')])
+    expect(tabLabels(w)).toEqual([t('expenses.tabs.entries'), t('expenses.tabs.overview'), t('expenses.tabs.settings'), t('expenses.tabs.trash')])
     expect(headerButtonIds(w)).toEqual(expect.arrayContaining(['share']))
     expect(await headerMenuIds(w)).toEqual(expect.arrayContaining(['move', 'delete']))
     // The Pot's name is renamed in place, no entry of its own (ADR 0110 decision 11).
@@ -228,7 +228,7 @@ describe('PotDetail for a member', () => {
     title.dispatchEvent(new Event('input'))
     await buttonIn(dialog()!, t('common.save'))!.click()
     await flushPromises()
-    expect(dialog()!.textContent).toContain(t('expenses.entry.stale'))
+    expect(dialog()!.textContent).toContain(t('words.ed_stale'))
     expect((dialog()!.querySelector('input') as HTMLInputElement).value).toBe('Dinner (Ben)')
     expect(server.appends).toHaveLength(0)
     const again = dialog()!.querySelector('input') as HTMLInputElement
@@ -258,7 +258,7 @@ describe('PotDetail for a member', () => {
     title.dispatchEvent(new Event('input'))
     await buttonIn(dialog()!, t('common.save'))!.click()
     await flushPromises()
-    expect(dialog()!.textContent).toContain(t('expenses.entry.stale'))
+    expect(dialog()!.textContent).toContain(t('words.ed_stale'))
     expect((dialog()!.querySelector('input') as HTMLInputElement).value).toBe('Dinner (Ben)')
     expect(server.appends).toHaveLength(0)
     // Control: saved again on the version it now shows, it goes on top.
@@ -394,7 +394,7 @@ describe('PotDetail for a member', () => {
     expect(latest.body).toEqual(expect.objectContaining({ kind: 'participant', name: 'Dana Old', active: false, member: { userId: U_DANA } }))
   })
 
-  it('a deleted entry leaves the list for the deleted ones and is restored as its next revision', async () => {
+  it('a deleted entry leaves the list for the Pot’s trash and is restored from its dialog as its next revision', async () => {
     const w = mountPot()
     await flushPromises()
     await w.find(`[data-entry="${DINNER}"]`).trigger('click')
@@ -402,10 +402,13 @@ describe('PotDetail for a member', () => {
     await buttonIn(dialog()!, t('expenses.entry.delete'))!.click()
     await flushPromises()
     expect(server.appends.at(-1)).toEqual([{ entryId: DINNER, content: { kind: 'deleted' }, basedOn: 1 }])
-    expect(w.text()).toContain(t('expenses.entries.deletedTitle'))
+    // the live list holds no deleted entry (ADR 0163 decision 4): its empty state, and no row of it
+    expect(w.text()).toContain(t('expenses.entries.empty'))
+    expect(w.find(`[data-entry="${DINNER}"]`).exists()).toBe(false)
     await openTab(w, t('expenses.tabs.overview'))
     expect(w.text()).toContain(t('expenses.balances.allSettled'))
-    await openTab(w, t('expenses.tabs.entries'))
+    await openTab(w, t('expenses.tabs.trash'))
+    expect(w.find(`[data-trash-entry="${DINNER}"]`).exists()).toBe(true)
     await w.find(`[data-entry="${DINNER}"]`).trigger('click')
     await flushPromises()
     expect(dialog()!.textContent).toContain(t('expenses.entry.deletedHint'))
@@ -418,9 +421,77 @@ describe('PotDetail for a member', () => {
     expect(restored).toEqual({ v: 1, ...expense('Dinner', 9000, ANNA, [ANNA, BEN, CLEO]) })
     // It names the heads its writer read — the tombstone it lifts — never those the deleted content once named.
     expect(heads.map((h) => `${h.entryId}:${h.revision}`)).toEqual([`${DINNER}:2`])
-    expect(w.text()).not.toContain(t('expenses.entries.deletedTitle'))
+    expect(w.text()).toContain(t('expenses.trash.empty'))
+    expect(w.find(`[data-trash-entry="${DINNER}"]`).exists()).toBe(false)
     await openTab(w, t('expenses.tabs.overview'))
     expect(w.text()).toContain(t('expenses.balances.owed', { amount: '€60.00' }))
+  })
+
+  it('the Pot’s trash restores an entry from its row, says its window, and offers no Delete forever', async () => {
+    server.current.append([{ entryId: DINNER, content: { kind: 'deleted' } }])
+    const tombstone = server.current.rows.at(-1)!
+    tombstone.purgeAfter = new Date(Date.now() + 86_400_000)
+    const w = mountPot()
+    await flushPromises()
+    expect(w.find(`[data-entry="${DINNER}"]`).exists()).toBe(false) // not in the live list
+    await openTab(w, t('expenses.tabs.trash'))
+    const row = w.find(`[data-trash-entry="${DINNER}"]`)
+    expect(row.text()).toContain('Dinner')
+    const day = (d: Date) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(d)
+    expect(row.find('[data-trash-window]').text()).toBe(
+      `${t('expenses.trash.deletedOn', { date: day(tombstone.createdAt) })} · ${t('expenses.trash.until', { date: day(tombstone.purgeAfter!) })}`,
+    )
+    expect(buttonIn(row.element, t('node.trash.purge'))).toBeUndefined()
+    expect(buttonIn(row.element, t('memory.trash.purge'))).toBeUndefined()
+    await buttonIn(row.element, t('expenses.entry.restore'))!.click()
+    await flushPromises()
+    expect(server.appends.at(-1)).toEqual([{ entryId: DINNER, content: expect.objectContaining(expense('Dinner', 9000, ANNA, [ANNA, BEN, CLEO])), basedOn: 2 }])
+    expect(w.find(`[data-trash-entry="${DINNER}"]`).exists()).toBe(false)
+    expect(dialog()).toBeNull() // the row's Restore opened nothing
+    await openTab(w, t('expenses.tabs.entries'))
+    expect(w.find(`[data-entry="${DINNER}"]`).exists()).toBe(true)
+  })
+
+  it('a row’s Restore on an entry changed meanwhile says so, and the trash is read again', async () => {
+    server.current.append([{ entryId: DINNER, content: { kind: 'deleted' } }])
+    server.current.rows.at(-1)!.purgeAfter = new Date(Date.now() + 86_400_000)
+    const w = mountPot()
+    await flushPromises()
+    await openTab(w, t('expenses.tabs.trash'))
+    // Ben restored it elsewhere, after this trash was read: the row's write lands stale
+    server.current.append([{ entryId: DINNER, content: expense('Dinner', 9000, ANNA, [ANNA, BEN, CLEO]) }], 'user:u-ben')
+    const row = w.find(`[data-trash-entry="${DINNER}"]`)
+    await buttonIn(row.element, t('expenses.entry.restore'))!.click()
+    await flushPromises()
+    expect(server.appends).toHaveLength(0)
+    expect(w.text()).toContain(t('expenses.trash.stale'))
+    expect(w.find(`[data-trash-entry="${DINNER}"]`).exists()).toBe(false) // read again: Ben's restore took it out
+  })
+
+  it('the Pot’s trash offers no Restore past its window, nor to whoever does not write (control: the writer within it above)', async () => {
+    server.current.append([{ entryId: DINNER, content: { kind: 'deleted' } }])
+    server.current.rows.at(-1)!.purgeAfter = new Date(Date.now() - 1000)
+    const w = mountPot()
+    await flushPromises()
+    await openTab(w, t('expenses.tabs.trash'))
+    const row = w.find(`[data-trash-entry="${DINNER}"]`)
+    expect(row.find('[data-trash-window]').text()).toContain(t('words.entry_not_restorable'))
+    expect(buttonIn(row.element, t('expenses.entry.restore'))).toBeUndefined()
+    w.unmount()
+    document.body.innerHTML = ''
+    server.current.rows.at(-1)!.purgeAfter = new Date(Date.now() + 86_400_000)
+    // Expenses switched off: the member reads, writes nothing (a READ guest's rights are the same for the trash, rights.test.ts)
+    const reader = mountPot(memberAccessOf({ scopeId: SCOPE, epochs: epochsOf(new Uint8Array(32).fill(4)), applicationsOff: new Set([EXPENSES]) }))
+    await flushPromises()
+    await openTab(reader, t('expenses.tabs.trash'))
+    const kept = reader.find(`[data-trash-entry="${DINNER}"]`)
+    expect(kept.find('[data-trash-window]').text()).toContain(t('expenses.trash.until', { date: new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(server.current.rows.at(-1)!.purgeAfter!) }))
+    expect(buttonIn(kept.element, t('expenses.entry.restore'))).toBeUndefined()
+    // the deleted entry opened from its row: deleted, without Restore for a reader
+    await reader.find(`[data-entry="${DINNER}"]`).trigger('click')
+    await flushPromises()
+    expect(dialog()!.textContent).toContain(t('expenses.entry.deletedHint'))
+    expect(buttonIn(dialog()!, t('expenses.entry.restore'))).toBeUndefined()
   })
 
   it('removes a person no entry names, offers a named one delete only, and deactivates a settled one', async () => {

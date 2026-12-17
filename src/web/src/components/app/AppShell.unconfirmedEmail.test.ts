@@ -33,6 +33,7 @@ vi.mock('../../app/activeSpace', async (orig) => ({
 }))
 
 import AppShell from './AppShell.vue'
+import { loadMemberChrome } from './memberChrome'
 import { clearActiveSpace } from '../../app/activeSpace'
 import { setTokens, clearTokens } from '../../app/session'
 import { setUnlocked, clearVault } from '../../app/vault'
@@ -43,6 +44,7 @@ const Page = { template: '<div class="page" />' }
 const BANNER = '[data-testid="unconfirmed-email-banner"]'
 const DONATION = '[data-testid="donation-banner"]'
 const FINISH = '[data-testid="finish-profile"]'
+const OPEN_IN_APP = '[data-testid="open-in-app"]'
 const KIT = '[data-testid="kit-renewal"]' // the clearer-kit notice (ADR 0157 decision 5): what it shows is KitRenewalPrompt.test.ts's
 const mounted: { unmount: () => void }[] = []
 
@@ -59,6 +61,8 @@ async function mountAt(path: string) {
   })
   await router.replace(path)
   await router.isReady()
+  // The member's chrome is a chunk of its own; the router's `appPage` has it loaded before an app page enters (inbox #1310).
+  await loadMemberChrome()
   const w = mount(AppShell, { global: { plugins: [router, realI18n()] } })
   mounted.push(w)
   await flushPromises()
@@ -102,6 +106,7 @@ describe('AppShell — the other notices wait while the address is unconfirmed',
     expect(w.find(BANNER).exists()).toBe(true)
     expect(w.find(DONATION).exists()).toBe(false)
     expect(w.find(FINISH).exists()).toBe(false)
+    expect(w.find(OPEN_IN_APP).exists()).toBe(false)
     expect(w.find(KIT).exists()).toBe(false)
   })
 
@@ -111,6 +116,7 @@ describe('AppShell — the other notices wait while the address is unconfirmed',
     expect(w.find(BANNER).exists()).toBe(false)
     expect(w.findAll(DONATION)).toHaveLength(1)
     expect(w.findAll(FINISH)).toHaveLength(1)
+    expect(w.findAll(OPEN_IN_APP)).toHaveLength(1)
     expect(w.findAll(KIT)).toHaveLength(1)
   })
 

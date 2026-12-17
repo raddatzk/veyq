@@ -12,10 +12,10 @@ Kept current as work lands; a map, not a satisfiable record (no CR `satisfies:` 
 
 ## 1. Introduction and Goals
 
-veyq is a **self-hostable, end-to-end-encrypted platform** for sealed, shareable objects; its first application,
-**Memories**, is the product center ([ADR 0079](../decisions/0079-veyq-is-a-platform-memories-is-its-first-application.md)):
-the **Memory** (nested into **Chapters**); folders only organize. People keep photos, dates, places and journal entries in
-private spaces and share them deliberately — with a person, a group, or a link.
+veyq is a **self-hostable, end-to-end-encrypted platform** for sealed, shareable objects, used through its applications —
+Memories, Expenses, Depot and more, none of them the center ([ADR 0079](../decisions/0079-veyq-is-a-platform-memories-is-its-first-application.md)).
+People keep what they own in private spaces — a Memory's photos and journal, a Pot's shared expenses, a Depot's files — and
+share it deliberately: with a person, a group, or a link; folders only organize.
 
 The three goals that outrank every other quality, in order:
 
@@ -122,6 +122,10 @@ date, [ADR 0108](../decisions/0108-expenses-a-pot-is-a-node-its-entries-are-seal
   → [ADR 0008](../decisions/0008-centralized-http-auth.md),
   [cc.security.authorization](../crosscutting/cc.security.authorization.md)
 - **`src/web/`** — Vue 3 + its own UI layer on Reka UI (ADR 0107), and **the client surface**. All content crypto runs here.
+- **`src/mobile/`** — the native apps (V2): a Kotlin Multiplatform core holding the suite (held to the same
+  vectors), the API client, the session and the applications' logic, under each platform's own UI (Compose on Android,
+  SwiftUI on Apple). → [ADR 0123](../decisions/0123-the-apps-share-a-kotlin-multiplatform-core-under-native-ui.md),
+  [native-apps](../crosscutting/native-apps.md)
 - **`contracts/`** — OpenAPI + crypto vectors. The source of truth both sides are generated from; never a
   hand-written DTO.
 

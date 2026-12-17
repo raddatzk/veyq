@@ -9,9 +9,6 @@ import {
   resolveSlugPath,
   slugPathOf,
   hashForNode,
-  compareByCreation,
-  compareById,
-  displayNamesOf,
   personHash,
   isUserIdToken,
   PEOPLE_SEGMENT,
@@ -272,10 +269,6 @@ describe('equal sibling slugs', () => {
       expect(lastSegment(list, LOW)).toBe('anna')
       expect(lastSegment(list, HIGH)).toBe('anna-2')
     }
-    expect(compareByCreation({ id: 'B', createdAt: 1 }, { id: 'a', createdAt: 1 })).toBeLessThan(0)
-    expect(compareByCreation({ id: 'a', createdAt: 1 }, { id: 'a', createdAt: 1 })).toBe(0)
-    // the instant decides before the id does
-    expect(compareByCreation({ id: 'a', createdAt: 1 }, { id: 'B', createdAt: 2 })).toBeLessThan(0)
   })
 
   // By design, and deterministic: a node keeps its createdAt through a trash and a restore (and a move or a rename), so
@@ -349,31 +342,6 @@ describe('equal sibling slugs', () => {
     expect(crumbs.map((c) => c.name)).toEqual(['Root', 'Seb'])
     expect(crumbs.at(-1)!.hash).toMatch(/memories\/seb$/)
     expect(breadcrumbOf(t, FOLDER, 'Root', TENANT_SCOPE).at(-1)!.name).toBe('Seb')
-  })
-})
-
-// The one numbering of equal sibling names (inbox #393): display only, in the order the caller gives.
-describe('displayNamesOf', () => {
-  const s = (id: string, name: string, createdAt: number, kind: NodeKind = FOLDER_KIND) => ({ id, name, createdAt, kind })
-  it('keeps a unique name, and numbers a repeated one from (2) in the given order', () => {
-    const siblings = [s('c', 'Anna', 3), s('a', 'Anna', 1), s('b', 'Ben', 2), s('d', 'Anna', 2)]
-    expect(Object.fromEntries(displayNamesOf(siblings, (n) => n.name, compareByCreation))).toEqual({
-      a: 'Anna', d: 'Anna (2)', c: 'Anna (3)', b: 'Ben',
-    })
-    // a guest's view has no creation time: node-id order
-    expect(Object.fromEntries(displayNamesOf(siblings, (n) => n.name, compareById))).toEqual({
-      a: 'Anna', c: 'Anna (2)', d: 'Anna (3)', b: 'Ben',
-    })
-  })
-
-  // A folder and a Memory of one name have two addresses (`#seb/`, `#memories/seb`): neither is numbered. Only a second
-  // node of the same class is, as `segmentsOf` numbers its URL segment - which the server refuses (`slug_taken`) everywhere
-  // but among a drop box's guest folders; the pure rule is pinned here for both classes all the same.
-  it('numbers equal names within the class the URL numbers them in, not across kinds', () => {
-    const siblings = [s('f', 'Seb', 1), s('m', 'Seb', 2, MEMORY_KIND), s('m2', 'Seb', 3, MEMORY_KIND), s('f2', 'Seb', 4)]
-    expect(Object.fromEntries(displayNamesOf(siblings, (n) => n.name, compareByCreation))).toEqual({
-      f: 'Seb', m: 'Seb', m2: 'Seb (2)', f2: 'Seb (2)',
-    })
   })
 })
 

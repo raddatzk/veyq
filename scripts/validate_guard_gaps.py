@@ -292,6 +292,56 @@ Rejected — regression-pins for closed holes (a forgery the guard must now catc
   107 a `features/expenses` file importing core's `NodeHeader.vue` — rejected: `validate_web_core_imports_no_applications`'
      header rule. Core draws every node page's header (ADR 0110 decision 10); an application's own header compiles and its
      page renders, and could leave out core's Report or link a person on a share page
+  108 `:apps:expenses`' build file depending on `:apps:depot` — rejected: `validate_mobile_module_graph` rule (b) (ADR
+     0155 decision 7.1: an application uses the platform alone). Gradle accepts the edge; every Depot class would then
+     compile into Expenses
+  109 `:core`'s build file depending on `:apps:memories` — rejected: `validate_mobile_module_graph` rule (b); Gradle
+     refuses it as a cycle only once it builds
+  110 a `:core` main file declaring the package `me.raddatz.veyq.mobile.expenses` — rejected: `validate_mobile_module_graph`
+     rule (c); Kotlin compiles a split package, and the platform would reach Expenses' code unqualified
+  111 an `ApplicationId` entry with no `:apps:<id>` module — rejected: `validate_mobile_module_graph` rule (a)
+  112 `:bridge`'s build file opting into `PlatformApi` — rejected: `validate_mobile_module_graph` rule (d); the bridge
+     would reach what the platform keeps from every client
+  113 the convention's `isCoreModule()` naming `:bridge` — rejected: `validate_mobile_module_graph` rule (d), the same
+     opt-in through the one place that grants it
+  114 `:testing` dropped from the mobile settings' includes — rejected: `validate_mobile_module_graph` rule (a); its
+     helpers would compile into nothing and every module's tests would fail to resolve them only at build time
+  115 a `@PlatformApi` member of `:core` without `@HiddenFromObjC` — rejected: `validate_mobile_module_graph` rule (e);
+     Swift would see a member that was `internal` before the split
+  116 Android's core UI (`android/core/UploadTray.kt`) importing Depot's `DepotUploads` — rejected:
+     `validate_mobile_ui_direction` rule (c); the core UI reaches an application only through the registry (inbox #1056)
+  117 Android's Memories UI importing Expenses' `PotModel` — rejected: `validate_mobile_ui_direction` rule (b), an
+     application naming another core application's package
+  118 Apple's core UI (`Core/UploadsView.swift`) naming Depot's Kotlin `DepotUploads` — rejected:
+     `validate_mobile_ui_direction` rule (c) on Apple; the core UI asks the registry's holdings (inbox #1066)
+  119 Apple's core UI calling Expenses' Kotlin extension `.openReceipt(` — rejected: Apple's (c), an application's
+     extension member reached through the framework
+  120 Apple's Depot UI naming Memories' Kotlin `GalleryModel` — rejected: Apple's (b) over the Kotlin exports
+  121 Linux's core UI (`core_ui/home.rs`) naming `Call::MemoriesDates` — rejected: Linux's (c), Memories' part of the wire
+  122 Windows' core UI (`Core/HomeView.cs`) naming `MemoryDateShown` bare — rejected: Windows' (c)
+  123 Windows' Depot UI naming `Call.GalleryOpen` — rejected: Windows' (b), another application's part of the wire
+  124 a wire prefix `Ledger.` classified nowhere — rejected: the desktops' (c) reads the prefix table whole
+  125 Apple's core UI naming `GalleryModel` in a comment only — passes: the Swift mask blanks it
+  126 a twinned web message reworded alone (Expenses' `expenses.people.removeConfirm` saying "pot") — rejected:
+     `validate_web_words` twin-equal (inbox #1060)
+  127 a twin's German naming its two placeholders the other way round (`expenses.balances.pays`) — rejected:
+     twin-equal matches placeholders by their first use in the English, not by name
+  128 a new app sentence the web already says, paired nowhere — rejected: `validate_web_words` unpaired
+  129 `web.json`'s `read` naming a word no notices table raises any more — rejected: read-is-notices
+  132 the web's catalog regaining a one-word copy of a word it reads from words.json (`Queued`, the notices' move
+     deleted its `upload.status.queued`) — rejected: `validate_web_words` read-has-no-twin, of any length
+  130 a notice's word changed in words.json without `generate_words.py --web` — rejected: generated-fresh
+  133 Memories' `ShellPages.kt` copied back into the composition's main sources — rejected: `validate_mobile_module_graph`
+     rule (f); the composition holds its root alone, an application's pages over the shell live in its module (#1215)
+  134 a new `:composition` main file beside the root naming Depot and Memories — rejected: rule (f); what reads several
+     applications is the platform's behind a hook or an interface, never a second composition file
+  135 `AppComposition.kt` gone — rejected: rule (f), the root that installs every application's part is the composition
+  136 a stub `:composition` main file naming no application — rejected: rule (f) reads file names, not what they name
+  137 Memories' `MemoryCopyTest` moved back into `:composition`'s tests, unlisted — rejected: rule (g), a test of one
+     application lives in its module (#1260)
+  138 a listed one-application composition test (`ImportScreenTest.kt`) gone, its entry left — rejected: rule (g)
+  139 a listed one-application composition test (`ShareSheetTest.kt`) importing Memories as well — rejected: rule (g),
+     the entry no longer names why it stays
 Retired ids, never reused: 38 (a `core/node/` file naming `memories.media` by an inline qualified reference) and 47
 (a `core/spaces/` file importing `memories.media`) pinned the Memories half of `validate_kernel_imports_no_slices`,
 which the Gradle module split retired: `:core` has no edge to an application, so either shape fails
@@ -355,6 +405,10 @@ Open gaps — a forgery the guard still passes (a documented limit, not a defect
      stands. **Left open on purpose** — the same data-flow gap as 25: a constant holding the whole name IS caught,
      and the realistic regression (a hand parse in the moderation CR's guest-write path) spells the name. Pinned so
      the limit in that guard's docstring is executable rather than a sentence.
+  131 a new app word of two words ("Change cover") the web says in other German, paired nowhere, passes
+     `validate_web_words`, which demands a pair only from three words on. **Left open on purpose** — short texts
+     are where the homographs are ("Open" the state and the verb, "Delete" the key's name): forcing them paired would
+     twin different meanings. Pinned so the limit in that guard's docstring is executable.
   93 a ciphertext column named outside `wrapped_*` / `sealed_*` / `encrypted_*` (`node_ciphertext`) that no re-key
      rewrites passes `validate_node_rekey_arity`, which derives its subject from column NAMES. **Left open on purpose**:
      every column sealed under a node key today carries one of those prefixes or is named in the guard, and a guard
@@ -1185,6 +1239,245 @@ def forge_web_application_draws_node_header(root: pathlib.Path) -> str:
     return "a features/expenses file importing core's NodeHeader.vue (must be REJECTED — core draws every node page's header)"
 
 
+MOBILE_GRAPH = "validate_mobile_module_graph.py"
+MOBILE_DIR = "src/mobile"
+
+
+def _mobile_edit(root: pathlib.Path, rel: str, old: str, new: str) -> None:
+    f = root / MOBILE_DIR / rel
+    if not f.is_file():
+        raise ForgeError(f"{MOBILE_DIR}/{rel} is missing — re-anchor this forgery")
+    f.write_text(_sub(f.read_text(), old, new))
+
+
+def forge_mobile_application_depends_on_application(root: pathlib.Path) -> str:
+    _mobile_edit(root, "apps/expenses/build.gradle.kts", '            api(project(":core"))\n',
+                 '            api(project(":core"))\n            implementation(project(":apps:depot"))\n')
+    return ":apps:expenses' build file depending on :apps:depot (must be REJECTED — an application uses the platform alone)"
+
+
+def forge_mobile_core_depends_on_application(root: pathlib.Path) -> str:
+    _mobile_edit(root, "core/build.gradle.kts", "            implementation(libs.kotlincrypto.sha3)\n",
+                 '            implementation(libs.kotlincrypto.sha3)\n            implementation(project(":apps:memories"))\n')
+    return ":core's build file depending on :apps:memories (must be REJECTED — the platform names no application)"
+
+
+def forge_mobile_core_declares_application_package(root: pathlib.Path) -> str:
+    f = root / MOBILE_DIR / "core/src/commonMain/kotlin/me/raddatz/veyq/mobile/expenses/GuardGapProbe.kt"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text("package me.raddatz.veyq.mobile.expenses\n\nclass GuardGapProbe\n")
+    return "a :core main file declaring the package me.raddatz.veyq.mobile.expenses (must be REJECTED — one module per package)"
+
+
+def forge_mobile_application_without_module(root: pathlib.Path) -> str:
+    _mobile_edit(root, "core/src/commonMain/kotlin/me/raddatz/veyq/mobile/navigation/Applications.kt",
+                 '    EXPENSES("expenses"),\n', '    EXPENSES("expenses"),\n    NOTES("notes"),\n')
+    return "an ApplicationId entry `notes` with no :apps:notes (must be REJECTED — an application's code has a module)"
+
+
+def forge_mobile_client_opts_into_platform_api(root: pathlib.Path) -> str:
+    _mobile_edit(root, "bridge/build.gradle.kts", "kotlin {\n    jvmToolchain(21)\n",
+                 'kotlin {\n    jvmToolchain(21)\n    sourceSets.all { languageSettings.optIn("me.raddatz.veyq.mobile.PlatformApi") }\n')
+    return ":bridge opting into PlatformApi (must be REJECTED — only the core's modules do)"
+
+
+def forge_mobile_convention_widened(root: pathlib.Path) -> str:
+    _mobile_edit(root, "build.gradle.kts", 'path == ":core" || path == ":composition"', 'path == ":core" || path == ":bridge" || path == ":composition"')
+    return "the convention's isCoreModule() naming :bridge (must be REJECTED — the opt-in reaches a client)"
+
+
+def forge_mobile_module_not_included(root: pathlib.Path) -> str:
+    _mobile_edit(root, "settings.gradle.kts", '":composition", ":testing", ', '":composition", ')
+    return ":testing dropped from the mobile settings' includes (must be REJECTED — a module directory compiled by nothing)"
+
+
+def forge_mobile_platform_api_shown(root: pathlib.Path) -> str:
+    _mobile_edit(root, "core/src/commonMain/kotlin/me/raddatz/veyq/mobile/AppKinds.kt",
+                 "    @PlatformApi\n    @HiddenFromObjC\n    fun queuedSender", "    @PlatformApi\n    fun queuedSender")
+    return "a @PlatformApi member without @HiddenFromObjC (must be REJECTED — Swift would see what was internal)"
+
+
+COMPOSITION_MAIN = "composition/src/commonMain/kotlin/me/raddatz/veyq/mobile/composition"
+
+
+def forge_mobile_composition_holds_shell_pages(root: pathlib.Path) -> str:
+    src = root / MOBILE_DIR / "apps/memories/src/commonMain/kotlin/me/raddatz/veyq/mobile/memories/ShellPages.kt"
+    if not src.is_file():
+        raise ForgeError(f"{MOBILE_DIR}/apps/memories/…/ShellPages.kt is missing — re-anchor this forgery")
+    f = root / MOBILE_DIR / COMPOSITION_MAIN / "ShellPages.kt"
+    f.write_text(_sub(src.read_text(), "package me.raddatz.veyq.mobile.memories\n",
+                      "package me.raddatz.veyq.mobile.composition\n\nimport me.raddatz.veyq.mobile.memories.*\n"))
+    return ("Memories' ShellPages.kt copied back into the composition (must be REJECTED — the composition holds its root "
+            "alone; an application's pages live in its module)")
+
+
+def forge_mobile_composition_file_unlisted(root: pathlib.Path) -> str:
+    f = root / MOBILE_DIR / COMPOSITION_MAIN / "GuardGapProbe.kt"
+    if not f.parent.is_dir():
+        raise ForgeError(f"{MOBILE_DIR}/{COMPOSITION_MAIN} is missing — re-anchor this forgery")
+    f.write_text("package me.raddatz.veyq.mobile.composition\n\nimport me.raddatz.veyq.mobile.depot.DepotFiles\n"
+                 "import me.raddatz.veyq.mobile.memories.MemoryCreate\n\nval probe = DepotFiles.DROPBOX + MemoryCreate.MEMORY\n")
+    return "a new composition file beside the root naming two applications (must be REJECTED — the root alone)"
+
+
+def forge_mobile_composition_root_gone(root: pathlib.Path) -> str:
+    f = root / MOBILE_DIR / COMPOSITION_MAIN / "AppComposition.kt"
+    if not f.is_file():
+        raise ForgeError(f"{MOBILE_DIR}/{COMPOSITION_MAIN}/AppComposition.kt is missing — re-anchor this forgery")
+    f.unlink()
+    return "the composition without AppComposition.kt (must be REJECTED — its root is gone)"
+
+
+def forge_mobile_composition_stub(root: pathlib.Path) -> str:
+    f = root / MOBILE_DIR / COMPOSITION_MAIN / "GuardGapStub.kt"
+    if not f.parent.is_dir():
+        raise ForgeError(f"{MOBILE_DIR}/{COMPOSITION_MAIN} is missing — re-anchor this forgery")
+    f.write_text("package me.raddatz.veyq.mobile.composition\n\ninternal val stub = 1\n")
+    return "a stub composition file naming no application (must be REJECTED — the root alone, whatever a file names)"
+
+
+COMPOSITION_TEST = "composition/src/commonTest/kotlin/me/raddatz/veyq/mobile"
+
+
+def forge_mobile_composition_test_one_application(root: pathlib.Path) -> str:
+    src = root / MOBILE_DIR / "apps/memories/src/commonTest/kotlin/me/raddatz/veyq/mobile/memories/MemoryCopyTest.kt"
+    if not src.is_file():
+        raise ForgeError(f"{MOBILE_DIR}/apps/memories/…/MemoryCopyTest.kt is missing — re-anchor this forgery")
+    f = root / MOBILE_DIR / COMPOSITION_TEST / "memories/MemoryCopyTest.kt"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(_sub(src.read_text(), "me.raddatz.veyq.mobile.TestApplications.install(me.raddatz.veyq.mobile.memories.MemoriesKinds)",
+                      "me.raddatz.veyq.mobile.composition.AppComposition.install()"))
+    return ("Memories' MemoryCopyTest moved back into the composition's tests, unlisted (must be REJECTED — a test of one "
+            "application lives in its module)")
+
+
+def forge_mobile_composition_test_entry_stale(root: pathlib.Path) -> str:
+    f = root / MOBILE_DIR / COMPOSITION_TEST / "depot/ImportScreenTest.kt"
+    if not f.is_file():
+        raise ForgeError(f"{MOBILE_DIR}/{COMPOSITION_TEST}/depot/ImportScreenTest.kt is missing — re-anchor this forgery")
+    f.unlink()
+    return "a listed one-application composition test gone, its entry left (must be REJECTED — a stale reason)"
+
+
+def forge_mobile_composition_test_listed_names_two(root: pathlib.Path) -> str:
+    _mobile_edit(root, f"{COMPOSITION_TEST}/navigation/ShareSheetTest.kt", "import me.raddatz.veyq.mobile.depot.DropBoxes\n",
+                 "import me.raddatz.veyq.mobile.depot.DropBoxes\nimport me.raddatz.veyq.mobile.memories.MemoriesKinds\n")
+    return ("a listed one-application composition test now naming Memories as well (must be REJECTED — the entry no longer "
+            "says why it is here)")
+
+
+ANDROID_UI = "android/src/main/kotlin/me/raddatz/veyq/mobile/android"
+
+
+def forge_android_core_ui_names_core_application(root: pathlib.Path) -> str:
+    _mobile_edit(root, f"{ANDROID_UI}/core/UploadTray.kt", "import me.raddatz.veyq.mobile.blob.UploadQueue\n",
+                 "import me.raddatz.veyq.mobile.blob.UploadQueue\nimport me.raddatz.veyq.mobile.depot.DepotUploads\n")
+    return "Android's core UI importing Depot's DepotUploads (must be REJECTED — the core UI asks the registry's holdings)"
+
+
+def forge_android_application_names_other_core_application(root: pathlib.Path) -> str:
+    _mobile_edit(root, f"{ANDROID_UI}/apps/memories/MemoriesHolding.kt", "import me.raddatz.veyq.mobile.memories.Contributions\n",
+                 "import me.raddatz.veyq.mobile.memories.Contributions\nimport me.raddatz.veyq.mobile.expenses.PotModel\n")
+    return "Android's Memories UI importing Expenses' PotModel (must be REJECTED — an application never names another)"
+
+
+def _mobile_append(root: pathlib.Path, rel: str, text: str) -> None:
+    f = root / MOBILE_DIR / rel
+    if not f.is_file():
+        raise ForgeError(f"{MOBILE_DIR}/{rel} is missing — re-anchor this forgery")
+    f.write_text(f.read_text(encoding="utf-8") + text, encoding="utf-8")
+
+
+def forge_apple_core_ui_names_core_application(root: pathlib.Path) -> str:
+    _mobile_append(root, "apple/Veyq/Core/UploadsView.swift", "\nprivate typealias GuardGapProbe = DepotUploads\n")
+    return "Apple's core UI naming Depot's DepotUploads (must be REJECTED — the core UI asks the registry's holdings)"
+
+
+def forge_apple_core_ui_calls_application_extension(root: pathlib.Path) -> str:
+    _mobile_append(root, "apple/Veyq/Core/UploadsView.swift", "\nprivate func guardGapProbe(_ x: AnyObject) { _ = x.openReceipt(pot: x) }\n")
+    return "Apple's core UI calling Expenses' extension openReceipt (must be REJECTED — an application's member)"
+
+
+def forge_apple_application_names_other_kotlin_application(root: pathlib.Path) -> str:
+    _mobile_append(root, "apple/Veyq/Apps/Depot/DepotUi.swift", "\nprivate typealias GuardGapProbe = GalleryModel\n")
+    return "Apple's Depot UI naming Memories' GalleryModel (must be REJECTED — an application never names another)"
+
+
+def forge_linux_core_ui_names_application_wire(root: pathlib.Path) -> str:
+    _mobile_append(root, "linux/src/core_ui/home.rs", "\nfn guard_gap_probe() -> Call { Call::MemoriesDates }\n")
+    return "Linux's core UI naming Call::MemoriesDates (must be REJECTED — Memories' part of the wire)"
+
+
+def forge_windows_core_ui_names_application_wire(root: pathlib.Path) -> str:
+    _mobile_append(root, "windows/Veyq/Core/HomeView.cs", "\ninternal static class GuardGapProbe { internal static MemoryDateShown? Probe => null; }\n")
+    return "Windows' core UI naming MemoryDateShown (must be REJECTED — Memories' part of the wire)"
+
+
+def forge_windows_application_names_other_application_wire(root: pathlib.Path) -> str:
+    _mobile_append(root, "windows/Veyq/Apps/Depot/DepotUi.cs", "\ninternal static class GuardGapProbe { internal static object Probe => new Call.GalleryOpen(); }\n")
+    return "Windows' Depot UI naming Call.GalleryOpen (must be REJECTED — another application's part of the wire)"
+
+
+def forge_wire_prefix_unclassified(root: pathlib.Path) -> str:
+    _mobile_append(root, "bridge/src/commonMain/kotlin/me/raddatz/veyq/mobile/bridge/Wire.kt",
+                   '\n@Serializable @SerialName("Ledger.Open") data class GuardGapProbe(val x: Int)\n')
+    return "a wire prefix Ledger. in no table (must be REJECTED — the prefix table is read whole)"
+
+
+def forge_apple_core_ui_names_application_in_comment(root: pathlib.Path) -> str:
+    _mobile_append(root, "apple/Veyq/Core/UploadsView.swift", "\n// the gallery's GalleryModel is Memories', held by its holding\n")
+    return "Apple's core UI naming GalleryModel in a comment only (must PASS — the mask blanks it)"
+
+
+WEB_WORDS = "validate_web_words.py"
+
+
+def _edit(root: pathlib.Path, rel: str, old: str, new: str) -> None:
+    f = root / rel
+    if not f.is_file():
+        raise ForgeError(f"{rel} is gone — re-anchor this forgery")
+    f.write_text(_sub(f.read_text(encoding="utf-8"), old, new), encoding="utf-8")
+
+
+def forge_web_twin_reworded(root: pathlib.Path) -> str:
+    _edit(root, "src/web/src/features/expenses/i18n.ts", "No entry names them.", "No Entry names them.")
+    return "the web's expenses.people.removeConfirm reworded alone (must be REJECTED — twin-equal)"
+
+
+def forge_web_twin_placeholders_swapped(root: pathlib.Path) -> str:
+    _edit(root, "src/web/src/features/expenses/i18n.ts", "'{from} zahlt an {to}'", "'{to} zahlt an {from}'")
+    return "a twin's German placeholders swapped (must be REJECTED — matched by first use)"
+
+
+def forge_app_sentence_unpaired(root: pathlib.Path) -> str:
+    _edit(root, "src/mobile/words/words.json", '{\n  "', '{\n  "guard_gap_probe": {"en": "The import stopped after '
+          '{1:int} of {2:int} items. What was created has been moved to the trash.", "de": "Abgebrochen."},\n  "')
+    return "a new app sentence the web says, paired nowhere (must be REJECTED — unpaired)"
+
+
+def forge_notice_word_unread(root: pathlib.Path) -> str:
+    _edit(root, "src/mobile/apps/expenses/src/commonMain/kotlin/me/raddatz/veyq/mobile/expenses/ExpensesNotices.kt",
+          '"title" -> Msg.PROBLEM_TITLE', '"title" -> Msg.APP_NAME')
+    return "web.json's read naming problem_title, which no notices table raises now (must be REJECTED — read-is-notices)"
+
+
+def forge_notice_word_not_regenerated(root: pathlib.Path) -> str:
+    _edit(root, "src/mobile/words/words.json", '"Nothing here can be copied by this version of veyq."',
+          '"Nothing here can be copied by this veyq."')
+    return "a notice's word changed without generate_words.py --web (must be REJECTED — generated-fresh)"
+
+
+def forge_web_copy_of_read_word(root: pathlib.Path) -> str:
+    _edit(root, "src/web/src/i18n/index.ts", "    cancelAll: 'Cancel all',\n", "    cancelAll: 'Cancel all',\n    queuedAgain: 'Queued',\n")
+    _edit(root, "src/web/src/i18n/index.ts", "    cancelAll: 'Alle abbrechen',\n", "    cancelAll: 'Alle abbrechen',\n    queuedAgain: 'In Warteschlange',\n")
+    return "the web's catalog regaining a copy of words.upload_status_queued (must be REJECTED — read-has-no-twin)"
+
+
+def forge_short_app_word_unpaired(root: pathlib.Path) -> str:
+    _edit(root, "src/mobile/words/words.json", '{\n  "', '{\n  "guard_gap_probe": {"en": "Change cover", "de": "Umschlag ändern"},\n  "')
+    return "a two-word app word the web says otherwise, paired nowhere (must PASS — pairs are demanded from three words)"
+
+
 def forge_web_core_imports_second_application(root: pathlib.Path) -> str:
     _plant_depot(root, "core/node/guardGapProbe.ts", "export { FILE_KIND } from '../../features/depot/kinds'\n")
     return "a core/node file re-exporting features/depot/kinds (must be REJECTED — core depends on no application)"
@@ -1862,6 +2155,38 @@ CASES = [
     ("105", SCOPE_REKEY_ARITY, forge_root_entry_reseal_writes_a_value, False),
     ("106", "validate_request_bounds.py", forge_request_closed_object_unenforced, False),
     ("107", WEB_GUARD, forge_web_application_draws_node_header, False),
+    ("108", MOBILE_GRAPH, forge_mobile_application_depends_on_application, False),
+    ("109", MOBILE_GRAPH, forge_mobile_core_depends_on_application, False),
+    ("110", MOBILE_GRAPH, forge_mobile_core_declares_application_package, False),
+    ("111", MOBILE_GRAPH, forge_mobile_application_without_module, False),
+    ("112", MOBILE_GRAPH, forge_mobile_client_opts_into_platform_api, False),
+    ("113", MOBILE_GRAPH, forge_mobile_convention_widened, False),
+    ("114", MOBILE_GRAPH, forge_mobile_module_not_included, False),
+    ("115", MOBILE_GRAPH, forge_mobile_platform_api_shown, False),
+    ("133", MOBILE_GRAPH, forge_mobile_composition_holds_shell_pages, False),
+    ("134", MOBILE_GRAPH, forge_mobile_composition_file_unlisted, False),
+    ("135", MOBILE_GRAPH, forge_mobile_composition_root_gone, False),
+    ("136", MOBILE_GRAPH, forge_mobile_composition_stub, False),
+    ("137", MOBILE_GRAPH, forge_mobile_composition_test_one_application, False),
+    ("138", MOBILE_GRAPH, forge_mobile_composition_test_entry_stale, False),
+    ("139", MOBILE_GRAPH, forge_mobile_composition_test_listed_names_two, False),
+    ("116", "validate_mobile_ui_direction.py", forge_android_core_ui_names_core_application, False),
+    ("117", "validate_mobile_ui_direction.py", forge_android_application_names_other_core_application, False),
+    ("118", "validate_mobile_ui_direction.py", forge_apple_core_ui_names_core_application, False),
+    ("119", "validate_mobile_ui_direction.py", forge_apple_core_ui_calls_application_extension, False),
+    ("120", "validate_mobile_ui_direction.py", forge_apple_application_names_other_kotlin_application, False),
+    ("121", "validate_mobile_ui_direction.py", forge_linux_core_ui_names_application_wire, False),
+    ("122", "validate_mobile_ui_direction.py", forge_windows_core_ui_names_application_wire, False),
+    ("123", "validate_mobile_ui_direction.py", forge_windows_application_names_other_application_wire, False),
+    ("124", "validate_mobile_ui_direction.py", forge_wire_prefix_unclassified, False),
+    ("125", "validate_mobile_ui_direction.py", forge_apple_core_ui_names_application_in_comment, True),
+    ("126", WEB_WORDS, forge_web_twin_reworded, False),
+    ("127", WEB_WORDS, forge_web_twin_placeholders_swapped, False),
+    ("128", WEB_WORDS, forge_app_sentence_unpaired, False),
+    ("129", WEB_WORDS, forge_notice_word_unread, False),
+    ("130", WEB_WORDS, forge_notice_word_not_regenerated, False),
+    ("131", WEB_WORDS, forge_short_app_word_unpaired, True),
+    ("132", WEB_WORDS, forge_web_copy_of_read_word, False),
     ("100", LINK_CLOSE_ARITY, forge_link_closed_outside_the_body, False),
     ("101", LINK_CLOSE_ARITY, forge_link_closed_by_a_bulk_update, False),
     ("85", WEB_GUARD, forge_web_core_catalog_carries_application_namespace, False),

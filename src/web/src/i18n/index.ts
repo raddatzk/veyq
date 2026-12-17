@@ -1,4 +1,7 @@
 import { createI18n } from 'vue-i18n'
+// The words the web says as the apps do (ADR 0161 § The web's words): `generate_words.py --web` writes them from
+// `src/mobile/words/words.json`, the keys `web.json`'s `read` names, held fresh by `scripts/validate_web_words.py`.
+import words from './words.generated.json'
 
 // Focused message catalog for the setup slice (EN + DE). The full legacy catalog arrives as later UI
 // increments land; keys here mirror the legacy keys 1:1 so the reused views need no string changes.
@@ -21,9 +24,11 @@ const en = {
     action: 'Download',
     title: 'Download “{name}”',
     preparing: 'Collecting what is in it…',
-    summary: '{nodes} items, {files} files, {size}',
+    // a download's summary: its two counts, each in its own plural form (inbox #1173), then the size
+    summary: '{items}, {files}, {size}',
+    itemCount: '{n} item | {n} items',
+    fileCount: '{n} file | {n} files',
     skipped: 'Left out, because this version cannot download them:',
-    reason: { unsupported_kind: 'not supported', nothing_to_export: 'nothing in it' },
     save: 'Save as ZIP…',
     writing: 'Writing the file…',
     done: 'Download saved',
@@ -51,14 +56,12 @@ const en = {
     },
     importNothing: 'This version of veyq cannot import anything in it.',
     importRest: 'Import the rest',
-    importedLeftOut: 'Imported “{name}”. Left out: {names}',
     uploadAsFile: 'Upload as a file',
-    importSummary: '{nodes} items, {size}, will be added to “{target}”.',
+    importSummary: '{nodes} item, {size}, will be added to “{target}”. | {nodes} items, {size}, will be added to “{target}”.',
     importNotice: 'You become the owner of everything imported. Shares, members and the trash are not part of a download.',
     importSkipped: 'Left out, because this version cannot import them:',
     importSubmit: 'Import',
     importing: 'Importing… {done} of {total} items',
-    imported: 'Imported “{name}”',
     importFailed: 'The import stopped after {done} of {total} items. What was created has been moved to the trash.',
     importFailedLeft: 'The import stopped after {done} of {total} items and what was created could not be removed. Look for “{name}” and delete it.',
     importQuota: 'There is not enough storage space for this import.',
@@ -95,14 +98,14 @@ const en = {
   },
   spaceOffline: {
     title: 'This space is temporarily offline',
-    sub: 'Its content is safe and unchanged — it just can’t be opened right now.',
-    operator: 'The person who runs this server has taken it offline for the moment. Once they bring it back, everything is exactly where you left it.',
+    sub: 'Its content is safe and unchanged.',
+    operator: 'The person who runs this server has taken it offline for the moment.',
   },
   incompatible: {
     title: 'This page and this server don’t match',
     updateApp: 'This page is older than this server. Reload the page to get the current version and continue.',
     updateServer: 'This server is older than this page. The person who runs it needs to update the server before you can continue.',
-    hint: 'Nothing is wrong with your account or data — this is only a version check to avoid errors.',
+    hint: 'Nothing is wrong with your account or data.',
   },
   members: {
     pending: 'Waiting for someone who can confirm their key',
@@ -152,9 +155,7 @@ const en = {
     },
     compromiseRotationMark: 'Needs a new lock',
     compromiseRotationRequeue: 'Start again',
-    compromiseRotationRequeueFailed: 'That didn’t work. Please try again.',
     pendingTitle: 'Pending invites',
-    pendingSub: 'People you invited who have not joined yet. Send their invitation again or cancel it.',
     statusInvited: 'Invited',
     reissue: 'Send again',
     revoke: 'Cancel invite',
@@ -218,8 +219,8 @@ const en = {
   leave: {
     title: 'Leave this space',
     titleGroup: 'Leave this group',
-    sub: 'You stop being a member here. Your account stays, and so do your other spaces.',
-    subGroup: 'You stop being a member of this group. Your account stays, and so does the rest of this space.',
+    sub: 'Your account stays, and so do your other spaces.',
+    subGroup: 'Your account stays, and so does the rest of this space.',
     action: 'Leave this space',
     actionGroup: 'Leave this group',
     confirmTitle: 'Leave this space?',
@@ -262,7 +263,7 @@ const en = {
     removeConfirmTitle: 'Remove icon',
     removeConfirm: 'Remove this space’s icon? It falls back to its initial for everyone.',
     dialogTitle: 'Space icon',
-    dialogIntro: 'Choose a square image.',
+    dialogIntro: 'Choose a picture for this space and frame it. Only members of this space can see it.',
     upload: 'Choose an image',
     save: 'Save icon',
     saved: 'Icon updated.',
@@ -539,9 +540,9 @@ const en = {
     // start there is nothing left below it but the Secret Key. Saying only "it will have to sign in again"
     // understates that by a whole factor.
     revokeConfirmTitle: 'Sign this device out',
-    revokeConfirm: 'Sign this device out? It will have to sign in again — and if it was set to stay signed in, it loses its saved key at its next start and then needs your password AND your Secret Key.',
+    revokeConfirm: 'Sign this device out? If it was set to stay signed in, it loses its saved key at its next start and then needs your password AND your Secret Key.',
     revokeSelfConfirmTitle: 'Sign out here',
-    revokeSelfConfirm: 'This is the device you are using. Signing it out takes you back to the sign-in screen.',
+    revokeSelfConfirm: 'This is the device you are using.',
     revokeOthersConfirmTitle: 'Sign out everywhere else',
     revokeOthersConfirm: 'Sign out every other device? You stay signed in here. Any of them that was set to stay signed in loses its saved key at its next start and then needs your password AND your Secret Key.',
     revoked: 'That device was signed out.',
@@ -573,7 +574,7 @@ const en = {
     keyRemoveFailed: 'That saved key could not be removed. Please try again.',
     removeOtherKeys: 'Remove every saved key except this device’s',
     removeOtherKeysConfirmTitle: 'Remove the other saved keys',
-    removeOtherKeysConfirm: 'Remove every saved key except this device’s? Every one of your other devices will need your password AND your Secret Key again — have your Emergency Kit ready. This device keeps its own saved key.',
+    removeOtherKeysConfirm: 'Remove every saved key except this device’s? Every one of your other devices will need your password AND your Secret Key again — have your Emergency Kit ready.',
     otherKeysRemoved: 'Every saved key except this device’s was removed.',
     savedKeysHint: 'Removing a saved key takes away what the server was keeping for that device; it never reaches into the device itself.',
     // §E3 — the locked entry point, on the sign-in form rather than behind it. Written for the person holding a
@@ -607,11 +608,11 @@ const en = {
     scanWaiting: 'Waiting for the other device to send it back…',
     // D9: the refusal arrives BEFORE anything was committed, so it is one honest sentence and not a retry.
     scanRefused: 'That number came back wrong — nothing was given away.',
-    scanRefusedHint: 'Either it was mistyped, or something other than the device in front of you answered. Nothing was granted and this code is finished. Start again on the other device, then scan the new code.',
+    scanRefusedHint: 'Either it was mistyped, or something other than the device in front of you answered. This code is finished. Start again on the other device, then scan the new code.',
     // ADR 0059 §11, the shown-code arm: an answer that does not carry the code's secret is not from the device
     // that scanned it. Refused before any number is shown, so there is nothing to compare past.
     answerRefused: 'Something other than the device that scanned this code answered — nothing was given away.',
-    answerRefusedHint: 'Nothing was granted and this code is finished. Start over and scan the new code with the device you want to add.',
+    answerRefusedHint: 'This code is finished. Start over and scan the new code with the device you want to add.',
     scanProven: 'That is the right device. Name it and confirm to give it access.',
     scanHint: 'Scan this with the device you want to add. The code is good for about ten minutes.',
     waiting: 'Waiting for your other device…',
@@ -663,7 +664,7 @@ const en = {
     signInTitle: 'Sign in with a QR code',
     signInOpening: 'Preparing a code…',
     signInIntro: 'Scan this with a device you are already signed in on.',
-    signInScanHint: 'On that device, open “add a device” and choose to scan. It will then show you a six-digit number.',
+    signInScanHint: 'On that device, open “Add a device” and choose to scan. It will then show you a six-digit number.',
     signInCodeField: 'The six-digit number your other device shows',
     // The honesty this copy owes: there is exactly one attempt, and it is structural — the channel has no way
     // to carry a refusal back here (ADR 0059 §6). Saying so is what stops someone waiting at a dead screen.
@@ -689,7 +690,6 @@ const en = {
     consentGroupAddHint: 'When on, being added to a group becomes an invitation you accept or decline — nothing reaches you until you say yes. Applies in every space you belong to.',
     consentRequiredHere: 'This space asks everyone before adding them to a group, whatever this setting says.',
     save: 'Save profile',
-    saved: 'Profile updated.',
     saveFailed: 'Could not save your profile. Please try again.',
   },
   profilePicture: {
@@ -812,7 +812,7 @@ const en = {
     // What each kit layout (`KIT_LAYOUT`, ADR 0157 decision 2) does better than the one before: one sentence per layout
     // from 2, shown wherever a clearer kit is suggested. Raising KIT_LAYOUT adds its sentence here, in both languages.
     layoutNews: {
-      2: 'The new kit labels your Secret Key “9 blocks in 3 lines”, so nobody types the first line alone.',
+      '2': 'The new kit labels your Secret Key “9 blocks in 3 lines”, so nobody types the first line alone.',
     },
     // Settings → Security: which kit the account last made (uc.account.renew-emergency-kit).
     status: {
@@ -875,7 +875,7 @@ const en = {
     done: 'Done. Sign in with your new password.',
     forAccount: 'This link is for {email}.',
     linkSpent:
-      'This link no longer works — it has expired, or it was already used. If you have just reset your password, simply sign in. Otherwise ask for a new link.',
+      'This link no longer works — it has expired, or it was already used. If you have just reset your password, sign in. Otherwise ask for a new link.',
     keyFailed: 'That Secret Key did not open your account. Check it and try again — the link still works.',
     proofFailed: 'The reset was refused. Start again with a fresh link.',
     deviceNote:
@@ -1407,11 +1407,6 @@ const en = {
     sent: 'Your report was received.',
     receipt: 'Reference {reference}, received {time}. Keep it if you want to refer to this report.',
     close: 'Close',
-    failed: 'The report could not be sent. Try again.',
-    tooManyOpen: 'You have too many reports that are still open. Wait until some of them are decided.',
-    rateLimited: 'Too many reports in a short time. Try again later.',
-    unavailable: 'Some of what you selected cannot be read here any more, so it cannot be reported. Reload the page.',
-    notFound: 'Some of what you selected is not here any more. Reload the page.',
   },
   // who runs this instance (core/operator/OperatorIdentification.vue; ADR 0035 decision 7), on the login and share pages
   operatorDetails: {
@@ -1434,6 +1429,14 @@ const en = {
     },
     security: 'Why is veyq secure?',
     donate: 'Donate',
+  },
+  // the *Open in the app* banner (core/openInApp/, ADR 0150 § O2): a `veyq:` link that opens the installed veyq app
+  openInApp: {
+    label: 'veyq app',
+    open: 'Open in the veyq app',
+    copyAndOpen: 'Copy link and open the app',
+    line: 'For the installed veyq app',
+    dismiss: 'Close and don’t show again',
   },
   operatorTerms: {
     title: 'Terms of this server',
@@ -1458,6 +1461,9 @@ const en = {
     submit: 'Sign in',
     submitting: 'Signing in…',
     failed: 'Sign-in failed. Check your email and password.',
+    // The login's challenge or verify answered `429 rate_limited`: this address spent the server's per-address budget
+    // (ADR 0051, `veyq.ratelimit.auth.*`). The owner's wording (inbox #1190); `Retry-After` is not shown.
+    rateLimited: 'Too many sign-in attempts. Please wait a minute.',
     rememberMe: 'Stay signed in on this device',
     rememberMeHint:
       'On, this device opens straight to your memories next time — but once you sign out, it asks for your Secret Key again; off, next time just your password.',
@@ -1524,8 +1530,8 @@ const en = {
     insertTemplate: 'Insert template',
     insertTemplateAsk: 'Fill {lang} with the starter template? It is a draft — edit it before you save.',
     insertTemplateOverwriteAsk: 'Replace the {lang} terms with the starter template? What is written there now is lost.',
-    removeLangAsk: 'Remove the {lang} terms? Once you save they are gone from this space, and because the terms changed every member is asked to agree again.',
-    blankLocaleWarning: 'No text yet: {langs}. A language with nothing written in it is not saved — it will be gone when the page reloads.',
+    removeLangAsk: 'Remove the {lang} terms? Once you save, every member is asked to agree again.',
+    blankLocaleWarning: 'No text yet: {langs}. A language with nothing written in it is not saved.',
     preview: 'Preview',
     noneSet: 'No terms have been set yet.',
     save: 'Save terms',
@@ -1560,7 +1566,7 @@ const en = {
     username: 'Username',
     password: 'Password',
     passwordHint: 'Not shown again once saved.',
-    passwordSetHint: 'A password is saved — leave blank to keep it, or type a new one to replace it.',
+    passwordSetHint: 'A password is saved — leave blank to keep it.',
     passwordKeepPlaceholder: '•••••••• (unchanged)',
     tls: 'Use STARTTLS',
     tlsHint: 'Encrypt the connection to your SMTP server (recommended).',
@@ -1758,7 +1764,7 @@ const en = {
   },
   invitations: {
     title: 'Group invitations',
-    sub: 'Groups you’ve been invited to join. Accept to get access, or decline — nothing reaches you until you accept.',
+    sub: 'Nothing reaches you from a group until you accept.',
     loading: 'Loading your invitations…',
     loadFailed: 'Could not load your invitations.',
     empty: 'No pending invitations.',
@@ -1889,12 +1895,9 @@ const en = {
     favoriteFailed: 'The favorite could not be saved. Try again.',
     rename: 'Rename',
     delete: 'Delete',
-    slugTaken: 'Something with a similar name already exists here.',
     // A member's create or rename refused before it is sent (inbox #389): `{kind}` is the colliding sibling's noun with
-    // its indefinite article, from its kind's `nounWithArticle` (else `node.anItem`); `{name}` is its decrypted name.
-    nameTakenBy: 'There is already {kind} named “{name}” here. Choose another name.',
+    // its indefinite article, from its kind's `nounWithArticle` (else `words.node_an_item`); `{name}` is its decrypted name.
     aFolder: 'a folder',
-    anItem: 'an item',
     aBookmark: 'a bookmark',
     // A bookmark of a link someone sent (ADR 0120): it opens and reports where the share lives.
     bookmark: {
@@ -1955,29 +1958,21 @@ const en = {
     // The level's two groups (`core/node/LevelView.vue`): their headings, shown only where both have something.
     groupFolders: 'Folders',
     groupContents: 'Contents',
-    illegalStructure: 'That isn’t allowed here.',
-    saveFailed: 'That didn’t work. Please try again.',
     // The delete question of one node (core's `DeleteNodesDialog`): a folder's own title and copy; any other node's title is its kind's
     // `deleteTitle` from the registry (Memories: `memory.deleteMemoryTitle`), else the neutral `node.delete`.
     deleteFolderTitle: 'Delete folder',
     // Every node delete is a move to the space's trash (`deleteNode`, ADR 0061): the copy says so (inbox #385).
-    deleteFolderCopy: '“{name}” and everything inside it move to the trash. You can restore them from there until they are removed for good.',
-    deleteCopy: '“{name}” moves to the trash. You can restore it from there until it is removed for good.',
+    deleteFolderCopy: '“{name}” and everything inside it move to the trash.',
+    deleteCopy: '“{name}” moves to the trash.',
     // Deleting a level's selection (`core/node/components/DeleteNodesDialog.vue`, inbox #421): ONE question naming how many and
     // of which kinds (`{kinds}`: the kinds' `nounWithArticle`, joined), one summary naming each node that was not deleted.
     deleteMany: {
       title: 'Delete {count} item | Delete {count} items',
-      copy: '{count} selected item moves to the trash, with everything inside it. The selection includes {kinds}. You can restore it from there until it is removed for good. | {count} selected items move to the trash, with everything inside them. The selection includes {kinds}. You can restore them from there until they are removed for good.',
-      moved: '{count} item moved to the trash. | {count} items moved to the trash.',
+      copy: '{count} selected item moves to the trash, with everything inside it. The selection includes {kinds}. | {count} selected items move to the trash, with everything inside them. The selection includes {kinds}.',
       noneDeleted: 'Nothing was deleted.',
       notDeleted: 'Not deleted:',
       reason: '“{name}”: {reason}',
       quoted: '“{name}”',
-      refused: {
-        gone: 'It is no longer there.',
-        scope_deleting: 'This space is being deleted.',
-        failed: 'Deleting didn’t work. Please try again.',
-      },
       undoFailed: 'Could not be restored: {names}. You can restore them from the trash.',
     },
     // The level's Select mode (`core/node/LevelView.vue`, inbox #421): the toolbar button, the bar's All / None, its count
@@ -2000,7 +1995,7 @@ const en = {
     // Core's move dialog (`core/node/MoveNodeDialog.vue`, inbox #358): pick a destination, then the placement write.
     // Each refusal the server answers is explained by its code (`refused.<code>`, `core/node/move.ts` `moveRefusalOf`).
     // "Copy to…" (uc.platform.copy-node, `core/export/CopyNodesDialog.vue`): the move's browser with "Copy here", then what the
-    // copy creates, what it leaves out and what does not come along; `reason` names why a node is left out.
+    // copy creates, what it leaves out (its line and reason the apps' words, `words.left_out_*`) and what does not come along.
     copy: {
       action: 'Copy to…',
       title: 'Copy “{name}”',
@@ -2008,24 +2003,14 @@ const en = {
       submit: 'Copy here',
       preparing: 'Collecting what is in it…',
       summary: '{nodes} item, {size}, will be copied to “{target}”. | {nodes} items, {size}, will be copied to “{target}”.',
-      nothing: 'Nothing here can be copied by this version of veyq.',
       walkFailed: 'What is in it could not be read. Nothing was copied.',
       leftOut: 'Left out, because this version cannot copy them:',
-      leftOutLine: '“{name}”: {reason}',
-      reason: {
-        unsupported_kind: 'not supported',
-        nothing_to_export: 'nothing in it',
-        unknown_application: 'not supported',
-        newer_content: 'not supported',
-        not_copyable: 'cannot be copied yet',
-      },
       losses: 'What does not come along:',
       lossAlways: 'Shares, favourites, the trash and the original upload times. You become the owner of the copy.',
       lossFolderCover: 'A folder’s cover.',
       notice: 'Everything is copied on this device and stored again: a large folder takes as long as uploading it and uses its space twice.',
       noRoom: 'There is not enough storage space for this copy ({size}). Free some space, or ask whoever runs your space.',
       copying: 'Copying… {done} of {total} items',
-      copied: '“{name}” copied to “{to}”.',
       copiedLeftOut: 'Left out: {names}.',
       failed: 'The copy stopped after {done} of {total} items. What was created has been moved to the trash.',
       failedLeft: 'The copy stopped after {done} of {total} items and what was created could not be removed. Look in “{to}” and delete it.',
@@ -2039,7 +2024,6 @@ const en = {
       many: {
         title: 'Copy {count} item | Copy {count} items',
         hint: 'Open the place the copies should go to and choose “Copy here”. Everything inside them is copied along.',
-        copied: '{count} copied to “{to}”.',
         here: {
           self: '“{name}” can’t be copied into itself.',
           inside: '“{name}” can’t be copied into something inside it.',
@@ -2070,7 +2054,6 @@ const en = {
         identityFolder: 'Nothing can be moved into a guest’s folder.',
         kind: 'This place can’t hold it.',
       },
-      moved: '“{name}” moved to “{to}”.',
       undoFailed: '“{name}” could not be moved back. Please move it yourself.',
       // Refused before sending: a sibling at the destination already takes the name (`{kind}` its noun with article).
       nameTakenThere: 'There is already {kind} named “{name}” there. Rename one of them first, or choose another place.',
@@ -2088,7 +2071,6 @@ const en = {
           identityFolder: 'Nothing can be moved into a guest’s folder.',
           kind: 'This place can’t hold “{name}”.',
         },
-        moved: '{count} moved to “{to}”.',
         noneMoved: 'Nothing was moved.',
         notMoved: 'Not moved:',
         reason: '“{name}”: {reason}',
@@ -2101,17 +2083,10 @@ const en = {
       identityConfirm: '“{name}” becomes an ordinary folder: the guest who sent it can no longer add anything to it, and it cannot be moved back into the drop box. Everything in it stays readable for you.',
       identityAccept: 'Move out',
       refused: {
-        slug_taken: 'Something with this name already exists there. Rename it first, or choose another place.',
-        illegal_structure: 'It can’t be placed there: that place doesn’t take this kind of item.',
         illegal_scope: 'This link doesn’t allow moving it there.',
-        stale_placement: 'Someone else moved or renamed it at the same time. The view has been reloaded — please try again.',
         stale_epoch: 'The space’s keys were renewed in the meantime. Reload the page and try again.',
-        node_rekey_pending: 'The space’s new lock is still going in. Try again in a moment.',
         share_not_contributable: 'This link no longer lets you change anything.',
-        gone: 'It, or the place you chose, is no longer there.',
         rate_limited: 'Too many changes at once. Please wait a moment and try again.',
-        scope_deleting: 'This space is being deleted; nothing can be moved.',
-        failed: 'Moving didn’t work. Please try again.',
       },
     },
     // The space's node trash (core's `SpaceTrashDialog`): it holds every application's nodes, so it names none.
@@ -2119,21 +2094,17 @@ const en = {
       title: 'Trash',
       // The level view's own toolbar button (core's: the trash holds every application's nodes).
       open: 'Trash',
-      hint: 'Deleted items wait here — with everything inside them — until the date shown. Restore one and it comes back complete.',
       empty: 'The trash is empty.',
       loadFailed: 'Could not open the trash. Please try again.',
       restore: 'Restore',
       restoreFailed: 'Could not restore this. Please try again.',
-      // The undo toast after a member's delete (core's `trashUndo.ts`, inbox #385 (c)) and its failed restore.
-      moved: '“{name}” moved to the trash.',
-      undoFailed: '“{name}” could not be restored. You can restore it from the trash.',
       deletedOn: 'Deleted {day}',
       purgeOn: 'removed for good on {day}',
       retryName: 'New name',
       // A member's purge of one row now (`purgeNode`), in the words the photo trash of a Memory uses for its own.
       purge: 'Delete forever',
       purgeConfirmTitle: 'Delete forever?',
-      purgeConfirm: '“{name}” and everything inside it will be permanently deleted now. This cannot be undone.',
+      purgeConfirm: '“{name}” and everything inside it will be deleted for good.',
       purgeFailed: 'Could not delete this for good. Please try again.',
     },
   },
@@ -2142,13 +2113,10 @@ const en = {
   // read; `noSpace` is the neutral wording (P4d).
   upload: {
     title: 'Uploads',
-    active: '{count} active',
     none: 'No uploads',
     cancelAll: 'Cancel all',
     cancel: 'Cancel',
     retry: 'Retry',
-    status: { queued: 'Queued', preparing: 'Preparing…', uploading: 'Uploading…', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' },
-    noSpace: 'No space left. Items in a trash still take up space until they are removed for good.',
     close: 'Close',
   },
   share: {
@@ -2161,7 +2129,7 @@ const en = {
     // every other sentence of the member's dialogs that names the shared node, on a chapter (inbox #363)
     chapterRoleViewerHint: 'Anyone with the link can look at this chapter, read-only.',
     chapterRoleUploaderHint: 'A drop-box: anyone with the link can add photos but cannot see this chapter or what others added. Their uploads are visible to them only until they reload.',
-    chapterDeleteConfirm: 'Delete this link for good? It can never be switched on or renewed again. Photos guests added stay in this chapter.',
+    chapterDeleteConfirm: 'Delete this link for good? Photos guests added stay in this chapter.',
     roleLabel: 'What can people do?',
     roleViewer: 'View only',
     roleContributor: 'View + add photos',
@@ -2172,7 +2140,7 @@ const en = {
     creating: 'Creating…',
     createFailed: 'The link could not be created.',
     notePlaceholder: 'A note shown to anyone who opens the link…',
-    noteHint: 'Shown on the share page — simple formatting (Markdown) is supported.',
+    noteHint: 'Simple formatting (Markdown) is supported.',
     // cr-0118: password protection (an access-control gate — set / change / remove in place, same link)
     noteSection: 'Note',
     noteSectionHint: 'A message shown to whoever opens the link.',
@@ -2186,14 +2154,12 @@ const en = {
     passwordSectionHint: 'Open the share only with a password ({min}+ characters).',
     passwordRequiredByRule: 'This space requires a password on every link.',
     expiryRequiredByRule: 'This space requires every link to end within {days} days of the day it is made.',
-    requirementRefused: 'This space now requires a password or an end date on every link. Add what is missing and try again.',
     expirySection: 'Expiry date',
     expirySectionHint: 'The link stops working after this date.',
     expiryLabel: 'Expires on',
     passwordTooShort: 'At least {min} characters.',
     passwordBadge: 'Password',
     passwordTitle: 'This share is password-protected',
-    passwordIntro: 'Enter the password to open it.',
     passwordLabel: 'Password',
     passwordPlaceholder: 'Password',
     passwordUnlock: 'Unlock',
@@ -2216,7 +2182,7 @@ const en = {
     // ADR 0029 §7: delete — the link can never come back; guests' photos stay in the Memory
     delete: 'Delete link',
     deleteTitle: 'Delete link',
-    deleteConfirm: 'Delete this link for good? It can never be switched on or renewed again. Photos guests added stay in this Memory.',
+    deleteConfirm: 'Delete this link for good? Photos guests added stay in this Memory.',
     offCount: 'One switched-off link | {count} switched-off links',
     // ADR 0075: re-issue — a new link with a fresh key, the old one deleted
     reissue: 'Renew link',
@@ -2225,7 +2191,6 @@ const en = {
     reissueSubmit: 'Renew link',
     reissuing: 'Renewing…',
     reissueFailed: 'The link could not be renewed.',
-    reissueAlreadyReplaced: 'This link was already renewed or deleted — the list now shows the current links.',
     // ADR 0075: the server's verdict — made before someone left or replaced their keys, or switched off with every link
     reissueRequiredBadge: 'Needs renewing',
     reissueRequiredHint: 'Made before someone left this space or secured their account, or switched off with every link here — it may be in the wrong hands. Renew it to cut that off.',
@@ -2258,9 +2223,6 @@ const en = {
     },
     roleNeedsReissue: 'This link was made before guests had to prove they hold the whole link, so with photos added it would take no guests at all. Renew it first — the new link can then be switched to “View + add photos”.',
     disabled: 'Switched off',
-    // ADR 0114 decision 9 (the owner's words): a closed link's subtree gets new keys — on the link's row while this
-    // device re-keys it, and as the space's re-keying hint when only closed links re-key there
-    closedRekeying: 'The link is switched off. What is below it gets a new lock, so the old link opens nothing that comes later either.',
     byMember: 'By another member',
     loadFailed: 'Your links could not be loaded.',
     pendingDeletion: 'This space is being deleted: its links can be seen and copied, and your own can still be revoked — nothing else is made or changed.',
@@ -2273,7 +2235,6 @@ const en = {
     linkReady: 'Your link is ready — copy it:',
     hasNote: 'Note',
     edit: 'Edit',
-    actionFailed: 'That didn’t work — please try again.',
     // the anonymous /s/ page (views/ShareView.vue, core/sharing/ShareTreePage.vue)
     loading: 'Opening this link…',
     unavailable: 'This link isn’t available',
@@ -2313,7 +2274,6 @@ const en = {
       guestIdCopied: 'Copied',
     },
     // ADR 0030 point 8: no share link is served a guest's name — only the Memory's members read it
-    nameVisibility: 'Only the people this belongs to see your name.',
     yourName: 'Your name',
     yourNamePlaceholder: 'e.g. Grandma',
     join: 'Continue',
@@ -2321,7 +2281,7 @@ const en = {
     addPhotos: 'Add photos',
     // uploader drop-box (cr-0102, ADR 0031) — write-only, session-only own-view
     uploaderBadge: 'Add photos only · visible in this session',
-    uploaderIntro: 'You can add your own photos here. You won’t see what is already here or what others added. First, tell us your name.',
+    uploaderIntro: 'You can add your own photos here. You won’t see what is already here or what others added.',
     uploaderEphemeralWarning: 'The photos you add stay visible to you here only until you reload or leave this page — after that they’re gone from your view (but kept for the owner).',
     uploaderSessionNote: 'These photos are visible only to you, and only in this session — a reload clears them from view. You can delete your own here while they’re shown.',
     uploaderEmpty: 'No photos in this session. Photos you add appear here and stay visible until you reload — after that they’re gone from your view, but saved for the owner.',
@@ -2348,7 +2308,7 @@ const en = {
       uploadNamePlaceholder: 'Name — guests with the link see it',
       roleViewerHint: 'Anyone with the link can look at this folder and everything in it, read-only.',
       roleContributorHint: 'Anyone with the link can look, add folders and content, move things inside this folder, and upload files — also over any file already in it, yours included. A replaced file cannot be brought back: there is no version history.',
-      deleteConfirm: 'Delete this link for good? It can never be switched on or renewed again. What guests added stays in this folder.',
+      deleteConfirm: 'Delete this link for good? What guests added stays in this folder.',
       reissueWarning: 'This makes a new link and deletes the old one. Hand out the new link.',
       // A guest's tree operations on a folder link (core/sharing/guestTree.ts, guestTreeErrorMessageKey).
       nameTaken: 'There is already “{name}” here. Choose another name.',
@@ -2387,9 +2347,10 @@ const de: typeof en = {
     action: 'Herunterladen',
     title: '„{name}“ herunterladen',
     preparing: 'Sammle, was darin ist…',
-    summary: '{nodes} Einträge, {files} Dateien, {size}',
+    summary: '{items}, {files}, {size}',
+    itemCount: '{n} Eintrag | {n} Einträge',
+    fileCount: '{n} Datei | {n} Dateien',
     skipped: 'Weggelassen, weil diese Version sie nicht herunterladen kann:',
-    reason: { unsupported_kind: 'nicht unterstützt', nothing_to_export: 'nichts darin' },
     save: 'Als ZIP speichern…',
     writing: 'Schreibe die Datei…',
     done: 'Download gespeichert',
@@ -2417,14 +2378,12 @@ const de: typeof en = {
     },
     importNothing: 'Diese Version von veyq kann nichts davon importieren.',
     importRest: 'Den Rest importieren',
-    importedLeftOut: '„{name}“ importiert. Weggelassen: {names}',
     uploadAsFile: 'Als Datei hochladen',
-    importSummary: '{nodes} Einträge, {size}, werden zu „{target}“ hinzugefügt.',
+    importSummary: '{nodes} Eintrag, {size}, wird zu „{target}“ hinzugefügt. | {nodes} Einträge, {size}, werden zu „{target}“ hinzugefügt.',
     importNotice: 'Alles Importierte gehört dann dir. Freigaben, Mitglieder und der Papierkorb sind nicht Teil eines Downloads.',
     importSkipped: 'Weggelassen, weil diese Version sie nicht importieren kann:',
     importSubmit: 'Importieren',
     importing: 'Importiere… {done} von {total} Einträgen',
-    imported: '„{name}“ importiert',
     importFailed: 'Der Import wurde nach {done} von {total} Einträgen abgebrochen. Was angelegt wurde, liegt jetzt im Papierkorb.',
     importFailedLeft: 'Der Import wurde nach {done} von {total} Einträgen abgebrochen, und das Angelegte konnte nicht entfernt werden. Suche „{name}“ und lösche es.',
     importQuota: 'Für diesen Import ist nicht genug Speicherplatz vorhanden.',
@@ -2459,14 +2418,14 @@ const de: typeof en = {
   },
   spaceOffline: {
     title: 'Dieser Bereich ist vorübergehend offline',
-    sub: 'Seine Inhalte sind sicher und unverändert — er lässt sich gerade nur nicht öffnen.',
-    operator: 'Wer diesen Server betreibt, hat ihn vorübergehend offline genommen. Sobald er wieder da ist, ist alles genau so, wie du es verlassen hast.',
+    sub: 'Seine Inhalte sind sicher und unverändert.',
+    operator: 'Wer diesen Server betreibt, hat ihn vorübergehend offline genommen.',
   },
   incompatible: {
     title: 'Diese Seite und dieser Server passen nicht zusammen',
     updateApp: 'Diese Seite ist älter als dieser Server. Lade die Seite neu, um die aktuelle Version zu bekommen und fortzufahren.',
     updateServer: 'Dieser Server ist älter als diese Seite. Die Person, die ihn betreibt, muss den Server aktualisieren, bevor du fortfahren kannst.',
-    hint: 'Mit deinem Konto oder deinen Daten ist nichts falsch — das ist nur eine Versionsprüfung, um Fehler zu vermeiden.',
+    hint: 'Mit deinem Konto oder deinen Daten ist nichts falsch.',
   },
   members: {
     pending: 'Wartet auf jemanden, der den Schlüssel bestätigen kann',
@@ -2513,9 +2472,7 @@ const de: typeof en = {
     },
     compromiseRotationMark: 'Braucht ein neues Schloss',
     compromiseRotationRequeue: 'Neu anstoßen',
-    compromiseRotationRequeueFailed: 'Das hat nicht geklappt. Bitte versuche es erneut.',
     pendingTitle: 'Ausstehende Einladungen',
-    pendingSub: 'Eingeladene Personen, die noch nicht beigetreten sind. Schicke die Einladung erneut oder zieh sie zurück.',
     statusInvited: 'Eingeladen',
     reissue: 'Erneut senden',
     revoke: 'Einladung zurückziehen',
@@ -2574,8 +2531,8 @@ const de: typeof en = {
   leave: {
     title: 'Diesen Bereich verlassen',
     titleGroup: 'Diese Gruppe verlassen',
-    sub: 'Du bist hier dann kein Mitglied mehr. Dein Konto bleibt, und deine anderen Bereiche auch.',
-    subGroup: 'Du bist dann kein Mitglied dieser Gruppe mehr. Dein Konto bleibt, und der Rest dieses Bereichs auch.',
+    sub: 'Dein Konto bleibt, und deine anderen Bereiche auch.',
+    subGroup: 'Dein Konto bleibt, und der Rest dieses Bereichs auch.',
     action: 'Diesen Bereich verlassen',
     actionGroup: 'Diese Gruppe verlassen',
     confirmTitle: 'Diesen Bereich verlassen?',
@@ -2615,7 +2572,7 @@ const de: typeof en = {
     removeConfirmTitle: 'Icon entfernen',
     removeConfirm: 'Icon dieses Bereichs entfernen? Für alle erscheint dann wieder der Anfangsbuchstabe.',
     dialogTitle: 'Bereichs-Icon',
-    dialogIntro: 'Wähle ein quadratisches Bild.',
+    dialogIntro: 'Wähle ein Bild für diesen Bereich und lege den Ausschnitt fest. Nur Mitglieder dieses Bereichs sehen es.',
     upload: 'Bild wählen',
     save: 'Icon speichern',
     saved: 'Icon aktualisiert.',
@@ -2882,9 +2839,9 @@ const de: typeof en = {
     revokeSelf: 'Hier abmelden',
     revokeOthers: 'Überall sonst abmelden',
     revokeConfirmTitle: 'Dieses Gerät abmelden',
-    revokeConfirm: 'Dieses Gerät abmelden? Es muss sich danach neu anmelden — und wenn es angemeldet bleiben sollte, verliert es beim nächsten Start seinen gespeicherten Schlüssel und braucht dann dein Passwort UND deinen Secret Key.',
+    revokeConfirm: 'Dieses Gerät abmelden? Wenn es angemeldet bleiben sollte, verliert es beim nächsten Start seinen gespeicherten Schlüssel und braucht dann dein Passwort UND deinen Secret Key.',
     revokeSelfConfirmTitle: 'Hier abmelden',
-    revokeSelfConfirm: 'Das ist das Gerät, das du gerade benutzt. Beim Abmelden landest du wieder auf der Anmeldeseite.',
+    revokeSelfConfirm: 'Das ist das Gerät, das du gerade benutzt.',
     revokeOthersConfirmTitle: 'Überall sonst abmelden',
     revokeOthersConfirm: 'Alle anderen Geräte abmelden? Hier bleibst du angemeldet. Jedes davon, das angemeldet bleiben sollte, verliert beim nächsten Start seinen gespeicherten Schlüssel und braucht dann dein Passwort UND deinen Secret Key.',
     revoked: 'Das Gerät wurde abgemeldet.',
@@ -2916,7 +2873,7 @@ const de: typeof en = {
     keyRemoveFailed: 'Der gespeicherte Schlüssel konnte nicht entfernt werden. Bitte versuche es erneut.',
     removeOtherKeys: 'Alle gespeicherten Schlüssel außer dem dieses Geräts entfernen',
     removeOtherKeysConfirmTitle: 'Andere gespeicherte Schlüssel entfernen',
-    removeOtherKeysConfirm: 'Alle gespeicherten Schlüssel außer dem dieses Geräts entfernen? Jedes deiner anderen Geräte braucht danach wieder dein Passwort UND deinen Secret Key — halte dein Notfall-Kit bereit. Dieses Gerät behält seinen eigenen gespeicherten Schlüssel.',
+    removeOtherKeysConfirm: 'Alle gespeicherten Schlüssel außer dem dieses Geräts entfernen? Jedes deiner anderen Geräte braucht danach wieder dein Passwort UND deinen Secret Key — halte dein Notfall-Kit bereit.',
     otherKeysRemoved: 'Alle gespeicherten Schlüssel außer dem dieses Geräts wurden entfernt.',
     savedKeysHint: 'Einen gespeicherten Schlüssel zu entfernen entzieht dem Gerät, was der Server für es aufbewahrt hat; auf das Gerät selbst greift es nie durch.',
     lockedEntry: 'Ich habe meinen Secret Key nicht dabei',
@@ -2944,9 +2901,9 @@ const de: typeof en = {
     scanCodePrompt: 'Tippe diese Zahl am anderen Gerät ein. Gib sie niemandem durch — seriös fragt danach niemand.',
     scanWaiting: 'Warten darauf, dass das andere Gerät sie zurückschickt…',
     scanRefused: 'Die Zahl kam falsch zurück — es wurde nichts weitergegeben.',
-    scanRefusedHint: 'Entweder wurde sie vertippt, oder es hat etwas anderes geantwortet als das Gerät vor dir. Es wurde nichts freigegeben und dieser Code ist verbraucht. Fang am anderen Gerät neu an und scanne dann den neuen Code.',
+    scanRefusedHint: 'Entweder wurde sie vertippt, oder es hat etwas anderes geantwortet als das Gerät vor dir. Dieser Code ist verbraucht. Fang am anderen Gerät neu an und scanne dann den neuen Code.',
     answerRefused: 'Geantwortet hat etwas anderes als das Gerät, das diesen Code gescannt hat — es wurde nichts weitergegeben.',
-    answerRefusedHint: 'Es wurde nichts freigegeben und dieser Code ist verbraucht. Fang neu an und scanne den neuen Code mit dem Gerät, das du hinzufügen möchtest.',
+    answerRefusedHint: 'Dieser Code ist verbraucht. Fang neu an und scanne den neuen Code mit dem Gerät, das du hinzufügen möchtest.',
     scanProven: 'Das ist das richtige Gerät. Gib ihm einen Namen und bestätige, um Zugriff zu geben.',
     scanHint: 'Scanne das mit dem Gerät, das du hinzufügen möchtest. Der Code gilt etwa zehn Minuten.',
     waiting: 'Warten auf dein anderes Gerät…',
@@ -3011,7 +2968,6 @@ const de: typeof en = {
     consentGroupAddHint: 'Ist das an, wird das Hinzufügen zu einer Gruppe zu einer Einladung, die du annimmst oder ablehnst — nichts erreicht dich, bevor du zustimmst. Gilt in jedem Bereich, zu dem du gehörst.',
     consentRequiredHere: 'Dieser Bereich fragt alle, bevor sie zu einer Gruppe hinzugefügt werden, egal was diese Einstellung sagt.',
     save: 'Profil speichern',
-    saved: 'Profil aktualisiert.',
     saveFailed: 'Profil konnte nicht gespeichert werden. Bitte erneut versuchen.',
   },
   profilePicture: {
@@ -3129,7 +3085,7 @@ const de: typeof en = {
     pdfHelp: 'Hilfe: {url}',
     pdfHelpUrl: 'https://veyq.app/de/account/forgot-password/',
     layoutNews: {
-      2: 'Im neuen Kit steht bei deinem Secret Key „9 Blöcke in 3 Zeilen“, damit niemand nur die erste Zeile eintippt.',
+      '2': 'Im neuen Kit steht bei deinem Secret Key „9 Blöcke in 3 Zeilen“, damit niemand nur die erste Zeile eintippt.',
     },
     status: {
       title: 'Notfall-Kit',
@@ -3190,7 +3146,7 @@ const de: typeof en = {
     done: 'Fertig. Melde dich mit deinem neuen Passwort an.',
     forAccount: 'Dieser Link gehört zu {email}.',
     linkSpent:
-      'Dieser Link funktioniert nicht mehr — er ist abgelaufen oder wurde schon benutzt. Hast du dein Passwort gerade zurückgesetzt, melde dich einfach an. Sonst fordere einen neuen Link an.',
+      'Dieser Link funktioniert nicht mehr — er ist abgelaufen oder wurde schon benutzt. Hast du dein Passwort gerade zurückgesetzt, melde dich an. Sonst fordere einen neuen Link an.',
     keyFailed:
       'Mit diesem Secret Key ließ sich dein Konto nicht öffnen. Prüfe ihn und versuch es nochmal — der Link gilt weiter.',
     proofFailed: 'Das Zurücksetzen wurde abgelehnt. Fang mit einem neuen Link noch einmal an.',
@@ -3720,11 +3676,6 @@ const de: typeof en = {
     sent: 'Deine Meldung ist eingegangen.',
     receipt: 'Aktenzeichen {reference}, eingegangen am {time}. Bewahre es auf, wenn du dich auf diese Meldung beziehen willst.',
     close: 'Schließen',
-    failed: 'Die Meldung konnte nicht gesendet werden. Versuch es noch einmal.',
-    tooManyOpen: 'Du hast zu viele Meldungen, über die noch nicht entschieden ist. Warte, bis einige entschieden sind.',
-    rateLimited: 'Zu viele Meldungen in kurzer Zeit. Versuch es später noch einmal.',
-    unavailable: 'Etwas von dem, was du ausgewählt hast, lässt sich hier nicht mehr lesen und darum nicht melden. Lade die Seite neu.',
-    notFound: 'Etwas von dem, was du ausgewählt hast, ist nicht mehr da. Lade die Seite neu.',
   },
   // who runs this instance (core/operator/OperatorIdentification.vue; ADR 0035 decision 7), on the login and share pages
   operatorDetails: {
@@ -3748,6 +3699,14 @@ const de: typeof en = {
     security: 'Wieso ist veyq sicher?',
     donate: 'Spenden',
   },
+  // the *Open in the app* banner (core/openInApp/, ADR 0150 § O2): a `veyq:` link that opens the installed veyq app
+  openInApp: {
+    label: 'veyq-App',
+    open: 'In der veyq-App öffnen',
+    copyAndOpen: 'Link kopieren und App öffnen',
+    line: 'Für die installierte veyq-App',
+    dismiss: 'Schließen und nicht mehr anzeigen',
+  },
   operatorTerms: {
     title: 'Bedingungen dieses Servers',
     intro: 'Dieser Abschnitt gilt für jeden Bereich auf diesem Server. Ein Bereich kann eigene Nutzungsbedingungen ergänzen; die siehst du, wenn du ihm beitrittst oder einen seiner Links öffnest.',
@@ -3768,6 +3727,7 @@ const de: typeof en = {
     submit: 'Anmelden',
     submitting: 'Wird angemeldet…',
     failed: 'Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort.',
+    rateLimited: 'Zu viele Anmeldeversuche. Bitte warte eine Minute.',
     rememberMe: 'Auf diesem Gerät angemeldet bleiben',
     rememberMeHint:
       'An öffnet dieses Gerät beim nächsten Mal direkt deine Erinnerungen — nach dem Abmelden fragt es aber wieder nach deinem Secret Key; aus brauchst du nächstes Mal nur dein Passwort.',
@@ -3826,8 +3786,8 @@ const de: typeof en = {
     insertTemplate: 'Vorlage einfügen',
     insertTemplateAsk: '{lang} mit der Startvorlage füllen? Sie ist ein Entwurf — passe sie vor dem Speichern an.',
     insertTemplateOverwriteAsk: 'Die Bedingungen auf {lang} durch die Startvorlage ersetzen? Was dort jetzt steht, geht verloren.',
-    removeLangAsk: 'Die Bedingungen auf {lang} entfernen? Mit dem Speichern sind sie aus diesem Bereich verschwunden, und weil sich die Bedingungen geändert haben, werden alle Mitglieder erneut um Zustimmung gebeten.',
-    blankLocaleWarning: 'Noch ohne Text: {langs}. Eine Sprache ohne Inhalt wird nicht gespeichert — nach dem Neuladen ist sie wieder weg.',
+    removeLangAsk: 'Die Bedingungen auf {lang} entfernen? Mit dem Speichern werden alle Mitglieder erneut um Zustimmung gebeten.',
+    blankLocaleWarning: 'Noch ohne Text: {langs}. Eine Sprache ohne Inhalt wird nicht gespeichert.',
     preview: 'Vorschau',
     noneSet: 'Es wurden noch keine Bedingungen festgelegt.',
     save: 'Bedingungen speichern',
@@ -3862,7 +3822,7 @@ const de: typeof en = {
     username: 'Benutzername',
     password: 'Passwort',
     passwordHint: 'Wird nach dem Speichern nicht wieder angezeigt.',
-    passwordSetHint: 'Ein Passwort ist gespeichert — leer lassen, um es zu behalten, oder ein neues eingeben, um es zu ersetzen.',
+    passwordSetHint: 'Ein Passwort ist gespeichert — leer lassen, um es zu behalten.',
     passwordKeepPlaceholder: '•••••••• (unverändert)',
     tls: 'STARTTLS verwenden',
     tlsHint: 'Die Verbindung zu deinem SMTP-Server verschlüsseln (empfohlen).',
@@ -4044,7 +4004,7 @@ const de: typeof en = {
   },
   invitations: {
     title: 'Gruppeneinladungen',
-    sub: 'Gruppen, zu denen du eingeladen wurdest. Nimm an, um Zugang zu erhalten, oder lehne ab — nichts erreicht dich, bevor du annimmst.',
+    sub: 'Bis du annimmst, erreicht dich nichts aus einer Gruppe.',
     loading: 'Deine Einladungen werden geladen…',
     loadFailed: 'Deine Einladungen konnten nicht geladen werden.',
     empty: 'Keine offenen Einladungen.',
@@ -4158,10 +4118,7 @@ const de: typeof en = {
     favoriteFailed: 'Der Favorit konnte nicht gespeichert werden. Versuche es noch einmal.',
     rename: 'Umbenennen',
     delete: 'Löschen',
-    slugTaken: 'Hier gibt es bereits etwas mit ähnlichem Namen.',
-    nameTakenBy: 'Hier gibt es schon {kind} namens „{name}“. Wähle einen anderen Namen.',
     aFolder: 'einen Ordner',
-    anItem: 'einen Eintrag',
     aBookmark: 'ein Lesezeichen',
     // Ein Lesezeichen eines Links, den jemand geschickt hat (ADR 0120): es öffnet und meldet dort, wo die Freigabe liegt.
     bookmark: {
@@ -4216,24 +4173,16 @@ const de: typeof en = {
     tabAll: 'Alle',
     groupFolders: 'Ordner',
     groupContents: 'Inhalte',
-    illegalStructure: 'Das ist hier nicht erlaubt.',
-    saveFailed: 'Das hat nicht geklappt. Bitte versuche es erneut.',
     deleteFolderTitle: 'Ordner löschen',
-    deleteFolderCopy: '„{name}“ und alles darin kommen in den Papierkorb. Dort lässt sich alles wiederherstellen, bis es endgültig entfernt wird.',
-    deleteCopy: '„{name}“ kommt in den Papierkorb. Dort lässt es sich wiederherstellen, bis es endgültig entfernt wird.',
+    deleteFolderCopy: '„{name}“ und alles darin kommen in den Papierkorb.',
+    deleteCopy: '„{name}“ kommt in den Papierkorb.',
     deleteMany: {
       title: '{count} Eintrag löschen | {count} Einträge löschen',
-      copy: '{count} ausgewählter Eintrag kommt mit allem, was darin liegt, in den Papierkorb. Die Auswahl umfasst {kinds}. Dort lässt sich der Eintrag wiederherstellen, bis er endgültig entfernt wird. | {count} ausgewählte Einträge kommen mit allem, was darin liegt, in den Papierkorb. Die Auswahl umfasst {kinds}. Dort lässt sich alles wiederherstellen, bis es endgültig entfernt wird.',
-      moved: '{count} Eintrag liegt jetzt im Papierkorb. | {count} Einträge liegen jetzt im Papierkorb.',
+      copy: '{count} ausgewählter Eintrag kommt mit allem, was darin liegt, in den Papierkorb. Die Auswahl umfasst {kinds}. | {count} ausgewählte Einträge kommen mit allem, was darin liegt, in den Papierkorb. Die Auswahl umfasst {kinds}.',
       noneDeleted: 'Nichts wurde gelöscht.',
       notDeleted: 'Nicht gelöscht:',
       reason: '„{name}“: {reason}',
       quoted: '„{name}“',
-      refused: {
-        gone: 'Es ist nicht mehr da.',
-        scope_deleting: 'Dieser Bereich wird gelöscht.',
-        failed: 'Das Löschen hat nicht geklappt. Bitte versuche es erneut.',
-      },
       undoFailed: 'Konnte nicht wiederhergestellt werden: {names}. Du kannst sie aus dem Papierkorb wiederherstellen.',
     },
     select: {
@@ -4257,24 +4206,14 @@ const de: typeof en = {
       submit: 'Hierher kopieren',
       preparing: 'Sammle, was darin ist …',
       summary: '{nodes} Eintrag, {size}, wird nach „{target}“ kopiert. | {nodes} Einträge, {size}, werden nach „{target}“ kopiert.',
-      nothing: 'Hier kann diese Version von veyq nichts kopieren.',
       walkFailed: 'Was darin ist, ließ sich nicht lesen. Nichts wurde kopiert.',
       leftOut: 'Ausgelassen, weil diese Version sie nicht kopieren kann:',
-      leftOutLine: '„{name}“: {reason}',
-      reason: {
-        unsupported_kind: 'nicht unterstützt',
-        nothing_to_export: 'nichts darin',
-        unknown_application: 'nicht unterstützt',
-        newer_content: 'nicht unterstützt',
-        not_copyable: 'lässt sich noch nicht kopieren',
-      },
       losses: 'Was nicht mitkommt:',
       lossAlways: 'Freigaben, Favoriten, der Papierkorb und die ursprünglichen Hochladezeiten. Die Kopie gehört dir.',
-      lossFolderCover: 'Das Titelbild eines Ordners.',
+      lossFolderCover: 'Das Cover eines Ordners.',
       notice: 'Alles wird auf diesem Gerät kopiert und neu gespeichert: Ein großer Ordner braucht so lange wie sein Hochladen und belegt seinen Platz doppelt.',
       noRoom: 'Für diese Kopie ist nicht genug Speicherplatz frei ({size}). Schaffe Platz oder frag, wer deinen Bereich betreibt.',
       copying: 'Kopiere … {done} von {total} Einträgen',
-      copied: '„{name}“ nach „{to}“ kopiert.',
       copiedLeftOut: 'Ausgelassen: {names}.',
       failed: 'Das Kopieren hat nach {done} von {total} Einträgen aufgehört. Was schon angelegt war, liegt jetzt im Papierkorb.',
       failedLeft: 'Das Kopieren hat nach {done} von {total} Einträgen aufgehört, und was schon angelegt war, ließ sich nicht entfernen. Sieh in „{to}“ nach und lösche es.',
@@ -4288,7 +4227,6 @@ const de: typeof en = {
       many: {
         title: '{count} Eintrag kopieren | {count} Einträge kopieren',
         hint: 'Öffne den Ort, an den die Kopien sollen, und wähle „Hierher kopieren“. Alles darin wird mitkopiert.',
-        copied: '{count} nach „{to}“ kopiert.',
         here: {
           self: '„{name}“ kann nicht in sich selbst kopiert werden.',
           inside: '„{name}“ kann nicht in etwas kopiert werden, das darin liegt.',
@@ -4316,7 +4254,6 @@ const de: typeof en = {
         identityFolder: 'In den Ordner einer Person lässt sich nichts verschieben.',
         kind: 'Dieser Ort kann es nicht aufnehmen.',
       },
-      moved: '„{name}“ nach „{to}“ verschoben.',
       undoFailed: '„{name}“ konnte nicht zurückverschoben werden. Bitte verschiebe es selbst.',
       nameTakenThere: 'Dort gibt es schon {kind} namens „{name}“. Benenne zuerst eines davon um oder wähle einen anderen Ort.',
       many: {
@@ -4330,7 +4267,6 @@ const de: typeof en = {
           identityFolder: 'In den Ordner einer Person lässt sich nichts verschieben.',
           kind: 'Dieser Ort kann „{name}“ nicht aufnehmen.',
         },
-        moved: '{count} nach „{to}“ verschoben.',
         noneMoved: 'Nichts wurde verschoben.',
         notMoved: 'Nicht verschoben:',
         reason: '„{name}“: {reason}',
@@ -4342,47 +4278,34 @@ const de: typeof en = {
       identityConfirm: '„{name}“ wird ein gewöhnlicher Ordner: Die Person, die ihn eingeworfen hat, kann nichts mehr hinzufügen, und er lässt sich nicht zurück in den Briefkasten verschieben. Alles darin bleibt für dich lesbar.',
       identityAccept: 'Herausverschieben',
       refused: {
-        slug_taken: 'Dort gibt es bereits etwas mit diesem Namen. Benenne es zuerst um oder wähle einen anderen Ort.',
-        illegal_structure: 'Dort kann es nicht hin: Dieser Ort nimmt so etwas nicht auf.',
         illegal_scope: 'Dieser Link erlaubt es nicht, es dorthin zu verschieben.',
-        stale_placement: 'Jemand anderes hat es gleichzeitig verschoben oder umbenannt. Die Ansicht wurde neu geladen – bitte versuche es erneut.',
         stale_epoch: 'Die Schlüssel des Bereichs wurden inzwischen erneuert. Lade die Seite neu und versuche es erneut.',
-        node_rekey_pending: 'Das neue Schloss des Bereichs wird noch eingebaut. Versuch es gleich noch einmal.',
         share_not_contributable: 'Mit diesem Link lässt sich nichts mehr ändern.',
-        gone: 'Es oder der gewählte Ort ist nicht mehr da.',
         rate_limited: 'Zu viele Änderungen auf einmal. Bitte warte kurz und versuche es erneut.',
-        scope_deleting: 'Dieser Bereich wird gelöscht; nichts kann verschoben werden.',
-        failed: 'Das Verschieben hat nicht geklappt. Bitte versuche es erneut.',
       },
     },
     trash: {
       title: 'Papierkorb',
       open: 'Papierkorb',
-      hint: 'Gelöschte Einträge warten hier — mit allem, was darin ist — bis zum angezeigten Datum. Stellst du etwas wieder her, kommt es vollständig zurück.',
       empty: 'Der Papierkorb ist leer.',
       loadFailed: 'Der Papierkorb konnte nicht geöffnet werden. Bitte erneut versuchen.',
       restore: 'Wiederherstellen',
       restoreFailed: 'Konnte nicht wiederhergestellt werden. Bitte erneut versuchen.',
-      moved: '„{name}“ liegt jetzt im Papierkorb.',
-      undoFailed: '„{name}“ konnte nicht wiederhergestellt werden. Du kannst es aus dem Papierkorb wiederherstellen.',
       deletedOn: 'Gelöscht am {day}',
       purgeOn: 'endgültig entfernt am {day}',
       retryName: 'Neuer Name',
       purge: 'Endgültig löschen',
       purgeConfirmTitle: 'Endgültig löschen?',
-      purgeConfirm: '„{name}“ wird mit allem, was darin ist, jetzt endgültig gelöscht. Das lässt sich nicht rückgängig machen.',
+      purgeConfirm: '„{name}“ wird mit allem, was darin ist, endgültig gelöscht.',
       purgeFailed: 'Konnte nicht endgültig gelöscht werden. Bitte erneut versuchen.',
     },
   },
   upload: {
     title: 'Uploads',
-    active: '{count} aktiv',
     none: 'Keine Uploads',
     cancelAll: 'Alle abbrechen',
     cancel: 'Abbrechen',
     retry: 'Erneut versuchen',
-    status: { queued: 'In Warteschlange', preparing: 'Wird vorbereitet …', uploading: 'Lädt hoch …', done: 'Fertig', failed: 'Fehlgeschlagen', cancelled: 'Abgebrochen' },
-    noSpace: 'Kein Speicherplatz mehr frei. Einträge im Papierkorb belegen weiter Platz, bis sie endgültig entfernt sind.',
     close: 'Schließen',
   },
   share: {
@@ -4393,7 +4316,7 @@ const de: typeof en = {
     chapterIntro: 'Erstelle einen Link, den jede:r im Browser öffnen kann — ohne Konto, ohne Installation. Er kann dieses Kapitel zeigen, zusätzlich Fotos hinzufügen lassen oder nur Fotos einsammeln, ohne etwas zu zeigen. Du kannst ihn jederzeit abschalten.',
     chapterRoleViewerHint: 'Wer den Link hat, kann dieses Kapitel ansehen — schreibgeschützt.',
     chapterRoleUploaderHint: 'Ein Briefkasten: Wer den Link hat, kann Fotos hinzufügen, aber dieses Kapitel und die Beiträge anderer NICHT sehen. Die eigenen Uploads sind nur bis zum nächsten Neuladen sichtbar.',
-    chapterDeleteConfirm: 'Diesen Link endgültig löschen? Er lässt sich danach nie wieder einschalten oder erneuern. Fotos, die Gäste hinzugefügt haben, bleiben in diesem Kapitel.',
+    chapterDeleteConfirm: 'Diesen Link endgültig löschen? Fotos, die Gäste hinzugefügt haben, bleiben in diesem Kapitel.',
     roleLabel: 'Was dürfen andere?',
     roleViewer: 'Nur ansehen',
     roleContributor: 'Ansehen + Fotos hinzufügen',
@@ -4404,7 +4327,7 @@ const de: typeof en = {
     creating: 'Wird erstellt …',
     createFailed: 'Der Link konnte nicht erstellt werden.',
     notePlaceholder: 'Eine Notiz für alle, die den Link öffnen …',
-    noteHint: 'Wird auf der Share-Seite angezeigt — einfache Formatierung (Markdown) ist möglich.',
+    noteHint: 'Einfache Formatierung (Markdown) ist möglich.',
     // cr-0118: Passwortschutz (eine Zugriffsschranke — setzen / ändern / entfernen in-place, gleicher Link)
     noteSection: 'Hinweis',
     noteSectionHint: 'Eine Nachricht für alle, die den Link öffnen.',
@@ -4418,14 +4341,12 @@ const de: typeof en = {
     passwordSectionHint: 'Freigabe nur mit Passwort ab {min} Zeichen öffnen.',
     passwordRequiredByRule: 'Dieser Bereich verlangt für jeden Link ein Passwort.',
     expiryRequiredByRule: 'Dieser Bereich verlangt, dass jeder Link spätestens {days} Tage nach dem Tag endet, an dem er angelegt wird.',
-    requirementRefused: 'Dieser Bereich verlangt jetzt für jeden Link ein Passwort oder ein Enddatum. Ergänze, was fehlt, und versuche es erneut.',
     expirySection: 'Ablaufdatum',
     expirySectionHint: 'Der Link funktioniert nach diesem Datum nicht mehr.',
     expiryLabel: 'Läuft ab am',
     passwordTooShort: 'Mindestens {min} Zeichen.',
     passwordBadge: 'Passwort',
     passwordTitle: 'Diese Freigabe ist passwortgeschützt',
-    passwordIntro: 'Gib das Passwort ein, um sie zu öffnen.',
     passwordLabel: 'Passwort',
     passwordPlaceholder: 'Passwort',
     passwordUnlock: 'Entsperren',
@@ -4447,7 +4368,7 @@ const de: typeof en = {
     reactivate: 'Reaktivieren',
     delete: 'Link löschen',
     deleteTitle: 'Link löschen',
-    deleteConfirm: 'Diesen Link endgültig löschen? Er lässt sich danach nie wieder einschalten oder erneuern. Fotos, die Gäste hinzugefügt haben, bleiben in dieser Erinnerung.',
+    deleteConfirm: 'Diesen Link endgültig löschen? Fotos, die Gäste hinzugefügt haben, bleiben in dieser Erinnerung.',
     offCount: 'Ein abgeschalteter Link | {count} abgeschaltete Links',
     reissue: 'Link erneuern',
     reissueTitle: 'Link erneuern',
@@ -4455,7 +4376,6 @@ const de: typeof en = {
     reissueSubmit: 'Link erneuern',
     reissuing: 'Wird erneuert…',
     reissueFailed: 'Der Link konnte nicht erneuert werden.',
-    reissueAlreadyReplaced: 'Dieser Link wurde bereits erneuert oder gelöscht — die Liste zeigt jetzt die aktuellen Links.',
     reissueRequiredBadge: 'Muss erneuert werden',
     reissueRequiredHint: 'Erstellt, bevor jemand diesen Bereich verlassen oder sein Konto abgesichert hat, oder mit allen Links hier abgeschaltet — er könnte in falschen Händen sein. Erneuere ihn, um diesen Zugang zu beenden.',
     newGuestsRefusedBadge: 'Nimmt keine neuen Gäste auf',
@@ -4485,7 +4405,6 @@ const de: typeof en = {
     },
     roleNeedsReissue: 'Dieser Link wurde erstellt, bevor Gäste nachweisen mussten, dass sie den ganzen Link haben — mit Fotos hinzufügen nähme er deshalb gar keine Gäste auf. Erneuere ihn zuerst; den neuen Link kannst du dann auf „Ansehen + Fotos hinzufügen“ umstellen.',
     disabled: 'Abgeschaltet',
-    closedRekeying: 'Der Link ist abgeschaltet. Was darunter liegt, bekommt ein neues Schloss, damit der alte Link auch künftig nichts mehr öffnet.',
     byMember: 'Von einem anderen Mitglied',
     loadFailed: 'Deine Links konnten nicht geladen werden.',
     pendingDeletion: 'Dieser Bereich wird gelöscht: Seine Links lassen sich ansehen und kopieren, und deine eigenen kannst du noch widerrufen — sonst wird nichts neu erstellt oder geändert.',
@@ -4498,7 +4417,6 @@ const de: typeof en = {
     linkReady: 'Dein Link ist bereit — kopiere ihn:',
     hasNote: 'Hinweis',
     edit: 'Bearbeiten',
-    actionFailed: 'Das hat nicht geklappt — bitte erneut versuchen.',
     // the anonymous /s/ viewer
     loading: 'Link wird geöffnet …',
     unavailable: 'Dieser Link ist nicht verfügbar',
@@ -4527,7 +4445,6 @@ const de: typeof en = {
       copyGuestId: 'Kopieren',
       guestIdCopied: 'Kopiert',
     },
-    nameVisibility: 'Deinen Namen sehen nur die Personen, denen das hier gehört.',
     yourName: 'Dein Name',
     yourNamePlaceholder: 'z. B. Oma',
     join: 'Weiter',
@@ -4535,7 +4452,7 @@ const de: typeof en = {
     addPhotos: 'Fotos hinzufügen',
     // uploader drop-box (cr-0102, ADR 0031) — schreibgeschützt für andere, eigene Ansicht nur diese Sitzung
     uploaderBadge: 'Nur Fotos hinzufügen · sichtbar in dieser Sitzung',
-    uploaderIntro: 'Du kannst hier eigene Fotos hinzufügen. Was schon hier ist und was andere hinzugefügt haben, siehst du nicht. Sag uns zuerst deinen Namen.',
+    uploaderIntro: 'Du kannst hier eigene Fotos hinzufügen. Was schon hier ist und was andere hinzugefügt haben, siehst du nicht.',
     uploaderEphemeralWarning: 'Die Fotos, die du hinzufügst, sind für dich nur hier sichtbar — bis du die Seite neu lädst oder verlässt. Danach sind sie aus deiner Ansicht verschwunden (aber für die Person gespeichert, der die Erinnerung gehört).',
     uploaderSessionNote: 'Diese Fotos sind nur für dich sichtbar und nur in dieser Sitzung — ein Neuladen entfernt sie aus der Ansicht. Solange sie angezeigt werden, kannst du eigene hier löschen.',
     uploaderEmpty: 'Keine Fotos in dieser Sitzung. Hinzugefügte Fotos erscheinen hier und bleiben bis zum Neuladen sichtbar — danach sind sie aus deiner Ansicht verschwunden, aber für die Person gespeichert, der die Erinnerung gehört.',
@@ -4552,7 +4469,7 @@ const de: typeof en = {
       uploadNamePlaceholder: 'Name — Gäste mit dem Link sehen ihn',
       roleViewerHint: 'Wer den Link hat, kann diesen Ordner mit allem darin ansehen — schreibgeschützt.',
       roleContributorHint: 'Wer den Link hat, kann ansehen, Ordner und Inhalte hinzufügen, darin verschieben und Dateien hochladen — auch über jede Datei, die schon darin liegt, deine eingeschlossen. Eine ersetzte Datei lässt sich nicht zurückholen: Es gibt keinen Versionsverlauf.',
-      deleteConfirm: 'Diesen Link endgültig löschen? Er lässt sich danach nie wieder einschalten oder erneuern. Was Gäste angelegt haben, bleibt in diesem Ordner.',
+      deleteConfirm: 'Diesen Link endgültig löschen? Was Gäste angelegt haben, bleibt in diesem Ordner.',
       reissueWarning: 'Dadurch entsteht ein neuer Link, und der alte wird gelöscht. Gib den neuen Link weiter.',
       nameTaken: 'Hier gibt es schon „{name}“. Wähle einen anderen Namen.',
       nameTakenHere: 'Dieser Name ist hier schon vergeben. Wähle einen anderen.',
@@ -4620,7 +4537,9 @@ export const i18n = createI18n({
   legacy: false,
   locale: effectiveLocale(localePref.value),
   fallbackLocale: 'en',
-  messages: { en, de },
+  // `words` is core's namespace like any other here: an application's catalog cannot take it (addApplicationMessages).
+  // Its arguments are positional — `t('words.move_moved', [name, place])` — as the apps' `{1}`, `{2}` are.
+  messages: { en: { ...en, words: words.en }, de: { ...de, words: words.de } },
 })
 
 /** An application's message catalog: its own top-level namespaces, in every supported locale. */

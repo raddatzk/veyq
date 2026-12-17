@@ -7,15 +7,22 @@
 // refused restore is named with its reason, as the organizer's delete and Undo name theirs (inbox #427, #429, #432).
 // Its thumbnails go through the gallery's own pipeline (`useThumbnailPipeline`, ADR 0105 decision 2): read for the tiles
 // its windowed grid announces, nearest first, through the same read scheduler — never every one of a long trash at once.
+// Every tile says the day the retention erases it (its `purgeAfter`, the server's window — never a number of days in the
+// words, ADR 0163 decision 5). A medium with no picture of its own — a GPX track, a music track, which the server cannot
+// tell apart (their type is sealed) — is its kind's glyph with its sealed name, never "Open item N" (ADR 0163
+// decision 3, as the core's `MediaTrash.Row`). A refused purge is named with its reason as a refused restore is.
 import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type VeyqMenu from '../../shared/ui/VeyqMenu.vue'
 import type { VeyqMenuItem } from '../../shared/ui/menu'
 import { hasDerivatives, type MediaItem } from './media'
-import { openListing, openedMeta } from './openedListing'
+import { openListing, openedBlobMeta, openedMeta } from './openedListing'
+import { isAudioMeta, musicTrackTitle } from './music/audio'
+import { isTrackMeta, trackName } from './track/gpx'
+import { trackLabelOf } from './track/trackLabel'
 import type { MemorySource } from './source'
 import { galleryDisplayAspectRatio } from './mediaGridLayout'
-import { refusalsByReason, sealedMediaName } from './mediaRefusal'
+import { MEDIA_REFUSAL_TEXT, refusalsByReason } from './mediaRefusal'
 import { useThumbnailPipeline } from './useThumbnailPipeline'
 import { useToast } from '../../shared/state/useToast'
 import type { TreeNode } from '../../core/node/tree'
@@ -31,6 +38,19 @@ export interface MediaTrashContext {
   memoryKey: () => Uint8Array | null
   reloadGallery: () => void
   liftTombstone: (mediaId: string) => void
+}
+
+/** What a trashed medium is, for its tile: a picture of its own (a photo, a video, any other file), or a GPX track or a
+ *  music track, drawn as its kind's glyph. */
+export type TrashedKind = 'picture' | 'track' | 'music'
+
+/** A trashed medium's tile, as the tab draws it: its kind, its sealed name (null where none was sealed) and what it is
+ *  called (that name, else its place in the grid for a picture, else its kind's word), and the day it is erased. */
+export interface TrashedTile {
+  kind: TrashedKind
+  name: string | null
+  label: string
+  purgeAfter: Date | null
 }
 
 export function useMediaTrash(ctx: MediaTrashContext) {
@@ -74,17 +94,35 @@ export function useMediaTrash(ctx: MediaTrashContext) {
     ctx.reloadGallery()
     const refused = await refusalsByReason(results, names)
     for (const [why, refusedNames] of refused) {
-      toast.error(t('memory.buckets.restoreRefused', { names: refusedNames.join(', '), reason: t(`memory.buckets.deleteRefusedReason.${why}`) }))
+      toast.error(t('memory.buckets.restoreRefused', { names: refusedNames.join(', '), reason: t(MEDIA_REFUSAL_TEXT[why]) }))
     }
     if (refused.size) void loadTrash() // resync the tab, as a refused purge does
   }
 
-  /** A trashed medium's name for a refusal: the file name sealed in its original's blob meta, else its place in the
-   *  trash grid (the organizer's wording, `memory.buckets.unnamedMedia`). */
+  /** A trashed medium's name for a refusal: what its tile is called ({@link tileOf}) — by the name it had in the tab. */
   function trashedNameOf(mediaId: string): string {
     const at = trashedItems.value.findIndex((it) => it.mediaId === mediaId)
-    const item = at >= 0 ? trashedItems.value[at] : undefined
-    return sealedMediaName(ctx.scopeId(), ctx.memoryKey(), item) || t('memory.buckets.unnamedMedia', { n: at >= 0 ? at + 1 : 1 })
+    return at >= 0 ? tileOf(trashedItems.value[at]!, at).label : t('memory.buckets.unnamedMedia', { n: 1 })
+  }
+
+  /**
+   * A trashed medium's tile at [index] in the grid: a GPX track (its own name, else its file's without `.gpx`, as the
+   * Map tab lists it) or a music track (its title, as the Music tab lists it) by its kind's glyph; anything else by its
+   * picture, named by its sealed file name, else by its place (the organizer's `memory.buckets.unnamedMedia`). A medium
+   * whose meta does not open is a picture: its tile is then the gallery's file or error tile, as before.
+   */
+  function tileOf(item: MediaItem, index: number): TrashedTile {
+    const key = ctx.memoryKey()
+    const blobMeta = key ? openedBlobMeta(ctx.scopeId(), key, item) : null
+    const fileName = typeof blobMeta?.name === 'string' && blobMeta.name.trim() ? blobMeta.name.trim() : undefined
+    const purgeAfter = item.purgeAfter ?? null
+    if (isTrackMeta(blobMeta) || isAudioMeta(blobMeta)) {
+      const track = isTrackMeta(blobMeta)
+      const listed = key ? openedMeta(ctx.scopeId(), key, item) : null
+      const name = track ? (trackLabelOf(listed).name ?? trackName(null, fileName)) : musicTrackTitle(listed, fileName)
+      return { kind: track ? 'track' : 'music', name, label: name ?? t(track ? 'memory.trash.kindTrack' : 'memory.trash.kindMusic'), purgeAfter }
+    }
+    return { kind: 'picture', name: fileName ?? null, label: fileName ?? t('memory.buckets.unnamedMedia', { n: index + 1 }), purgeAfter }
   }
 
   /** Drop a media from the Trash tab locally (revoke its thumb + deselect) — the optimistic half of restore/purge. */
@@ -134,7 +172,7 @@ export function useMediaTrash(ctx: MediaTrashContext) {
   const trashLayoutItems = computed(() =>
     trashedItems.value.map((m, index) => {
       const dims = ctx.memoryKey() ? openedMeta(ctx.scopeId(), ctx.memoryKey()!, m) : null
-      return { id: m.mediaId, aspectRatio: galleryDisplayAspectRatio(dims?.w, dims?.h), media: m, index }
+      return { id: m.mediaId, aspectRatio: galleryDisplayAspectRatio(dims?.w, dims?.h), media: m, index, tile: tileOf(m, index) }
     }),
   )
 
@@ -185,8 +223,10 @@ export function useMediaTrash(ctx: MediaTrashContext) {
     requestPurge([...selectedTrash.value])
   }
 
-  /** Permanently delete the confirmed ids now (cr-0111): optimistic drop from the tab, then the hard-delete purge.
-   *  Busy while the round-trip runs (cr-0154) — the confirm dialog shows progress and gates cancel/close on it. */
+  /** Permanently delete the confirmed ids now (cr-0111): optimistic drop from the tab, then the hard-delete purge, one
+   *  call each (a refusal does not stop the rest). Every refused purge is named — by the name it had in the tab — with its
+   *  reason, one error per reason, as a refused restore is (uc.memory.delete-media E7), and the tab re-lists. Busy while
+   *  the round-trip runs (cr-0154) — the confirm dialog shows progress and gates cancel/close on it. */
   const purgeBusy = ref(false)
   async function confirmPurge() {
     const ids = purgeConfirm.value?.ids ?? []
@@ -197,9 +237,14 @@ export function useMediaTrash(ctx: MediaTrashContext) {
     }
     purgeBusy.value = true
     try {
+      const names = ids.map(trashedNameOf) // before the drop: a name by its place needs the tab as it was
       ids.forEach(dropFromTrash)
       const results = await Promise.allSettled(ids.map((id) => trash.purge(id)))
-      if (results.some((r) => r.status === 'rejected')) void loadTrash() // resync the tab on any failure
+      const refused = await refusalsByReason(results, names)
+      for (const [why, refusedNames] of refused) {
+        toast.error(t('memory.trash.purgeRefused', { names: refusedNames.join(', '), reason: t(MEDIA_REFUSAL_TEXT[why]) }))
+      }
+      if (refused.size) void loadTrash() // resync the tab on any failure
     } finally {
       purgeBusy.value = false
       purgeConfirm.value = null

@@ -50,6 +50,10 @@ concurrency:
 env:
   HELM_VERSION: v4.3.2
   HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+  # oras, the desktop apps' packages' OCI client (ADR 0139 decision 10): archive.yml's pin, which
+  # validate_release_identity.py holds equal in every workflow that installs it (`pin_follow.py oras` rewrites them all).
+  ORAS_VERSION: v1.4.0
+  ORAS_SHA256: d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1
 
 # Least-privilege default; each job widens only what it needs (see per-job permissions blocks).
 permissions:
@@ -158,9 +162,19 @@ jobs:
           pattern: lane-result-*
           path: ${{ runner.temp }}/lane-results
 
+      # The desktop apps' packages that run's `apps-stage` pushed (ADR 0139 decision 10): one file per platform holding
+      # its digest, from THAT run like the images' — never the staging tags, which a later push of the commit could move.
+      - name: Fetch the app packages' digests the Checks run staged
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          run-id: ${{ needs.checks-run.outputs.run_id }}
+          github-token: ${{ github.token }}
+          name: app-digests
+          path: ${{ runner.temp }}/app-digests
+
       # The bytes to be named are the ones that run tested: a digest of every image and architecture, every lane record
-      # naming exactly those, and every `build-<commit>-<arch>` staging tag still on its digest (scripts/snapshot.py
-      # staged, before this job's first write).
+      # naming exactly those, and every `build-<commit>-<arch>` staging tag still on its digest — and the same of every
+      # app package's `build-<commit>-<platform>` (scripts/snapshot.py staged, before this job's first write).
       - name: Refuse bytes the Checks run did not stage and test
         id: assert-staged
         env:
@@ -171,7 +185,7 @@ jobs:
           python3 -m venv "${RUNNER_TEMP}/snapshot-venv"
           "${RUNNER_TEMP}/snapshot-venv/bin/pip" install --quiet --require-hashes --only-binary :all: -r scripts/requirements-release.txt
           "${RUNNER_TEMP}/snapshot-venv/bin/python" scripts/snapshot.py staged --registry "$REGISTRY" --commit "$COMMIT" \
-            --digests "${RUNNER_TEMP}/digests" --results "${RUNNER_TEMP}/lane-results"
+            --digests "${RUNNER_TEMP}/digests" --results "${RUNNER_TEMP}/lane-results" --apps "${RUNNER_TEMP}/app-digests"
 
       # The pinned Helm (workflow-level env above): verified against the pin BEFORE it is extracted, so a
       # tarball that does not match never runs. The same step installs it in checks.yml's `chart` and here.
@@ -209,7 +223,7 @@ jobs:
           set -euo pipefail
           python3 scripts/snapshot.py check-unpublished --registry "$REGISTRY" --version "$VERSION" \
             --commit "$COMMIT" --digests "${RUNNER_TEMP}/digests" \
-            --image veyq --image veyq-admin --image veyq-tools --chart charts/veyq
+            --image veyq --image veyq-admin --image veyq-tools --chart charts/veyq --apps "${RUNNER_TEMP}/app-digests"
 
       # One predicate per lane and architecture, refused unless every leg of the matrix left a green record, with one
       # asset set across all of them (ADR 0091 decision 5). Its `--arch` and `--shard` are the lane's matrix's — lane
@@ -317,6 +331,51 @@ jobs:
           echo "Signing ${CHART}@${DIGEST}"
           cosign sign --yes "${CHART}@${DIGEST}"
 
+      # ORAS, the OCI project's own client (ADR 0139 decision 10), at the workflow's pin above, checked against its
+      # SHA-256 before it runs.
+      - name: Install ORAS
+        run: |
+          set -euo pipefail
+          tarball="oras_${ORAS_VERSION#v}_linux_amd64.tar.gz"
+          curl -fsSL -o "${RUNNER_TEMP}/${tarball}" "https://github.com/oras-project/oras/releases/download/${ORAS_VERSION}/${tarball}"
+          echo "${ORAS_SHA256}  ${RUNNER_TEMP}/${tarball}" | sha256sum -c -
+          mkdir -p "${RUNNER_TEMP}/oras"
+          tar -xzf "${RUNNER_TEMP}/${tarball}" -C "${RUNNER_TEMP}/oras" oras
+          "${RUNNER_TEMP}/oras/oras" version
+
+      # The desktop apps' packages get the snapshot's names on exactly the artifacts `apps-stage` pushed and the step
+      # above held to the staging tags: `<version>-SNAPSHOT-<platform>` and `sha-<commit>-<platform>`, each read back,
+      # then each artifact signed by digest, as an image is. Nothing is pushed: `oras tag` names a manifest that exists.
+      - name: Name and sign the snapshot's app packages (keyless)
+        env:
+          REGISTRY: ghcr.io/${{ github.repository_owner }}
+          VERSION: ${{ needs.checks-run.outputs.version }}
+          COMMIT: ${{ needs.checks-run.outputs.commit }}
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          oras() { "${RUNNER_TEMP}/oras/oras" "$@"; }
+          printf '%s' "$TOKEN" | oras login ghcr.io --username "$ACTOR" --password-stdin
+          for file in "${RUNNER_TEMP}"/app-digests/*; do
+            platform="$(basename "$file")"
+            digest="$(tr -d '[:space:]' < "$file")"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "no digest for the ${platform} package from apps-stage: '${digest}'" >&2
+              exit 1
+            fi
+            oras tag "${REGISTRY}/veyq-apps@${digest}" "${VERSION}-SNAPSHOT-${platform}" "sha-${COMMIT}-${platform}"
+            for name in "${VERSION}-SNAPSHOT-${platform}" "sha-${COMMIT}-${platform}"; do
+              got="$(oras manifest fetch --descriptor "${REGISTRY}/veyq-apps:${name}" | jq -r .digest)"
+              if [[ "$got" != "$digest" ]]; then
+                echo "${REGISTRY}/veyq-apps:${name} is ${got}, not the staged ${digest}" >&2
+                exit 1
+              fi
+            done
+            echo "Signing ${REGISTRY}/veyq-apps@${digest} (${platform})"
+            cosign sign --yes "${REGISTRY}/veyq-apps@${digest}"
+          done
+
       # Each lane's result as a signed in-toto attestation, per architecture, on the two images the lane installs (ADR
       # 0091 decision 5): a promotion verifies them with the snapshot identity and compares their `inputs` with its own.
       # Stored by cosign in the registry beside the image — no attestation service.
@@ -398,8 +457,10 @@ jobs:
   # refreshes the draft after a note was corrected in its pull request (ADR 0091 decision 5, refined 2026-11-23). Either way the tag
   # must exist first — after a green `snapshot-tag`, or because `kind` is `none` — and the script refuses unless
   # `snapshot-<version>` names the commit.
+  # Beside the server's, one draft per app family that has something new (ADR 0165 decision 5), which app-release.yml
+  # releases: on the tag it will get, its target the snapshot's commit.
   release-draft:
-    name: Write the release draft
+    name: Write the release drafts
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs:
@@ -427,31 +488,32 @@ jobs:
           set -euo pipefail
           python3 scripts/release_notes.py draft --repository "$GITHUB_REPOSITORY" --version "$VERSION" \
             --commit "$COMMIT" --branch "$GITHUB_REF_NAME" --out "${RUNNER_TEMP}/draft" | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "action=$(jq -r .action "${RUNNER_TEMP}/draft/plan.json")" >> "$GITHUB_OUTPUT"
-          echo "draft_id=$(jq -r .draft_id "${RUNNER_TEMP}/draft/plan.json")" >> "$GITHUB_OUTPUT"
 
-      # The one write: a draft created, or this script's own untouched draft moved onto the new snapshot. Never
-      # `draft: false` — publishing is release.yml's alone.
-      - name: Write the draft
-        if: steps.plan.outputs.action == 'create' || steps.plan.outputs.action == 'update'
+      # The writes, one per line that needs one: a draft created, or this script's own untouched draft moved onto the new
+      # snapshot. Never `draft: false` — publishing is the release workflows' alone.
+      - name: Write the drafts
         env:
-          ACTION: ${{ steps.plan.outputs.action }}
-          DRAFT_ID: ${{ steps.plan.outputs.draft_id }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          payload="${RUNNER_TEMP}/draft/payload.json"
-          if [[ "$(jq -r .draft "$payload")" != "true" ]]; then
-            echo "::error::the payload is not a draft — publishing is release.yml's alone" >&2
-            exit 1
-          fi
-          if [[ "$ACTION" == "create" ]]; then
-            gh api --method POST "repos/${GITHUB_REPOSITORY}/releases" --input "$payload" --jq .html_url
-          else
-            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${DRAFT_ID}" --input "$payload" --jq .html_url
-          fi
+          for plan in "${RUNNER_TEMP}"/draft/*/plan.json; do
+            ACTION="$(jq -r .action "$plan")"
+            DRAFT_ID="$(jq -r .draft_id "$plan")"
+            payload="$(dirname "$plan")/payload.json"
+            if [[ "$ACTION" != "create" && "$ACTION" != "update" ]]; then continue; fi
+            if [[ "$(jq -r .draft "$payload")" != "true" ]]; then
+              echo "::error::the payload is not a draft — publishing is the release workflows' alone" >&2
+              exit 1
+            fi
+            if [[ "$ACTION" == "create" ]]; then
+              gh api --method POST "repos/${GITHUB_REPOSITORY}/releases" --input "$payload" --jq .html_url
+            else
+              gh api --method PATCH "repos/${GITHUB_REPOSITORY}/releases/${DRAFT_ID}" --input "$payload" --jq .html_url
+            fi
+          done
 
-  # The staging images Checks pushes (`build-<sha>-<arch>`, one per push, image and architecture) are deleted 30 days
+  # The staging images Checks pushes (`build-<sha>-<arch>`, one per push, image and architecture; and each desktop app's
+  # package as `veyq-apps:build-<sha>-<platform>`, ADR 0139 decision 10, one artifact with no children) are deleted 30 days
   # after their push, unless the commit is a branch tip — far beyond the week between two scheduled snapshots, and the
   # retention of the Checks run's artifacts that a Publish reads (30 days too). A staging index whose commit has a
   # snapshot goes alone: the snapshot's own index names its children. One whose commit has none goes with its two
@@ -480,4 +542,4 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/staging_retention.py --owner "$OWNER" --repository "$GITHUB_REPOSITORY" --days 30 \
-            --image veyq --image veyq-admin --image veyq-tools
+            --image veyq --image veyq-admin --image veyq-tools --image veyq-apps

@@ -154,6 +154,12 @@ or a one-off `1rem` label sitting in them.
 - **Badges:** `.veyq-badge.success|.warning|.muted` for status; no one-off pills.
 - **Forms:** `.veyq-form`, `.veyq-form-grid`, `.veyq-form-copy`; full-width inputs; concise labels;
   muted helper text that explains *consequences*, not the label.
+- **Words don't explain the obvious** (owner 2026-12-07; the same holds for the apps' `words.json`): a text says
+  only what the label, the title and the action do not — who else is affected, what stays behind, what is lost
+  beyond the item, a window and its end. It never says that a deleted thing no longer counts or shows, that the
+  trash restores what is in it, "cannot be undone" after "for good", or what a section's heading already names; a
+  trash or a list carries no line explaining itself. Security, key-loss, legal and moderation texts keep every fact
+  and lose only repetition. Swept 2026-12-07 across `words.json`, the web's and the console's catalogs.
 - **One field box:** every one-line field — text, password, select, date field, the console's combobox — is one box of
   `--veyq-field-height` (`shared/ui/layer.css`), weight 400 and one radius (6px, `--app-radius-sm` inside a
   `.veyq-form`), so fields side by side line up, their labels with them, and an empty select keeps its height. A new

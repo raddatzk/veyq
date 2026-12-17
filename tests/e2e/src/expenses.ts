@@ -39,19 +39,19 @@ export const LABELS = {
       newPot: 'New Pot', baseCurrency: /^Base currency/, addPerson: 'Add person', open: (n: string) => `Open ${n}`, kindPot: 'Pot',
       addAsName: (n: string) => `Add “${n}” as a name`,
       // `people` names no tab any more: it is the Pot create dialog's people field (`expenses.tabs.people`).
-      tabs: { entries: 'Entries', overview: 'Overview', settings: 'Settings', people: 'People' },
+      tabs: { entries: 'Entries', overview: 'Overview', settings: 'Settings', trash: 'Trash', people: 'People' },
       kind: { expense: 'Expense', refund: 'Refund', transfer: 'Transfer' },
       split: { shares: 'By shares', percent: 'By percent', amounts: 'By amount' },
       everyone: (n: number) => `All ${n} people, equally`, adjust: 'Adjust', splitPerson: 'Person in the split',
       offSplit: (n: string) => `Take ${n} off the split`,
       sharesOf: (n: string) => `Shares of ${n}`, percentOf: (n: string) => `Percent of ${n}`, amountOf: (n: string) => `Amount of ${n}`,
       category: { food: 'Food & drink', groceries: 'Groceries', leisure: 'Leisure', transport: 'Transport', other: 'Other' } as Record<string, string>,
-      addEntry: 'Add entry', editEntry: 'Edit entry', viewEntry: 'Entry',
+      addEntry: 'Add entry', editEntry: 'Edit entry',
       title: 'Title', note: 'Note (optional)', amount: 'Amount', currency: /^Currency/, category_: /^Category/,
       rate: (from: string, to: string) => `Rate: 1 ${from} in ${to}`, from: /^From\b/, to: /^To\b/, person: 'Person',
       rateFilled: (day: string) => `Computed from the ECB’s euro reference rates of ${day}.`,
       payerAmount: (n: string) => `Amount paid by ${n}`, receiverAmount: (n: string) => `Amount received by ${n}`, addPayer: 'Add a payer', item: 'Item', itemAmount: 'Item amount', addItem: 'Add item',
-      delete: 'Delete', restore: 'Restore', history: 'History', deletedEntries: 'Deleted entries', deletedBadge: 'deleted',
+      delete: 'Delete', restore: 'Restore', history: 'History',
       invalid: 'does not add up',
       stale: 'Someone else changed this entry. Here is their version; save again to put yours on top.',
       ledgerMissing: 'Changes to these entries are missing, so the balances may be wrong:',
@@ -100,19 +100,19 @@ export const LABELS = {
     pot: {
       newPot: 'Neue Kasse', baseCurrency: /^Basiswährung/, addPerson: 'Person hinzufügen', open: (n: string) => `${n} öffnen`, kindPot: 'Kasse',
       addAsName: (n: string) => `„${n}“ als Namen hinzufügen`,
-      tabs: { entries: 'Einträge', overview: 'Übersicht', settings: 'Einstellungen', people: 'Personen' },
+      tabs: { entries: 'Einträge', overview: 'Übersicht', settings: 'Einstellungen', trash: 'Papierkorb', people: 'Personen' },
       kind: { expense: 'Ausgabe', refund: 'Erstattung', transfer: 'Überweisung' },
       split: { shares: 'Nach Anteilen', percent: 'Nach Prozent', amounts: 'Nach Betrag' },
       everyone: (n: number) => `Alle ${n} Personen zu gleichen Teilen`, adjust: 'Anpassen', splitPerson: 'Person der Aufteilung',
       offSplit: (n: string) => `${n} aus der Aufteilung nehmen`,
       sharesOf: (n: string) => `Anteile von ${n}`, percentOf: (n: string) => `Prozent von ${n}`, amountOf: (n: string) => `Betrag von ${n}`,
       category: { food: 'Essen & Trinken', groceries: 'Einkäufe', leisure: 'Freizeit', transport: 'Transport', other: 'Sonstiges' } as Record<string, string>,
-      addEntry: 'Eintrag hinzufügen', editEntry: 'Eintrag bearbeiten', viewEntry: 'Eintrag',
+      addEntry: 'Eintrag hinzufügen', editEntry: 'Eintrag bearbeiten',
       title: 'Titel', note: 'Notiz (optional)', amount: 'Betrag', currency: /^Währung/, category_: /^Kategorie/,
       rate: (from: string, to: string) => `Kurs: 1 ${from} in ${to}`, from: /^Von\b/, to: /^An\b/, person: 'Person',
       rateFilled: (day: string) => `Berechnet aus den Euro-Referenzkursen der EZB vom ${day}.`,
       payerAmount: (n: string) => `Betrag, den ${n} bezahlt hat`, receiverAmount: (n: string) => `Betrag, den ${n} erhalten hat`, addPayer: 'Weitere Person hat bezahlt', item: 'Posten', itemAmount: 'Betrag des Postens', addItem: 'Posten hinzufügen',
-      delete: 'Löschen', restore: 'Wiederherstellen', history: 'Verlauf', deletedEntries: 'Gelöschte Einträge', deletedBadge: 'gelöscht',
+      delete: 'Löschen', restore: 'Wiederherstellen', history: 'Verlauf',
       invalid: 'geht nicht auf',
       stale: 'Jemand anderes hat diesen Eintrag geändert. Hier ist die neue Fassung; speichere erneut, um deine darüberzulegen.',
       ledgerMissing: 'Änderungen an diesen Einträgen fehlen, die Salden können also falsch sein:',
@@ -210,6 +210,10 @@ export const squash = (s: string) => s.replace(/\s+/g, ' ').trim()
 /** An entry's row in the open Pot's Entries, by its exact title (the live list and the deleted one). */
 export const entryRow = (page: Page, title: string): Locator =>
   page.locator('.expenses-entries .expenses-row').filter({ has: page.locator('.veyq-row-title').getByText(title, { exact: true }) })
+
+/** An entry's row in the Pot's Trash tab (ADR 0163 decision 4). */
+export const trashRow = (page: Page, title: string): Locator =>
+  page.locator('.expenses-trash-row').filter({ has: page.locator('.veyq-row-title').getByText(title, { exact: true }) })
 
 export const potTab = (page: Page, name: string): Locator => page.getByRole('tab', { name, exact: true })
 

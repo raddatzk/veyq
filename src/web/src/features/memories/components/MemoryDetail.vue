@@ -87,6 +87,7 @@ import { useViewMode } from '../../../shared/state/useViewMode'
 import type { NodeMetaUpdate } from '../useMetaWriteFeedback'
 import type { MemoryRights } from '../rights'
 import { provideMemoryView, sourceRights, type MemorySource } from '../source'
+import type { LightboxMark } from '../lightboxMark'
 import { useConfirm } from '../../../shared/state/useConfirm'
 import { useToast } from '../../../shared/state/useToast'
 import MemoryBanner from '../banner/MemoryBanner.vue'
@@ -204,10 +205,11 @@ const headerActions = computed<NodeHeaderAction[]>(() => [
   // banner opens its own dialog (`MemoryBanner`'s edit), so the menu offers it only while none is drawn: none set yet, or
   // one whose picture does not open (it draws nothing, E5 - the dialog still changes or removes it).
   {
-    id: 'banner', label: memoryBanner.banner.value ? t('memory.banner.change') : t('memory.banner.add'), icon: 'objects-column', menuOnly: true,
+    id: 'banner', label: memoryBanner.banner.value ? t('memory.banner.change') : t('memory.banner.add'), icon: 'objects-column',
     shown: can.value.setBanner && !bannerDrawn.value, disabled: !props.memoryKey, onClick: () => openBannerDialog(),
   },
-  // Move and delete are core's standard actions (`standardNodeActions`, both in the ⋯ menu), granted by `can`; the move is
+  // Move and delete are core's standard actions (`standardNodeActions`; the plan puts both, and the banner, in the ⋯ menu's
+  // last group), granted by `can`; the move is
   // core's dialog (inbox #358): a Memory to the root or a folder, a chapter into another Memory. The rename is the name's own,
   // in place (`headerRename`).
   ...standardNodeActions(t, { move: can.value.move, delete: can.value.delete }, { move: () => emit('move'), remove: () => emit('delete') }),
@@ -258,6 +260,18 @@ async function onToggleMark(mediaId: string) {
   }
 }
 
+/** The tile's heart in the lightbox's toolbar (uc.memory.gallery step 7, inbox #986): offered where the tile offers it,
+ *  its count shown where the tile's is. */
+const lightboxMark = computed<LightboxMark | undefined>(() =>
+  can.value.mark && props.scopeKey
+    ? {
+        mine: (item) => isMarkedByMe(item.mediaId),
+        count: (item) => (props.personalScope ? 0 : markCount(item.mediaId)),
+        toggle: (item) => { void onToggleMark(item.mediaId) },
+      }
+    : undefined,
+)
+
 watch(
   [() => props.node.id, () => props.scopeKey, () => can.value.mark] as const, // one by one (see `useMediaGalleryLive`'s)
   () => {
@@ -268,9 +282,10 @@ watch(
   { immediate: true },
 )
 
-// The live-gallery core (uc.memory.gallery) — listed media, the thumbnail pipeline (cr-0150) + optimistic tiles,
-// the cr-0107 live poll (load/merge/upsert), the justified layout, and the optimistic-delete/undo — extracted into
-// `useMediaGalleryLive` (cr-0151). `onSettle` runs the auto-date then auto-location reconcile after a list refresh.
+// The live gallery (uc.memory.gallery) — Memories' Kotlin gallery model (what is listed, in which order, when it reads
+// anew, the trash with its Undo, a guest's purge; ADR 0155 § The gallery model's move) drawn with the thumbnail pipeline
+// (cr-0150), the optimistic tiles and the justified layout (`useMediaGalleryLive`). `onSettle` runs the auto-date then
+// auto-location reconcile at the model's settle points (the opening, a trash, a poll that moved); an upload batch settles here.
 const {
   items,
   tracks,
@@ -294,7 +309,7 @@ const {
   load,
   pollMedia,
   liftTombstone,
-  removeMedia,
+  purgeOwn,
   wantThumbs,
 } = useMediaGalleryLive({
   source: props.source,
@@ -417,6 +432,8 @@ function videoIdSet(list: readonly MediaItem[]): Set<string> {
 }
 const galleryVideoIds = computed(() => videoIdSet(items.value))
 const trashVideoIds = computed(() => videoIdSet(trashedItems.value))
+/** The day a trashed medium is erased, as the tile says it (the server's `purgeAfter`, ADR 0163 decision 5). */
+const trashDay = (d: Date) => d.toLocaleDateString(locale.value)
 
 const activeTab = ref<'gallery' | 'chapters' | 'map' | 'music' | 'beitraege' | 'trash'>('gallery') // local (the #fragment carries the tree path, cr-0031)
 // A member's tab switch keeps the page where it stands (`tabScroll.ts`): the row stays stuck, the tab opens where it was left.
@@ -570,7 +587,7 @@ watch(
   { immediate: true },
 )
 
-/** The reconcile settle point `useMediaGalleryLive` calls after each list refresh: auto-date first, then
+/** The reconcile at a settle point (the gallery model's, and an upload batch's end): auto-date first, then
  *  auto-location (which reads the date-reconciled wrappedMeta patched in place → read-modify-write safe). Both WRITE the
  *  node's sealed meta, so they run only where the meta may be edited (`rights.editMeta`).
  *  One settle at a time: an upload's last file both polls (`onFileDone`) and re-lists (`onComplete`), and each refresh
@@ -606,9 +623,12 @@ const showBeitraege = computed(() => can.value.buckets)
 
 /** The organizer changed buckets/media (create/rename/delete/move) — re-list so each item's ownerKey/bucketId refresh. */
 function onBucketChanged() { void load() }
-/** Upload from the organizer — reuses the Memory upload; the caller's primary materializes on complete (moving into a
- *  specific sub-bucket after upload is a follow-up; for now uploads land in the primary, then move them in). */
-function onBucketUpload() { triggerUpload() }
+/** Upload from the organizer into bucket [bucketId] of the caller's own root (null: their primary): the picker opens, and
+ *  what it picks is filed there (`enqueueBatch`). */
+function onBucketUpload(bucketId: string | null) { triggerUpload(bucketId) }
+/** Photos and videos dropped onto the organizer's bucket [bucketId] (null: the caller's primary) — uploaded into it as they
+ *  are, never through the picker (inbox #1065: the drop opened the picker, and the files and the bucket were lost). */
+function onBucketDrop(files: File[], bucketId: string | null) { enqueueBatch(files, bucketId) }
 
 // --- upload trigger (uc.memory.upload). The Safari Photos picker populates input.files LATE / across repeated
 // picks with empty MIME types, so a pick runs through `collectPickedFiles` — the shared E3 window that re-reads
@@ -616,8 +636,11 @@ function onBucketUpload() { triggerUpload() }
 // contributor's picker in ShareView needs the identical behaviour; the window's rules (and why the deferred
 // clear is load-bearing) are documented there, once.
 let cancelPickWindow: (() => void) | null = null
+/** The organizer's bucket the next pick is filed into (null: the uploader's primary, the header's upload). */
+let pickBucket: string | null = null
 
-function triggerUpload() {
+function triggerUpload(bucketId: string | null = null) {
+  pickBucket = bucketId
   const upload = props.source.upload
   if (upload && !upload.ready()) {
     // A guest names itself first, through the page's one flow; the next click opens the picker (one opened after an
@@ -632,16 +655,23 @@ function onFilesPicked() {
   const input = fileInput.value
   if (!input) return
   cancelPickWindow?.() // a fresh pick supersedes whatever the previous window was still waiting for
-  cancelPickWindow = collectPickedFiles(input, enqueueBatch)
+  const into = pickBucket
+  cancelPickWindow = collectPickedFiles(input, (picked) => enqueueBatch(picked, into))
 }
 
 onBeforeUnmount(() => cancelPickWindow?.())
 
-function enqueueBatch(picked: File[]) {
+/**
+ * [picked] uploaded into the node on screen; with [bucketId] (a sub-bucket of the caller's own root) each medium is filed
+ * there once it is in: an upload lands in its uploader's primary and a move files it — the completion names no bucket
+ * (en.memory.buckets). A refused move leaves the medium in the primary, and says so.
+ */
+function enqueueBatch(picked: File[], bucketId: string | null = null) {
   const key = props.memoryKey
   const upload = props.source.upload
   if (!key || !can.value.upload || !upload) return
   const targetNodeId = props.node.id
+  const buckets = bucketId ? props.source.buckets : null
   // Into the node on screen, sealed under its key: a member's `addMedia`; a guest's upload names this node (the server
   // creates the guest's own bucket there).
   const target = upload.target(targetNodeId, key, props.node.epoch)
@@ -653,8 +683,17 @@ function enqueueBatch(picked: File[]) {
       label: props.node.name,
       // cr-0111: reconcile each file's optimistic tile the moment IT finishes — a targeted live poll lists just
       // the newly-attached media so its tile flips to the real thumbnail without waiting for the whole batch.
-      onFileDone: () => { if (props.node.id === targetNodeId) void pollMedia() },
-      onComplete: () => { if (props.node.id === targetNodeId) void load() }, // final settle (date/location self-heal)
+      onFileDone: (file) => {
+        const filed = buckets && bucketId && file.mediaId
+          ? buckets.move(targetNodeId, [file.mediaId], bucketId).catch(() => { toast.error(t('memory.buckets.moveFailed')) })
+          : Promise.resolve()
+        void filed.then(() => { if (props.node.id === targetNodeId) void pollMedia() })
+      },
+      onComplete: () => {
+        if (props.node.id !== targetNodeId) return
+        void load().then(() => settle()) // the batch's settle point (date/location self-heal), on the listing it reads
+        bucketsView.value?.reload?.() // the organizer's counts, and the primary the first upload materialized
+      },
     },
   )
 }
@@ -688,7 +727,7 @@ function enqueueTracks(tracks: { file: File; label: TrackLabel }[]) {
     {
       label: props.node.name,
       onFileDone: () => { if (props.node.id === targetNodeId) void pollMedia() },
-      onComplete: () => { if (props.node.id === targetNodeId) void load() },
+      onComplete: () => { if (props.node.id === targetNodeId) void load().then(() => settle()) },
     },
   )
 }
@@ -723,7 +762,7 @@ function enqueueMusic(selections: { file: File; mediaType: string; facts: Restor
   enqueueUploads({ ...target, key: `${props.source.batchKey(targetNodeId)}${MUSIC_BATCH}` }, selections, {
     label: props.node.name,
     onFileDone: () => { if (props.node.id === targetNodeId) void pollMedia() },
-    onComplete: () => { if (props.node.id === targetNodeId) void load() },
+    onComplete: () => { if (props.node.id === targetNodeId) void load().then(() => settle()) },
   })
 }
 /** Core's one player; whether it plays THIS node's music, and which track. */
@@ -803,10 +842,8 @@ async function onDeleteOwn(mediaId: string, copy?: OwnDeleteCopy) {
   if (!confirmed) return
   deletingOwn.value = new Set(deletingOwn.value).add(mediaId)
   try {
-    await del.purge(mediaId)
-    removeMedia(mediaId)
-  } catch {
-    toast.error(copy?.failed ?? t('share.deleteFailed')) // the tile stays, so the guest can try again
+    // the gallery's model purges it and takes it out of the rows; one that did not go stays, so the guest can try again
+    if (!(await purgeOwn(mediaId))) toast.error(copy?.failed ?? t('share.deleteFailed'))
   } finally {
     const next = new Set(deletingOwn.value)
     next.delete(mediaId)
@@ -881,7 +918,7 @@ const lightboxShift = computed<CaptureTimeShift | undefined>(() =>
 
 // The grids a lightbox opens from: closing it scrolls the shown item's tile into view and focuses it (ADR 0105
 // decision 5) — in the gallery, or in the contributors' view when it was opened there.
-type FocusableGrid = { focusItem: (id: string) => Promise<void> | void }
+type FocusableGrid = { focusItem: (id: string) => Promise<void> | void; reload?: () => Promise<void> | void }
 const galleryGrid = ref<FocusableGrid | null>(null)
 const bucketsView = ref<FocusableGrid | null>(null)
 async function onLightboxClose(mediaId: string | null) {
@@ -1168,6 +1205,7 @@ watch(
             @open-lightbox="openBucketLightbox"
             @changed="onBucketChanged"
             @upload-bucket="onBucketUpload"
+            @drop-files="onBucketDrop"
             @window="(ids) => wantThumbs('buckets', ids)"
           />
         </VeyqTabPanel>
@@ -1183,7 +1221,6 @@ watch(
           <p v-else-if="trashedItems.length === 0" class="veyq-empty">{{ t('memory.trash.empty') }}</p>
           <template v-else>
             <div class="memory-trash-toolbar">
-              <span class="memory-trash-hint">{{ t('memory.trash.hint') }}</span>
               <!-- Selection bar — always visible; actions enable with a selection (cr-0152, the Beiträge mechanic). -->
               <div class="memory-trash-batch">
                 <span class="memory-trash-batch-count">{{ selectedTrashLabel }}</span>
@@ -1212,15 +1249,25 @@ watch(
                   :blocked="item.media.blocked"
                   :has-derivatives="hasDerivatives(item.media)"
                   :is-video="trashVideoIds.has(item.media.mediaId)"
-                  :open-label="t('media.openItem', { index: item.index + 1 })"
+                  :glyph="item.tile.kind === 'track' ? 'map' : item.tile.kind === 'music' ? 'music' : undefined"
+                  :caption="item.tile.label"
+                  :open-label="item.tile.kind === 'picture' ? t('media.openItem', { index: item.index + 1 }) : item.tile.label"
                   :selected="selectedTrash.has(item.media.mediaId)"
+                  :data-media-kind="item.tile.kind"
                   @open="toggleTrashSelect(item.media.mediaId)"
                 >
                   <template #overlay>
                     <label class="media-tile-check" :class="{ 'is-on': selectedTrash.has(item.media.mediaId) }">
-                      <input type="checkbox" :checked="selectedTrash.has(item.media.mediaId)" :aria-label="t('media.openItem', { index: item.index + 1 })" @click.stop @change="toggleTrashSelect(item.media.mediaId)" />
+                      <input
+                        type="checkbox"
+                        :checked="selectedTrash.has(item.media.mediaId)"
+                        :aria-label="item.tile.kind === 'picture' ? t('media.openItem', { index: item.index + 1 }) : item.tile.label"
+                        @click.stop
+                        @change="toggleTrashSelect(item.media.mediaId)"
+                      />
                       <VeyqIcon name="check" />
                     </label>
+                    <span v-if="item.tile.purgeAfter" class="memory-trash-until">{{ t('memory.trash.until', { date: trashDay(item.tile.purgeAfter) }) }}</span>
                     <button
                       type="button"
                       class="media-tile-menu"
@@ -1259,6 +1306,7 @@ watch(
       :blob-meta-resolver="blobMetaResolver"
       :exif-loader="exifLoader"
       :can-report="canReport"
+      :mark="lightboxMark"
       @close="onLightboxClose"
       @updated="onCapturedAtUpdated"
       @delete="onLightboxDelete"
@@ -1290,7 +1338,7 @@ watch(
       @close="locationEditorOpen = false"
     />
 
-    <!-- Confirm the irreversible purge (cr-0111): permanently deletes the trashed media NOW (bypasses the 30-day retention). -->
+    <!-- Confirm the irreversible purge (cr-0111): permanently deletes the trashed media NOW (before the retention's day). -->
     <VeyqDialog
       :visible="purgeConfirm !== null"
       :header="t('memory.trash.purgeConfirmTitle')"
@@ -1457,10 +1505,6 @@ watch(
   gap: 0.5rem;
   margin-bottom: 0.75rem;
 }
-.memory-trash-hint {
-  color: var(--app-muted);
-  font-size: 0.85rem;
-}
 /* The selection bar mirrors the Beiträge .bucket-selection-bar exactly (cr-0152): muted un-bolded count,
    the stock .veyq-text-button select-all toggle, and the shared .bucket-action-button actions (memories.css). */
 .memory-trash-batch {
@@ -1481,6 +1525,24 @@ watch(
 }
 .memory-trash-tile.is-selected :deep(.media-tile-img) {
   opacity: 0.92;
+}
+/* The day a trashed medium is erased, at the tile's foot: the guest's own-delete's surface scrim (`.share-own-delete`),
+   legible over any photo in either theme. Not a control: a click falls through to the tile's own button. */
+.memory-trash-until {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  max-width: calc(100% - 8px);
+  padding: 0.1rem 0.45rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-surface) 70%, transparent);
+  color: var(--app-text);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  backdrop-filter: blur(2px);
 }
 /* A guest's delete on its own photo (#361): the tile's mark toggle's look (MediaTile), at the opposite corner — a
    surface scrim legible over any photo in either theme; the danger tone on hover. (`MemoryShareBody` carries the same

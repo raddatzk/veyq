@@ -11,6 +11,8 @@ sources:
   - docs/features/sharing/use-cases/uc.sharing.share-uploader.md
   - docs/features/admin/use-cases/uc.admin.privacy-notice.md
   - docs/features/expenses/use-cases/uc.expenses.exchange-rates.md
+  - docs/features/memory/use-cases/uc.memory.place.md
+  - docs/decisions/0143-the-apps-draw-a-memorys-places-and-maps-mapkit-on-apple-the-cores-raster-map-elsewhere-one-consent-per-device.md
 ---
 
 **In one sentence:** veyq is **end-to-end encrypted** — your photos, videos, journal text and the
@@ -66,17 +68,18 @@ server's privacy notice names both, and whoever runs it can switch them off.
 
 ### Checking a new password
 
-When you choose a password — setting up a server, joining a space, changing your password, or after a reset —
-veyq checks it against passwords known from data breaches. It does this **by itself**, as soon as you leave the
-password field, and once more when you confirm if you changed the password since. It never checks while you
-are still typing.
+When you choose a password — setting up a server, joining a space, changing your password, securing your account
+with a new one, or after a reset; in the veyq app the middle two — veyq checks it against passwords known from data
+breaches. It does this **by itself**, as soon as you leave the password field, and once more when you confirm if you
+changed the password since. It never checks while you are still typing.
 
 **What leaves your device:** the first **5 characters of a fingerprint (a hash) worked out from the
 password** — never the password itself — sent **straight from your device** to the free service *Have I Been
 Pwned*, not through our server. The answer lists hundreds of fingerprints that start the same way, and your
 device looks for the password's own in that list by itself.
 
-**What that service does learn:** your browser tells it which site the question comes from. So *Have I Been
+**What that service does learn:** your browser tells it which site the question comes from, and the app names your
+veyq server the same way. So *Have I Been
 Pwned* (and the network company in front of it) learns that someone at your internet address uses this veyq
 server and is choosing a password — not who you are, and not the password.
 
@@ -98,6 +101,25 @@ someone there is recording an expense in another currency today.
 
 The owner of your space can switch it off too. Then, or if the rates can't be fetched, you type the rate yourself; a
 rate you saved never changes.
+
+## Maps, only when you turn them on
+
+A map and a place's name need help from outside too, but nothing is sent until you turn on **Map services**
+([Set the location](/memories/set-the-location/#map-services)). Then your device loads the map pictures for the part of
+the map you look at, and sends the point of a place to a service that names it — **straight from your device**, never
+through the server. Those services learn that part of the map or that point, your internet address and which veyq
+server you use; never which Memory it is, whose, or where a track of yours leads: photos and tracks are drawn onto the
+map on your device.
+
+**On an iPhone, iPad or Mac, the veyq app shows maps from Apple Maps** (Apple Inc., United States) instead of your
+server's map provider. Apple then sees the part of the map you look at and your device's IP address. The app names
+Apple Maps when it asks you to turn map services on, and your server's privacy notice names it too. Place names still
+come from your server's naming service.
+
+**In the veyq app on Android, Windows and Linux, the map pictures you looked at are kept on your device**, sealed like
+everything the app keeps offline, so they are not loaded again the next time. They count toward the app's storage limit,
+go with **Clear cache**, and go when you turn map services off. Without a connection the app shows no map at all, so a
+kept map picture is never shown offline.
 
 ## When you share
 

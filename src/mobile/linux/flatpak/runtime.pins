@@ -1,0 +1,19 @@
+# The Flathub commits a Flatpak build of the Linux app installs (ADR 0139 decision 2), one line each:
+# `<id>/<arch>/<branch> <commit>`. `run.py flatpak` installs each ref at this commit, from our copy of it or from
+# Flathub; the manifest names only the branch. Flathub keeps a commit for about ten days, so the copy is what makes a
+# pin last: .github/workflows/flatpak-runtime.yml writes it when this file changes on main.
+# validate_build_input_pins.py (check 7) holds the Platform's and the Sdk's branch to the manifest's `runtime-version`
+# and every commit to 64 hex, for both architectures.
+# Read with `flatpak remote-info flathub <id>//<branch> --arch=<arch>` on 2026-12-16; a bump is a new read of the same.
+# org.flatpak.Builder is not built from: it carries flatpak-builder-lint, the manifest's and the repo's lint, and runs
+# on org.freedesktop.Sdk, which no build uses either.
+org.freedesktop.Sdk/aarch64/26.08 c97f9dacf1dfe6576799ce041ea23d3346a5230338885b0e57f885054582d9c7
+org.gnome.Platform/aarch64/51 84e184cec0a7d6fcb48298ab5e8621d11e15a94d14596438c2ffcaeeb97da911
+org.gnome.Sdk/aarch64/51 4aa4205ad30b0b3c0b345671038e1d7cb5987256a452ba2f58f3cc9b38acfb47
+org.freedesktop.Sdk.Extension.rust-stable/aarch64/26.08 01077b20b3ee53d7dc98fcb60711ddd680c8c32e7a04d514cd85923002a7c409
+org.flatpak.Builder/aarch64/stable 109c113bd886ad2ff593244e467f1b32633ff9dc5efff0307588290c5271980c
+org.freedesktop.Sdk/x86_64/26.08 70c90e913d4355dc4295e354e5ea9e163317782fbbf9795ece52f96079637dce
+org.gnome.Platform/x86_64/51 18d6cb3c63a9e3578f1ae8607f67c8889bce00df7d7b57b60b282a9947a3bc1a
+org.gnome.Sdk/x86_64/51 a85a0c893626c65b93e03268a8e869fc179315687d179f8d6807660f1cadc23f
+org.freedesktop.Sdk.Extension.rust-stable/x86_64/26.08 14774cebefeaa23a41f088a9f8ad61e98c1a32f605a3aee655744d59fe414ebc
+org.flatpak.Builder/x86_64/stable b9c7850b05acf576b3e89f7ee30e850216d4d51bee4322ceb623f0b4d934040f

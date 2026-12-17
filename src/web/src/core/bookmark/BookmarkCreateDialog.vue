@@ -15,7 +15,8 @@ import VeyqMessage from '../../shared/ui/VeyqMessage.vue'
 import type { NodeCreateDialogEmits, NodeCreateDialogProps } from '../applications/registry'
 import { memberCreateOptions } from '../node/rereadNode'
 import { treeStore } from '../node/treeStore'
-import { collidingSibling, nameTakenMessage } from '../node/siblingCollision'
+import { nameTakenMessage } from '../node/siblingCollision'
+import { collidingSibling } from '../node/treeRules'
 import { SHARE_BOOKMARK_KIND } from '../node/kind'
 import { httpStatus, HttpStatus } from '../../shared/httpError'
 import { hostOf, parseShareLink } from './bookmarkLink'
@@ -79,7 +80,7 @@ async function submit() {
     emit('done')
     emit('close')
   } catch (e) {
-    error.value = httpStatus(e) === HttpStatus.conflict ? t('node.slugTaken') : t('node.bookmark.createFailed')
+    error.value = httpStatus(e) === HttpStatus.conflict ? t('words.node_slug_taken') : t('node.bookmark.createFailed')
   } finally {
     loading.value = false
   }

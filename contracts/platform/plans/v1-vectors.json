@@ -1,0 +1,3940 @@
+{
+  "format": "veyq-plans-v1-vectors",
+  "note": "Conformance vectors for ADR 0154's node plans and core's own rights over a node: each kind's header order (`kinds`), a node header's plan (`header`: the rights its page and core grant, the kind's order, the page's own entries and, on an app, how many buttons fit (`maxButtons`, absent: all) -> buttons, the menu, the menu's last group), a level row's menu (`row`: rights and own entries -> the menu and its last group), and core's favourite, cover and bookmark rights (`rights`, every combination of their inputs). Entries are `HeaderAction`'s serial names. Each case names its rule (`rule`). Inputs chosen by hand; every `expected` first recorded from the web's TypeScript, where it can express the case, and read against its rule before commit. A level's plan (`level`): New's entries where they are offered (`creates`: a member's level or the drawer, the kept link where the platform draws its dialog; `guest`: a link guest's level by its role), in the web's order (`LevelView.vue`'s folder first, then the registry's `levelMenu` by `order`), and the level's tools (`tools`: Select where the level's rows allow a selection's action (`select`, the web's `canSelect`), the trash where offered, the view switch only where the level offers more than one view, the web's `showViews`). Entries of `creates` and `guest` are `AppKinds.Create`'s names, of `tools` `LevelTool`'s serial names. A level's selection (`selection`, inbox #1049): each row's rights (`rows`: whether it moves, copies, is reported and deleted with the selection), the selected ids and the ids the tab on screen shows -> whether Select is offered, how many of the level are selected, how many of them the tab hides, and the bar's entries in order (an action shown where some row allows it, `enabled` where some selected row does, `cannot` how many selected it does not reach; `SelectionAction`'s serial names): the web's `selectionBar` and the core's `LevelSelection.bar`.",
+  "kinds": [
+    {
+      "kind": "CHAPTER",
+      "header": [
+        "favorite",
+        "upload",
+        "share",
+        "music",
+        "download",
+        "banner",
+        "move",
+        "copy"
+      ]
+    },
+    {
+      "kind": "DEPOT_DROPBOX",
+      "header": [
+        "favorite",
+        "share",
+        "download",
+        "move",
+        "copy"
+      ]
+    },
+    {
+      "kind": "EXPENSES_POT",
+      "header": [
+        "favorite",
+        "share",
+        "download",
+        "move",
+        "copy"
+      ]
+    },
+    {
+      "kind": "FILE",
+      "header": [
+        "favorite",
+        "download",
+        "share",
+        "replace",
+        "move",
+        "copy"
+      ]
+    },
+    {
+      "kind": "FOLDER",
+      "header": [
+        "favorite",
+        "share",
+        "download",
+        "move",
+        "copy"
+      ]
+    },
+    {
+      "kind": "MEMORY",
+      "header": [
+        "favorite",
+        "upload",
+        "share",
+        "music",
+        "download",
+        "banner",
+        "move",
+        "copy"
+      ]
+    },
+    {
+      "kind": "SHARE_BOOKMARK",
+      "header": [
+        "open-own-page",
+        "favorite",
+        "move"
+      ]
+    }
+  ],
+  "header": [
+    {
+      "rule": "a member's folder: core's around the standard ones, in the kind's order",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "share",
+        "download",
+        "move",
+        "copy"
+      ],
+      "own": [],
+      "expected": {
+        "buttons": [
+          "favorite",
+          "share",
+          "download"
+        ],
+        "menu": [],
+        "last": [
+          "move",
+          "copy",
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a Memory: its page's upload, banner and music among them; the banner in the last group",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "upload",
+        "share",
+        "music",
+        "download",
+        "banner",
+        "move",
+        "copy"
+      ],
+      "own": [
+        "upload",
+        "banner",
+        "music"
+      ],
+      "expected": {
+        "buttons": [
+          "favorite",
+          "upload",
+          "share",
+          "music",
+          "download"
+        ],
+        "menu": [],
+        "last": [
+          "banner",
+          "move",
+          "copy",
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a Memory whose banner is drawn already: no banner entry",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "upload",
+        "share",
+        "music",
+        "download",
+        "banner",
+        "move",
+        "copy"
+      ],
+      "own": [
+        "upload",
+        "music"
+      ],
+      "expected": {
+        "buttons": [
+          "favorite",
+          "upload",
+          "share",
+          "music",
+          "download"
+        ],
+        "menu": [],
+        "last": [
+          "move",
+          "copy",
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a chapter: the Memory's order",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "upload",
+        "share",
+        "music",
+        "download",
+        "banner",
+        "move",
+        "copy"
+      ],
+      "own": [
+        "upload",
+        "banner"
+      ],
+      "expected": {
+        "buttons": [
+          "favorite",
+          "upload",
+          "share",
+          "download"
+        ],
+        "menu": [],
+        "last": [
+          "banner",
+          "move",
+          "copy",
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a file: its replace beside the share",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "download",
+        "share",
+        "replace",
+        "move",
+        "copy"
+      ],
+      "own": [
+        "replace"
+      ],
+      "expected": {
+        "buttons": [
+          "favorite",
+          "download",
+          "share",
+          "replace"
+        ],
+        "menu": [],
+        "last": [
+          "move",
+          "copy",
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a drop box",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "share",
+        "download",
+        "move",
+        "copy"
+      ],
+      "own": [],
+      "expected": {
+        "buttons": [
+          "favorite",
+          "share",
+          "download"
+        ],
+        "menu": [],
+        "last": [
+          "move",
+          "copy",
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a Pot",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "share",
+        "download",
+        "move",
+        "copy"
+      ],
+      "own": [],
+      "expected": {
+        "buttons": [
+          "favorite",
+          "share",
+          "download"
+        ],
+        "menu": [],
+        "last": [
+          "move",
+          "copy",
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a kept link that reads: its own page first, its name's report then its share's, the delete last",
+      "rights": {
+        "favorite": true,
+        "share": false,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": false,
+        "download": false,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "open-own-page",
+        "favorite",
+        "move"
+      ],
+      "own": [
+        "open-own-page",
+        "report-shared"
+      ],
+      "expected": {
+        "buttons": [
+          "open-own-page",
+          "favorite"
+        ],
+        "menu": [],
+        "last": [
+          "move",
+          "report",
+          "report-shared",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a kept link whose link does not read: its name's report alone",
+      "rights": {
+        "favorite": true,
+        "share": false,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": false,
+        "download": false,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "open-own-page",
+        "favorite",
+        "move"
+      ],
+      "own": [],
+      "expected": {
+        "buttons": [
+          "favorite"
+        ],
+        "menu": [],
+        "last": [
+          "move",
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a kept link on an instance that takes no report: its share's report still",
+      "rights": {
+        "favorite": true,
+        "share": false,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": false,
+        "download": false,
+        "report": false,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "open-own-page",
+        "favorite",
+        "move"
+      ],
+      "own": [
+        "open-own-page",
+        "report-shared"
+      ],
+      "expected": {
+        "buttons": [
+          "open-own-page",
+          "favorite"
+        ],
+        "menu": [],
+        "last": [
+          "move",
+          "report-shared",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a READ guest's folder: the download and the report",
+      "rights": {
+        "favorite": false,
+        "share": false,
+        "rename": false,
+        "move": false,
+        "cover": false,
+        "copy": false,
+        "download": true,
+        "report": true,
+        "delete": false,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "share",
+        "download",
+        "move",
+        "copy"
+      ],
+      "own": [],
+      "expected": {
+        "buttons": [
+          "download"
+        ],
+        "menu": [],
+        "last": [
+          "report"
+        ]
+      }
+    },
+    {
+      "rule": "a READ_WRITE guest's folder: the move too",
+      "rights": {
+        "favorite": false,
+        "share": false,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": false,
+        "download": true,
+        "report": true,
+        "delete": false,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "share",
+        "download",
+        "move",
+        "copy"
+      ],
+      "own": [],
+      "expected": {
+        "buttons": [
+          "download"
+        ],
+        "menu": [],
+        "last": [
+          "move",
+          "report"
+        ]
+      }
+    },
+    {
+      "rule": "a space pending deletion: what reads, and the share (listing links is a read)",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": false,
+        "move": false,
+        "cover": false,
+        "copy": false,
+        "download": true,
+        "report": true,
+        "delete": false,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "share",
+        "download",
+        "move",
+        "copy"
+      ],
+      "own": [],
+      "expected": {
+        "buttons": [
+          "favorite",
+          "share",
+          "download"
+        ],
+        "menu": [],
+        "last": [
+          "report"
+        ]
+      }
+    },
+    {
+      "rule": "a space's top level: no node, no order",
+      "rights": {
+        "favorite": false,
+        "share": true,
+        "rename": false,
+        "move": false,
+        "cover": false,
+        "copy": false,
+        "download": false,
+        "report": false,
+        "delete": false,
+        "offline": false
+      },
+      "order": [],
+      "own": [],
+      "expected": {
+        "buttons": [
+          "share"
+        ],
+        "menu": [],
+        "last": []
+      }
+    },
+    {
+      "rule": "nothing granted: nothing offered",
+      "rights": {
+        "favorite": false,
+        "share": false,
+        "rename": false,
+        "move": false,
+        "cover": false,
+        "copy": false,
+        "download": false,
+        "report": false,
+        "delete": false,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "share",
+        "download",
+        "move",
+        "copy"
+      ],
+      "own": [],
+      "expected": {
+        "buttons": [],
+        "menu": [],
+        "last": []
+      }
+    },
+    {
+      "rule": "an order lists the actions it names first, every other one follows in the merge order",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "open-own-page",
+        "favorite",
+        "move"
+      ],
+      "own": [
+        "music",
+        "upload"
+      ],
+      "expected": {
+        "buttons": [
+          "favorite",
+          "share",
+          "music",
+          "upload",
+          "download"
+        ],
+        "menu": [],
+        "last": [
+          "move",
+          "copy",
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "an app's folder: rename, cover and \"Available offline\" in the menu, two buttons fit",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": true,
+        "move": true,
+        "cover": true,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": true
+      },
+      "order": [
+        "favorite",
+        "share",
+        "download",
+        "move",
+        "copy"
+      ],
+      "own": [],
+      "maxButtons": 2,
+      "expected": {
+        "buttons": [
+          "favorite",
+          "share"
+        ],
+        "menu": [
+          "download",
+          "rename",
+          "cover",
+          "offline"
+        ],
+        "last": [
+          "move",
+          "copy",
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a phone's file: send in the menu, three buttons fit",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": true,
+        "move": true,
+        "cover": false,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "download",
+        "share",
+        "replace",
+        "move",
+        "copy"
+      ],
+      "own": [
+        "replace",
+        "send"
+      ],
+      "maxButtons": 3,
+      "expected": {
+        "buttons": [
+          "favorite",
+          "download",
+          "share"
+        ],
+        "menu": [
+          "replace",
+          "rename",
+          "send"
+        ],
+        "last": [
+          "move",
+          "copy",
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "no button fits: every one in the menu, in order, the last group apart",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "order": [
+        "favorite",
+        "upload",
+        "share",
+        "music",
+        "download",
+        "banner",
+        "move",
+        "copy"
+      ],
+      "own": [
+        "upload",
+        "banner",
+        "music"
+      ],
+      "maxButtons": 0,
+      "expected": {
+        "buttons": [],
+        "menu": [
+          "favorite",
+          "upload",
+          "share",
+          "music",
+          "download"
+        ],
+        "last": [
+          "banner",
+          "move",
+          "copy",
+          "report",
+          "delete"
+        ]
+      }
+    }
+  ],
+  "row": [
+    {
+      "rule": "a folder's row: rename and move first, core's after the heart and the cover, report and delete last",
+      "rights": {
+        "favorite": true,
+        "share": false,
+        "rename": true,
+        "move": true,
+        "cover": true,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "own": [],
+      "expected": {
+        "menu": [
+          "rename",
+          "move",
+          "favorite",
+          "copy",
+          "cover",
+          "download"
+        ],
+        "last": [
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a file's row: no cover",
+      "rights": {
+        "favorite": true,
+        "share": false,
+        "rename": true,
+        "move": true,
+        "cover": false,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "own": [],
+      "expected": {
+        "menu": [
+          "rename",
+          "move",
+          "favorite",
+          "copy",
+          "download"
+        ],
+        "last": [
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a kept link's row that reads: its share's report after its name's",
+      "rights": {
+        "favorite": true,
+        "share": false,
+        "rename": true,
+        "move": true,
+        "cover": false,
+        "copy": false,
+        "download": false,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "own": [
+        "report-shared"
+      ],
+      "expected": {
+        "menu": [
+          "rename",
+          "move",
+          "favorite"
+        ],
+        "last": [
+          "report",
+          "report-shared",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "a READ_WRITE guest's row: the move, the download, the report",
+      "rights": {
+        "favorite": false,
+        "share": false,
+        "rename": false,
+        "move": true,
+        "cover": false,
+        "copy": false,
+        "download": true,
+        "report": true,
+        "delete": false,
+        "offline": false
+      },
+      "own": [],
+      "expected": {
+        "menu": [
+          "move",
+          "download"
+        ],
+        "last": [
+          "report"
+        ]
+      }
+    },
+    {
+      "rule": "a READ guest's row",
+      "rights": {
+        "favorite": false,
+        "share": false,
+        "rename": false,
+        "move": false,
+        "cover": false,
+        "copy": false,
+        "download": true,
+        "report": true,
+        "delete": false,
+        "offline": false
+      },
+      "own": [],
+      "expected": {
+        "menu": [
+          "download"
+        ],
+        "last": [
+          "report"
+        ]
+      }
+    },
+    {
+      "rule": "a space pending deletion",
+      "rights": {
+        "favorite": true,
+        "share": false,
+        "rename": false,
+        "move": false,
+        "cover": false,
+        "copy": false,
+        "download": true,
+        "report": true,
+        "delete": false,
+        "offline": false
+      },
+      "own": [],
+      "expected": {
+        "menu": [
+          "favorite",
+          "download"
+        ],
+        "last": [
+          "report"
+        ]
+      }
+    },
+    {
+      "rule": "nothing granted",
+      "rights": {
+        "favorite": false,
+        "share": false,
+        "rename": false,
+        "move": false,
+        "cover": false,
+        "copy": false,
+        "download": false,
+        "report": false,
+        "delete": false,
+        "offline": false
+      },
+      "own": [],
+      "expected": {
+        "menu": [],
+        "last": []
+      }
+    },
+    {
+      "rule": "a row's share among the standard ones (owner 2026-11-22: on every client)",
+      "rights": {
+        "favorite": true,
+        "share": true,
+        "rename": true,
+        "move": true,
+        "cover": true,
+        "copy": true,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": false
+      },
+      "own": [],
+      "expected": {
+        "menu": [
+          "rename",
+          "move",
+          "favorite",
+          "share",
+          "copy",
+          "cover",
+          "download"
+        ],
+        "last": [
+          "report",
+          "delete"
+        ]
+      }
+    },
+    {
+      "rule": "an app's row of a node kept offline",
+      "rights": {
+        "favorite": true,
+        "share": false,
+        "rename": true,
+        "move": true,
+        "cover": false,
+        "copy": false,
+        "download": true,
+        "report": true,
+        "delete": true,
+        "offline": true
+      },
+      "own": [],
+      "expected": {
+        "menu": [
+          "rename",
+          "move",
+          "favorite",
+          "download",
+          "offline"
+        ],
+        "last": [
+          "report",
+          "delete"
+        ]
+      }
+    }
+  ],
+  "rights": {
+    "favorite": [
+      {
+        "member": false,
+        "node": false,
+        "known": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "node": false,
+        "known": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "node": true,
+        "known": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "node": true,
+        "known": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "node": false,
+        "known": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "node": false,
+        "known": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "node": true,
+        "known": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "node": true,
+        "known": true,
+        "expected": true
+      }
+    ],
+    "cover": [
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": false,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": false,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": true
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": false,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": false,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": false,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": false,
+        "takesCover": true,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": false,
+        "expected": false
+      },
+      {
+        "member": true,
+        "keys": true,
+        "readonly": true,
+        "node": true,
+        "inIdentityFolder": true,
+        "applicationOn": true,
+        "takesCover": true,
+        "expected": false
+      }
+    ],
+    "bookmark": [
+      {
+        "member": false,
+        "node": false,
+        "keys": false,
+        "rename": false,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": false,
+        "rename": false,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": false,
+        "rename": false,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": false,
+        "rename": false,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": false,
+        "rename": true,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": false,
+        "rename": true,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": false,
+        "rename": true,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": false,
+        "rename": true,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": true,
+        "rename": false,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": true,
+        "rename": false,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": true,
+        "rename": false,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": true,
+        "rename": false,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": true,
+        "rename": true,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": true,
+        "rename": true,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": true,
+        "rename": true,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": false,
+        "keys": true,
+        "rename": true,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": false,
+        "rename": false,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": false,
+        "rename": false,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": false,
+        "rename": false,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": false,
+        "rename": false,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": false,
+        "rename": true,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": false,
+        "rename": true,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": false,
+        "rename": true,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": false,
+        "rename": true,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": true,
+        "rename": false,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": true,
+        "rename": false,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": true,
+        "rename": false,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": true,
+        "rename": false,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": true,
+        "rename": true,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": true,
+        "rename": true,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": true,
+        "rename": true,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": false,
+        "node": true,
+        "keys": true,
+        "rename": true,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": false,
+        "rename": false,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": false,
+        "rename": false,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": false,
+        "rename": false,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": false,
+        "rename": false,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": false,
+        "rename": true,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": false,
+        "rename": true,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": false,
+        "rename": true,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": false,
+        "rename": true,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": true,
+        "rename": false,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": true,
+        "rename": false,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": true,
+        "rename": false,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": true,
+        "rename": false,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": true,
+        "rename": true,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": true,
+        "rename": true,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": true,
+        "rename": true,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": false,
+        "keys": true,
+        "rename": true,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": false,
+        "rename": false,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": false,
+        "rename": false,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": false,
+          "delete": true
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": false,
+        "rename": false,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": true,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": false,
+        "rename": false,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": false,
+          "move": true,
+          "delete": true
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": false,
+        "rename": true,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": true,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": false,
+        "rename": true,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": true,
+          "move": false,
+          "delete": true
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": false,
+        "rename": true,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": false,
+          "rename": true,
+          "move": true,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": false,
+        "rename": true,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": false,
+          "rename": true,
+          "move": true,
+          "delete": true
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": true,
+        "rename": false,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": true,
+          "rename": false,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": true,
+        "rename": false,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": true,
+          "rename": false,
+          "move": false,
+          "delete": true
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": true,
+        "rename": false,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": true,
+          "rename": false,
+          "move": true,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": true,
+        "rename": false,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": true,
+          "rename": false,
+          "move": true,
+          "delete": true
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": true,
+        "rename": true,
+        "move": false,
+        "delete": false,
+        "expected": {
+          "open": true,
+          "rename": true,
+          "move": false,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": true,
+        "rename": true,
+        "move": false,
+        "delete": true,
+        "expected": {
+          "open": true,
+          "rename": true,
+          "move": false,
+          "delete": true
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": true,
+        "rename": true,
+        "move": true,
+        "delete": false,
+        "expected": {
+          "open": true,
+          "rename": true,
+          "move": true,
+          "delete": false
+        }
+      },
+      {
+        "member": true,
+        "node": true,
+        "keys": true,
+        "rename": true,
+        "move": true,
+        "delete": true,
+        "expected": {
+          "open": true,
+          "rename": true,
+          "move": true,
+          "delete": true
+        }
+      }
+    ]
+  },
+  "level": {
+    "creates": [
+      {
+        "rule": "a member's level: the web's order, the folder first, the uploads after the Memory, the Pot and the kept link last",
+        "at": "level",
+        "bookmarks": true,
+        "expected": [
+          "FOLDER",
+          "MEMORY",
+          "UPLOAD_FILES",
+          "UPLOAD_FOLDER",
+          "POT",
+          "BOOKMARK"
+        ]
+      },
+      {
+        "rule": "a member's level on a platform that draws no kept link's dialog",
+        "at": "level",
+        "bookmarks": false,
+        "expected": [
+          "FOLDER",
+          "MEMORY",
+          "UPLOAD_FILES",
+          "UPLOAD_FOLDER",
+          "POT"
+        ]
+      },
+      {
+        "rule": "the drawer's New: no upload",
+        "at": "drawer",
+        "bookmarks": true,
+        "expected": [
+          "FOLDER",
+          "MEMORY",
+          "POT",
+          "BOOKMARK"
+        ]
+      },
+      {
+        "rule": "the drawer's New without the kept link",
+        "at": "drawer",
+        "bookmarks": false,
+        "expected": [
+          "FOLDER",
+          "MEMORY",
+          "POT"
+        ]
+      }
+    ],
+    "guest": [
+      {
+        "rule": "a READ_WRITE guest's folder: a folder, files and a folder uploaded (owner 2026-11-22)",
+        "role": "READ_WRITE",
+        "inIdentityFolder": false,
+        "expected": [
+          "FOLDER",
+          "UPLOAD_FILES",
+          "UPLOAD_FOLDER"
+        ]
+      },
+      {
+        "rule": "a READ_WRITE guest in a guest's identity folder: nothing",
+        "role": "READ_WRITE",
+        "inIdentityFolder": true,
+        "expected": []
+      },
+      {
+        "rule": "a READ guest: nothing",
+        "role": "READ",
+        "inIdentityFolder": false,
+        "expected": []
+      },
+      {
+        "rule": "a WRITE_ONLY guest has no level",
+        "role": "WRITE_ONLY",
+        "inIdentityFolder": false,
+        "expected": []
+      }
+    ],
+    "tools": [
+      {
+        "rule": "a member's level whose rows allow a selection's action: Select first, then the trash and the view switch",
+        "select": true,
+        "trash": true,
+        "mapTab": false,
+        "identityFolder": false,
+        "rows": 3,
+        "expected": [
+          "select",
+          "trash",
+          "view"
+        ]
+      },
+      {
+        "rule": "a member's level: the trash, then the view switch",
+        "select": false,
+        "trash": true,
+        "mapTab": false,
+        "identityFolder": false,
+        "rows": 3,
+        "expected": [
+          "trash",
+          "view"
+        ]
+      },
+      {
+        "rule": "an empty level outside a guest's identity folder still switches its view",
+        "select": false,
+        "trash": true,
+        "mapTab": false,
+        "identityFolder": false,
+        "rows": 0,
+        "expected": [
+          "trash",
+          "view"
+        ]
+      },
+      {
+        "rule": "an empty guest's identity folder offers one view at most: no switch",
+        "select": false,
+        "trash": false,
+        "mapTab": false,
+        "identityFolder": true,
+        "rows": 0,
+        "expected": []
+      },
+      {
+        "rule": "a guest's identity folder with rows switches its view",
+        "select": false,
+        "trash": false,
+        "mapTab": false,
+        "identityFolder": true,
+        "rows": 2,
+        "expected": [
+          "view"
+        ]
+      },
+      {
+        "rule": "offline: no trash",
+        "select": false,
+        "trash": false,
+        "mapTab": false,
+        "identityFolder": false,
+        "rows": 3,
+        "expected": [
+          "view"
+        ]
+      },
+      {
+        "rule": "the Memories map tab shows no list: no switch",
+        "select": false,
+        "trash": false,
+        "mapTab": true,
+        "identityFolder": false,
+        "rows": 3,
+        "expected": []
+      }
+    ]
+  },
+  "selection": [
+    {
+      "rule": "a member's level: every action shown and enabled for what is selected",
+      "rows": [
+        {
+          "id": "a",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        },
+        {
+          "id": "b",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        },
+        {
+          "id": "c",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        }
+      ],
+      "selected": [
+        "a",
+        "b"
+      ],
+      "shown": [
+        "a",
+        "b",
+        "c"
+      ],
+      "expected": {
+        "offered": true,
+        "count": 2,
+        "hidden": 0,
+        "entries": [
+          {
+            "action": "move",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "copy",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "report",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "delete",
+            "enabled": true,
+            "cannot": 0
+          }
+        ]
+      }
+    },
+    {
+      "rule": "nothing selected yet: every action the level allows shown, none enabled",
+      "rows": [
+        {
+          "id": "a",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        },
+        {
+          "id": "b",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        }
+      ],
+      "selected": [],
+      "shown": [
+        "a",
+        "b"
+      ],
+      "expected": {
+        "offered": true,
+        "count": 0,
+        "hidden": 0,
+        "entries": [
+          {
+            "action": "move",
+            "enabled": false,
+            "cannot": 0
+          },
+          {
+            "action": "copy",
+            "enabled": false,
+            "cannot": 0
+          },
+          {
+            "action": "report",
+            "enabled": false,
+            "cannot": 0
+          },
+          {
+            "action": "delete",
+            "enabled": false,
+            "cannot": 0
+          }
+        ]
+      }
+    },
+    {
+      "rule": "a guest's folder among the selection is not deleted as a node: the delete says one of two it cannot reach",
+      "rows": [
+        {
+          "id": "a",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": false
+        },
+        {
+          "id": "b",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        }
+      ],
+      "selected": [
+        "a",
+        "b"
+      ],
+      "shown": [
+        "a",
+        "b"
+      ],
+      "expected": {
+        "offered": true,
+        "count": 2,
+        "hidden": 0,
+        "entries": [
+          {
+            "action": "move",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "copy",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "report",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "delete",
+            "enabled": true,
+            "cannot": 1
+          }
+        ]
+      }
+    },
+    {
+      "rule": "every selected row refuses the delete: shown (another row allows it) but not enabled",
+      "rows": [
+        {
+          "id": "a",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": false
+        },
+        {
+          "id": "b",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        }
+      ],
+      "selected": [
+        "a"
+      ],
+      "shown": [
+        "a",
+        "b"
+      ],
+      "expected": {
+        "offered": true,
+        "count": 1,
+        "hidden": 0,
+        "entries": [
+          {
+            "action": "move",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "copy",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "report",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "delete",
+            "enabled": false,
+            "cannot": 1
+          }
+        ]
+      }
+    },
+    {
+      "rule": "a READ guest's level: the report only, which names no row it cannot reach",
+      "rows": [
+        {
+          "id": "a",
+          "move": false,
+          "copy": false,
+          "report": true,
+          "delete": false
+        },
+        {
+          "id": "b",
+          "move": false,
+          "copy": false,
+          "report": true,
+          "delete": false
+        }
+      ],
+      "selected": [
+        "a"
+      ],
+      "shown": [
+        "a",
+        "b"
+      ],
+      "expected": {
+        "offered": true,
+        "count": 1,
+        "hidden": 0,
+        "entries": [
+          {
+            "action": "report",
+            "enabled": true,
+            "cannot": 0
+          }
+        ]
+      }
+    },
+    {
+      "rule": "a selected row the report does not reach: the report, unlike the others, says nothing it cannot reach",
+      "rows": [
+        {
+          "id": "a",
+          "move": true,
+          "copy": true,
+          "report": false,
+          "delete": true
+        },
+        {
+          "id": "b",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        }
+      ],
+      "selected": [
+        "a",
+        "b"
+      ],
+      "shown": [
+        "a",
+        "b"
+      ],
+      "expected": {
+        "offered": true,
+        "count": 2,
+        "hidden": 0,
+        "entries": [
+          {
+            "action": "move",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "copy",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "report",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "delete",
+            "enabled": true,
+            "cannot": 0
+          }
+        ]
+      }
+    },
+    {
+      "rule": "no row allows anything (offline, the report not published): no Select",
+      "rows": [
+        {
+          "id": "a",
+          "move": false,
+          "copy": false,
+          "report": false,
+          "delete": false
+        }
+      ],
+      "selected": [],
+      "shown": [
+        "a"
+      ],
+      "expected": {
+        "offered": false,
+        "count": 0,
+        "hidden": 0,
+        "entries": []
+      }
+    },
+    {
+      "rule": "a kind this build does not copy: no copy where no row copies",
+      "rows": [
+        {
+          "id": "a",
+          "move": true,
+          "copy": false,
+          "report": true,
+          "delete": true
+        },
+        {
+          "id": "b",
+          "move": true,
+          "copy": false,
+          "report": true,
+          "delete": true
+        }
+      ],
+      "selected": [
+        "a",
+        "b"
+      ],
+      "shown": [
+        "a",
+        "b"
+      ],
+      "expected": {
+        "offered": true,
+        "count": 2,
+        "hidden": 0,
+        "entries": [
+          {
+            "action": "move",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "report",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "delete",
+            "enabled": true,
+            "cannot": 0
+          }
+        ]
+      }
+    },
+    {
+      "rule": "the tab hides a selected row: counted, and said as hidden",
+      "rows": [
+        {
+          "id": "a",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        },
+        {
+          "id": "b",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        },
+        {
+          "id": "c",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        }
+      ],
+      "selected": [
+        "a",
+        "c"
+      ],
+      "shown": [
+        "a",
+        "b"
+      ],
+      "expected": {
+        "offered": true,
+        "count": 2,
+        "hidden": 1,
+        "entries": [
+          {
+            "action": "move",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "copy",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "report",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "delete",
+            "enabled": true,
+            "cannot": 0
+          }
+        ]
+      }
+    },
+    {
+      "rule": "a selected node that left the level counts nowhere",
+      "rows": [
+        {
+          "id": "a",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        },
+        {
+          "id": "b",
+          "move": true,
+          "copy": true,
+          "report": true,
+          "delete": true
+        }
+      ],
+      "selected": [
+        "a",
+        "gone"
+      ],
+      "shown": [
+        "a",
+        "b"
+      ],
+      "expected": {
+        "offered": true,
+        "count": 1,
+        "hidden": 0,
+        "entries": [
+          {
+            "action": "move",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "copy",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "report",
+            "enabled": true,
+            "cannot": 0
+          },
+          {
+            "action": "delete",
+            "enabled": true,
+            "cannot": 0
+          }
+        ]
+      }
+    }
+  ]
+}

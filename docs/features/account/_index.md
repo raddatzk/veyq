@@ -37,6 +37,7 @@ holds only **public** keys and ciphertext, never the password and never a conten
 - ★ [Trust this device (only password)](use-cases/uc.account.trust-device.md) — **built (web + backend)** (the DEVICE wrap — password still required, Secret Key not)
 - ★ [Sign in & remember this device](use-cases/uc.account.remember-this-device.md) — **built (web + backend)** (the combined sign-in+unlock screen; a "remember me" toggle auto-enrols the DEVICE wrap or the password-less device-key wrap; [ADR 0005 §17–20](../../decisions/0005-unlock-methods-and-device-trust.md))
 - Log in with a passkey — planned; nothing writes or opens a `PASSKEY` wrap yet (alternate auth + PRF-derived unlock; [ADR 0005](../../decisions/0005-unlock-methods-and-device-trust.md))
+- [Unlock an account on a TV with its PIN](use-cases/uc.account.unlock-with-a-pin.md) — **built (backend + the apps on a TV)** (the fourth level, `DEVICE_PIN`: a six-digit PIN per account on a TV, bound by its hardware and counted by the server, [ADR 0160](../../decisions/0160-a-tv-unlocks-an-account-by-a-pin-the-device-hardware-binds-and-the-server-counts.md))
 - ★ [Onboard a device from one you are already signed in on](use-cases/uc.account.onboard-device.md) — **built (web + backend)** (two directions — *add a device* and *sign in with a QR code*; the grant carries the Master Key **and** a session, so no password and no Secret Key is typed on the new device; [ADR 0059](../../decisions/0059-device-linking.md))
 - [uc.account.change-password](use-cases/uc.account.change-password.md) — **built (backend + web)**
   (`cr-authenticated-password-change`, then `cr-change-password-cold-credential-gate`): change a password you
@@ -76,4 +77,4 @@ holds only **public** keys and ciphertext, never the password and never a conten
 
 **Terms gate** — an *operational* gate that sits on a **session**, above unlock ([ADR 0035](../../decisions/0035-server-terms-of-service.md)):
 
-- ★ [Accept the tenant's terms](use-cases/uc.account.accept-terms.md) — **built (web, cr-0114)** (a hard member gate on a stale `accepted_terms_revision`; server-side, re-accept on a bump; the space owner sets the revision in [uc.admin.tenant-terms](../admin/use-cases/uc.admin.tenant-terms.md))
+- ★ [Accept the tenant's terms](use-cases/uc.account.accept-terms.md) — **built (web, cr-0114; the apps 2026-11-26, ADR 0035 § The apps' gate)** (a hard member gate on a stale `accepted_terms_revision`; server-side, re-accept on a bump; the space owner sets the revision in [uc.admin.tenant-terms](../admin/use-cases/uc.admin.tenant-terms.md))

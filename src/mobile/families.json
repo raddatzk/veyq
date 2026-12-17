@@ -1,0 +1,47 @@
+{
+  "_": "The app families (ADR 0165): what each one's version counts and what its release carries. A family's minor is the number of commits since VERSION changed that touch one of its paths (`shared`, `desktops` where the family says so, its own), counted by scripts/app_family.py, the one reader. `exclude` is never counted: prose, tests and the two specs no app calls. `packages`: per staging platform (checks.yml's `apps-stage`) the file, `{version}` the family's, and its media type; a family without one is not released yet (ADR 0164). `none` names what under src/mobile/ belongs to no family, and why. scripts/validate_app_families.py holds that every path exists and that nothing under src/mobile/ is missing here. A path added or removed moves the count; a release refuses one that fell.",
+  "exclude": ["**/*.md", "**/src/*Test/**", "**/*_selftest.py", "contracts/api/instance.openapi.yaml", "contracts/api/operator.openapi.yaml"],
+  "shared": [
+    "contracts/api",
+    "src/mobile/apps",
+    "src/mobile/build.gradle.kts",
+    "src/mobile/composition",
+    "src/mobile/core",
+    "src/mobile/gradle",
+    "src/mobile/gradle.properties",
+    "src/mobile/settings.gradle.kts",
+    "src/mobile/theme",
+    "src/mobile/words",
+    "src/web/src/assets/brand",
+    "src/web/src/styles/base.css"
+  ],
+  "desktops": ["src/mobile/bridge", "src/mobile/desktop-identity.json"],
+  "families": {
+    "android": {"name": "Android", "paths": ["src/mobile/android"], "packages": {}},
+    "apple": {"name": "Apple", "paths": ["src/mobile/apple"], "packages": {}},
+    "linux": {
+      "name": "Linux",
+      "desktop": true,
+      "paths": ["src/mobile/linux"],
+      "packages": {
+        "flatpak-x86_64": {"file": "veyq-{version}-x86_64.flatpak", "media": "application/vnd.flatpak"},
+        "flatpak-aarch64": {"file": "veyq-{version}-aarch64.flatpak", "media": "application/vnd.flatpak"}
+      }
+    },
+    "windows": {
+      "name": "Windows",
+      "desktop": true,
+      "paths": ["src/mobile/windows"],
+      "packages": {
+        "msix-x64": {"file": "veyq-{version}-x64.msix", "media": "application/msix"}
+      }
+    }
+  },
+  "none": {
+    "src/mobile/CLAUDE.md": "prose",
+    "src/mobile/families.json": "this file: a path it gains or loses moves the counts by itself",
+    "src/mobile/gradlew": "the wrapper's start script; the Gradle it starts is src/mobile/gradle/wrapper's",
+    "src/mobile/gradlew.bat": "the wrapper's start script; the Gradle it starts is src/mobile/gradle/wrapper's",
+    "src/mobile/testing": "the modules' test support, in no app"
+  }
+}

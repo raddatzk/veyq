@@ -25,13 +25,17 @@
 // **Paging is instant where it can be** (`../previewCache.ts`): the decrypted previews stay in memory while the lightbox is
 // open, bounded by size, so a step back shows the item at once; once an item's preview is shown its two neighbours are read
 // ahead, which also keeps the slideshow one step ahead. A block or a removal drops the item's bytes, closing drops them all.
+// **A playing video interrupts the music** (ADR 0142 decision 13): its `playing` pauses core's player through
+// `interrupt()`; its `pause`, its `ended`, an item change (by hand or the slideshow) and the lightbox's close end the
+// interruption, which resumes the music unless the listener played or paused it meanwhile. A muted video counts as playing.
 //
 // **One lightbox for a member and a share guest** (inbox #401). It touches no API itself: every byte and seal comes
 // through the loaders the Memory's data source hands in (`../source.ts`, the member's or the guest's — required, so no
 // default can fall through to a member call), and every write is offered per right, never by a mode flag:
 // the delete where `canDelete` answers for the shown item (a member's trash any, a
 // guest's purge only its own — the parent runs each), the capture-time correction and the place-name backfill where
-// the source carries the medium's meta door (`mediaMeta`), the heavy EXIF where it carries `exifLoader`.
+// the source carries the medium's meta door (`mediaMeta`), the heavy EXIF where it carries `exifLoader`, the item mark
+// where the parent hands `mark` (a scope member's, ADR 0068; uc.memory.gallery step 7, inbox #986).
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -62,6 +66,7 @@ import { registerPlayback, revokePlayback, handleFromUrl } from '../../../sw/reg
 import { useObjectUrl } from '../../../shared/state/useObjectUrls'
 import { formatBytes } from '../../../shared/formatBytes'
 import type { MediaMetaDoor } from '../source'
+import type { LightboxMark } from '../lightboxMark'
 import type { UploaderLabel } from '../useUploaderNames'
 import { profileHash } from '../../../core/people/directory'
 import { usePanZoom } from '../../../shared/ui/usePanZoom'
@@ -103,6 +108,9 @@ const props = defineProps<{
   suspendKeys?: boolean // pause the global Escape/arrow handler while a modal (a cover or banner dialog) is open over it
   /** Offer "Report" for the shown item (`report` event; core's dialog, uc.moderation.report): its host decides. */
   canReport?: boolean
+  /** The item mark (ADR 0068), the tile's heart in the toolbar: the caller's own mark toggled, and how many members marked
+   *  the shown item — the aggregate, as the tile's badge shows it (0 where none may be shown). Absent: no heart. */
+  mark?: LightboxMark
   /** The organizer's selection this opened from, and the run of a shift over it; absent, a save corrects one medium. The
    *  host hands it only where it hands `mediaMeta`. */
   captureTimeShift?: CaptureTimeShift
@@ -141,6 +149,15 @@ const { url: videoUrl, set: setVideo, clear: clearVideo } = useObjectUrl()
 const videoSwUrl = ref<string | null>(null)
 const videoHandle = ref<string | null>(null)
 const videoLoading = ref(false)
+// The end of the music's interruption by the playing video (ADR 0142 decision 13), while one is held. A `playing` that
+// fires again (after a seek or a stall) keeps the end it holds.
+let endMusicInterruption: (() => void) | null = null
+const interruptMusic = () => { endMusicInterruption ??= audioPlayer().interrupt() }
+function resumeMusic() {
+  const end = endMusicInterruption
+  endMusicInterruption = null
+  end?.()
+}
 const loading = ref(false)
 const error = ref(false)
 const downloading = ref(false)
@@ -322,6 +339,7 @@ async function loadPreview() {
   dropZoom() // navigation resets the zoom and revokes the previous item's original
   clearVideo() // drop the previous item's playing video (revoke its blob URL)
   stopSwPlayback() // and tear down any SW playback of the previous item (revoke handle + port)
+  resumeMusic() // the previous item's video is gone: the music it interrupted plays on
   videoLoading.value = false
   error.value = false
   if (!item.value || !previewable.value) return
@@ -868,6 +886,7 @@ onBeforeUnmount(() => {
   slideshow.stop()
   previews.clear()
   stopSwPlayback() // revoke any live SW playback (its port + in-SW plaintext cache) when the lightbox unmounts
+  resumeMusic() // closing ends the video's interruption of the music
 })
 </script>
 
@@ -915,6 +934,20 @@ onBeforeUnmount(() => {
           @click="toggleShuffle"
         >
           <VeyqIcon name="shuffle" />
+        </button>
+        <button
+          v-if="item && mark && !item.blocked"
+          class="veyq-icon-button lightbox-icon-button lightbox-mark-button"
+          :class="{ 'is-marked': mark.mine(item), 'has-count': mark.count(item) > 0 }"
+          type="button"
+          data-testid="lightbox-mark"
+          :aria-pressed="mark.mine(item)"
+          :aria-label="t(mark.mine(item) ? 'media.marks.unmark' : 'media.marks.mark')"
+          :title="mark.count(item) > 0 ? t('media.marks.markedBy', { count: mark.count(item) }, mark.count(item)) : t(mark.mine(item) ? 'media.marks.unmark' : 'media.marks.mark')"
+          @click="mark.toggle(item)"
+        >
+          <VeyqIcon :name="mark.mine(item) ? 'heart-fill' : 'heart'" />
+          <span v-if="mark.count(item) > 0" class="lightbox-mark-count">{{ mark.count(item) }}</span>
         </button>
         <button
           v-if="!item?.blocked"
@@ -993,7 +1026,7 @@ onBeforeUnmount(() => {
           <!-- Video playback (#104, ADR 0047): once the user clicks play, the video plays either from the SW range
                path (`videoSwUrl` = /__media/<handle>, ADR 0047) or, as a fallback, a decrypted typed blob URL
                (`videoUrl`, Slice 1). Before that, a video shows its poster (the PREVIEW tier) + a play affordance. -->
-          <video v-else-if="videoSwUrl || videoUrl" :src="videoSwUrl ?? videoUrl ?? undefined" controls autoplay playsinline />
+          <video v-else-if="videoSwUrl || videoUrl" :src="videoSwUrl ?? videoUrl ?? undefined" controls autoplay playsinline @playing="interruptMusic" @pause="resumeMusic" @ended="resumeMusic" />
           <div v-else-if="videoType && previewUrl" class="media-lightbox-video-poster">
             <img :src="previewUrl" :alt="memoryName" />
             <button

@@ -4,8 +4,13 @@
 - **Type:** **Enabler** — structural foundation, no standalone end-user goal
   ([features/README → use-case vs enabler vs ADR vs change-request](../../README.md#use-case-vs-enabler-vs-adr-vs-change-request)).
 - **Status:** **built** — decided in [ADR 0135](../../../decisions/0135-background-music-is-a-nodes-own-audio-media-played-by-cores-player.md)
-  decisions 6–8: `src/web/src/core/audio/` (`order.ts`, `fades.ts`, `player.ts`, `AudioBar.vue`), mounted by
-  `AppShell.vue` and `ShareView.vue`.
+  decisions 6–8: `src/web/src/core/audio/` (`player.ts`, `AudioBar.vue`; the order and the fades are the platform core's
+  `audio/`, drawn through `@veyq/core-js/audio` since ADR 0155's seventh slice), mounted by
+  `AppShell.vue` and `ShareView.vue`; a lightbox video's interruption (`interrupt()`) is built by
+  [ADR 0142](../../../decisions/0142-the-apps-play-a-nodes-music-through-the-cores-player-each-platform-plays-bytes-and-lends-its-system-controls.md)
+  decision 13. The apps' port is built by the same ADR ([§ In the apps](#in-the-apps)): the Kotlin core's `audio/`,
+  each platform's decks and system controls; its passes on Android, Windows and Linux are in ADR 0142's Consequences,
+  Apple's are open ([native-apps](../../../crosscutting/native-apps.md) § Open).
 - **Provides:** to every application, one player in the web shell. The application hands it a queue of tracks, and
   core plays it: in shuffled order, endlessly, crossfading, with a bar below the shell's footer that stays while the
   viewer moves between pages and spaces.
@@ -58,6 +63,13 @@ holds the keys, exactly as the lightbox does, and core plays the URL it gets. `r
   lightbox's slideshow) leaves them out.
 - **MediaSession:** the title, and play, pause, next, previous and seek, so the lock screen and the media keys work.
 - **One queue at a time:** a new queue replaces the one playing, crossfading into it.
+- **A video interrupts it** (ADR 0142 decision 13): `interrupt()` pauses a playing queue and returns an end, which
+  resumes the queue only when it was playing when interrupted and no listener's play or pause, new queue or stop came
+  between; the end is good once. A play pressed during the video sounds both, and the end then does nothing; a pause
+  pressed keeps it paused after the video. A track still loading when the video starts (the queue's first, or the next
+  one on its way in) is held: it does not start during the video, and the end starts it. While interrupted the bar, the
+  compact controls and the lock screen show it paused. Memories' lightbox (`MediaLightbox.vue`) raises it when its `<video>` fires `playing` (a muted video counts)
+  and ends it on the video's `pause` and `ended`, an item change (by hand or the slideshow) and its unmount.
 
 ## Lifetime
 
@@ -75,9 +87,37 @@ Every source is released when the player unmounts. A sign-out also ends every pl
 - **Depot's file viewer:** keeps its own inline `<audio>`.
 - **A volume control:** the device has one.
 
+## In the apps
+
+[ADR 0142](../../../decisions/0142-the-apps-play-a-nodes-music-through-the-cores-player-each-platform-plays-bytes-and-lends-its-system-controls.md)
+decisions 1–3, 5 and 13:
+
+- **The player is the core's, a port of this one:** `Order`, `Fades`, `MusicPlayer` and `NowPlaying` in the Kotlin
+  core's `audio/`, with the same API and rules and the same tests as twins (`OrderTest`, `FadesTest`, `MusicPlayerTest`,
+  on virtual time). It holds a loading track while the queue is interrupted or the listener paused it, as `player.ts`
+  does.
+- **A platform plays bytes on two decks behind one port** (`Deck`: load, play, pause, seek, position, ramp, clear; the
+  events ended and failed). The core times the crossfade and asks each deck for a volume ramp; the platform runs it
+  (Android a `VolumeShaper` on `MediaPlayer`; Apple, Windows and Linux the volume of `AVPlayer`, `MediaPlayer` and
+  `gtk::MediaFile` stepped, under the port's 50 ms a step). Tracks open as a core `RangeReader`, never a key. On Linux
+  and Windows the decks are the host's, reached through the bridge's `Audio.*` host requests.
+- **Background play and the system's controls** (decision 3): Android a `mediaPlayback` foreground service with a
+  framework `MediaSession` and its notification, audio focus and becoming-noisy; iOS a `.playback` audio session with
+  `UIBackgroundModes` `audio`, Now Playing and the remote commands; macOS Now Playing and the media keys; Windows the
+  window's SMTC with the decks' own `CommandManager` off; Linux MPRIS over gio's D-Bus while a queue is loaded.
+- **The bar and the compact controls** are each platform's, drawn from `NowPlaying` (on Linux and Windows the watched
+  `PlayerShown`): above the application's bar on a phone, along the window's bottom on a desktop; the node's name opens
+  the node by its route.
+- **Lifetime:** one player per signed-in account, made at the tenant's open and stopped where `closeTenant()` closes it
+  — a lock, a sign-out, a tenant switch.
+- **The lightbox raises `interrupt()`** from the core's lightbox model, each platform's video player reporting playing
+  and paused (`Lightbox.Video` across the bridge). Android's video asks for no audio focus of its own, so the music
+  service's focus listener does not take it as a loss.
+
 ## Related
 
-- Decision: [ADR 0135](../../../decisions/0135-background-music-is-a-nodes-own-audio-media-played-by-cores-player.md)
+- Decision: [ADR 0135](../../../decisions/0135-background-music-is-a-nodes-own-audio-media-played-by-cores-player.md),
+  the apps' port: [ADR 0142](../../../decisions/0142-the-apps-play-a-nodes-music-through-the-cores-player-each-platform-plays-bytes-and-lends-its-system-controls.md)
 - Use-case: [uc.memory.background-music](../../memory/use-cases/uc.memory.background-music.md)
 - Feature: [Platform](../_index.md)
 - End-user view (docs site): [Add background music](../../../../site/src/content/docs/memories/add-background-music.mdx)

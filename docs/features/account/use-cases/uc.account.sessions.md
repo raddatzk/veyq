@@ -59,8 +59,8 @@ every device out — complete without names, and E3 says why it shows no list.
    **family rows** whose families the server no longer lists are dropped straight away, as an explicit list of
    ids — never as "keep only what I just saw", which would delete a family another device created between this
    client's read and its write. **Device entries are kept**, because a device whose sessions have all expired is
-   still a device the user named; the register's growth is bounded by evicting the least-recently-seen devices
-   instead. Without that bound, every login in a private window — where the local device id does not survive
+   still a device the user named; the register's growth is bounded by evicting the least-recently-seen
+   **orphans** — devices no family or wrap row names any more — instead, never a device a row still names. Without that bound, every login in a private window — where the local device id does not survive
    the window's close — would add an entry nobody ever removes.
 
 ## Main flow — sign out
@@ -233,6 +233,14 @@ Key again.
   the request arrived on; that is self-knowledge about the caller, not a new fact about the account. The flag
   exists so the UI can keep "this is you" and "sign out everywhere else" honest.
 - **Only active families are listed.** Revoked and expired ones are noise, and the purge removes them anyway.
+- **The apps hold the same panel** on their account's Settings page (Android, the Apple app, Linux, Windows): one core
+  screen model (`session/AccountSettings` in `src/mobile/core`, [ADR 0161](../../../decisions/0161-an-apps-logic-is-the-kotlin-cores-each-platform-draws-only-its-own-ui.md)
+  decision 2) with the web's orderings and this use-case's E1–E5, the names joined from the register on the device, each
+  app only drawing it. Its locked-device path (E3) stays the sign-in's and is not on that page: every app's sign-in
+  offers it (`SessionModel.signInLocked`, `Gate.Locked`; [ADR 0154](../../../decisions/0154-every-app-draws-the-cores-plans-through-a-core-ui-its-applications-plug-into-as-the-webs-do.md)
+  § As built: the sign-in's entries) — the login alone, nothing kept, the revoke before this device's sign-out; its way back
+  signs in anew rather than over the locked session, keeping nothing. The apps are no coverage
+  surface: their proof is the tests and passes [`src/mobile/CLAUDE.md`](../../../../src/mobile/CLAUDE.md) § Prove your work names.
 - **A best-effort name is a starting point, not an identity.** A browser cannot read a machine name, so the
   register seeds a device's label from a browser + platform guess — and, because the label lives in a
   user-owned register rather than on a per-login family, the user can **rename it**. Two identical guesses are
@@ -261,6 +269,7 @@ without your Emergency Kit.
 
 ## Related
 
+- **The apps** (built 2026-11-19, [ADR 0148](../../../decisions/0148-the-apps-account-the-webs-flows-ported-into-the-core-the-kit-written-by-the-core-into-the-file-the-person-chose.md) decision 1; [native-apps](../../../crosscutting/native-apps.md) § Built, by area): the rename of any device a row names, as the web's `renameDeviceOfFamily` (`AccountSettings.renameFamily`). Tests (no coverage surface, ADR 0040): `AccountSettingsTest.aFamilysRenameNamesThatFamilysDeviceAndNoOther`, `.aFamilysRenameRetriedAfterAConflictKeepsTheOtherDevicesWrite`.
 - Feature: [Account & auth](../_index.md)
 - Concepts: [Account & Key Model](../enablers/en.account.key-model.md) (auth ≠ unlock),
   [en.account.device-register](../enablers/en.account.device-register.md) (the sealed register this view reads

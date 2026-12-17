@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -11,6 +12,7 @@ import vue from '@vitejs/plugin-vue'
 import { buildCsp, CSP_POLICY_FILE } from './src/shared/security/csp.ts'
 import { PDF_DECODER_FILES, pdfDataBase } from './src/shared/pdf/pdfOptions.ts'
 import { DEV_BREACH_ORIGIN, DEV_GEOCODER_ORIGIN, DEV_RATES_ORIGIN, DEV_TILE_ORIGIN } from './src/shared/state/mapDefaults.ts'
+import { APP_STORE_ID, smartAppBannerContent } from './src/core/openInApp/smartAppBanner.ts'
 
 // Vite dev-server config. `pnpm run dev` works with the defaults below; the env vars only matter for special
 // setups (the IntelliJ run configs, the media live-smoke). In production the backend's app shell serves the built
@@ -61,6 +63,94 @@ function cspPlugin(dev: boolean): Plugin {
   }
 }
 
+// What a link guest's first load fetches is the entry and its static imports (`index.html`'s modulepreloads, ADR 0155
+// decision 10) — and the member's pages and chrome are not in it (inbox #1310): every page is a chunk the router fetches
+// (`router.ts`), the member's chrome one `AppShell` fetches (`memberChrome.ts`). One static import from the entry's graph
+// puts such a module back into every guest's first load without a test noticing, so the build fails instead, naming the
+// module. Each module named here must be in the bundle at all, or a rename would leave the check guarding nothing.
+const MEMBER_ONLY_MODULES = [
+  'src/views/SpaceView.vue',
+  'src/views/SettingsHubView.vue',
+  'src/views/GroupInvitationsView.vue',
+  'src/views/LoginView.vue',
+  'src/views/ModerationView.vue',
+  'src/views/TenantJoinView.vue',
+  'src/views/RecoverView.vue',
+  'src/components/app/MemberChrome.vue',
+  'src/components/app/AppSidebar.vue',
+  'src/components/app/AppTopbar.vue',
+]
+function memberCodeOutOfTheEntryPlugin(): Plugin {
+  const root = fileURLToPath(new URL('./', import.meta.url))
+  return {
+    name: 'veyq-member-code-out-of-the-entry',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const chunks = Object.values(bundle).filter((c) => c.type === 'chunk')
+      const entry = chunks.find((c) => c.isEntry && c.name === 'main')
+      if (!entry) return this.error('no `main` entry chunk to check')
+      const byFile = new Map(chunks.map((c) => [c.fileName, c]))
+      const eager = new Set<string>()
+      const todo = [entry.fileName]
+      while (todo.length) {
+        const file = todo.pop()!
+        if (eager.has(file)) continue
+        eager.add(file)
+        todo.push(...(byFile.get(file)?.imports ?? []))
+      }
+      for (const module of MEMBER_ONLY_MODULES) {
+        const id = join(root, module)
+        const holder = chunks.find((c) => c.moduleIds.includes(id))
+        if (!holder) return this.error(`${module} is in no chunk - renamed or moved? Name it again in MEMBER_ONLY_MODULES`)
+        if (eager.has(holder.fileName)) {
+          return this.error(`${module} is in ${holder.fileName}, which every first load fetches (the entry or its static imports): import it lazily (inbox #1310)`)
+        }
+      }
+    },
+  }
+}
+
+// The media Service Worker (`sw.js`, ADR 0047) runs without a window: a chunk of the app among its imports would run the
+// app's modules in the worker. The output's grouping (`codeSplitting` below) keeps the worker's modules out of the app's
+// chunks; this fails the build when anything but `src/sw/` is in what `sw.js` loads (inbox #1310).
+function serviceWorkerAlonePlugin(): Plugin {
+  const swDir = fileURLToPath(new URL('./src/sw/', import.meta.url))
+  return {
+    name: 'veyq-service-worker-alone',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const chunks = Object.values(bundle).filter((c) => c.type === 'chunk')
+      const worker = chunks.find((c) => c.isEntry && c.name === 'media-sw')
+      if (!worker) return this.error('no `media-sw` entry chunk to check')
+      const byFile = new Map(chunks.map((c) => [c.fileName, c]))
+      const seen = new Set<string>()
+      const todo = [worker.fileName]
+      while (todo.length) {
+        const file = todo.pop()!
+        if (seen.has(file)) continue
+        seen.add(file)
+        const chunk = byFile.get(file)
+        if (!chunk) continue
+        const stranger = chunk.moduleIds.find((id) => !id.startsWith(swDir))
+        if (stranger) return this.error(`sw.js loads ${file}, which holds ${stranger} - the Service Worker must load only src/sw/ (inbox #1310)`)
+        todo.push(...chunk.imports, ...chunk.dynamicImports)
+      }
+    },
+  }
+}
+
+// Apple's Smart App Banner (ADR 0150 § O2, `src/core/openInApp/smartAppBanner.ts`): Safari on iOS reads the tag from the
+// document it loads, so it is written into `index.html` — and only once the app has an App Store id; until then nothing.
+function smartAppBannerPlugin(): Plugin {
+  return {
+    name: 'veyq-smart-app-banner',
+    transformIndexHtml() {
+      const content = smartAppBannerContent(APP_STORE_ID)
+      return content === null ? [] : [{ tag: 'meta', attrs: { name: 'apple-itunes-app', content }, injectTo: 'head' }]
+    },
+  }
+}
+
 // Vue's runtime creates a Trusted Types policy named `vue` that passes every string through, and writes `v-html` and an
 // `innerHTML` binding through it (runtime-dom's `unsafeToTrustedHTML`): were it allowed, a plain string in a `v-html`
 // would pass the browser's enforcement unseen. The built policy does not name it (csp.ts, ADR 0117), and this plugin
@@ -92,8 +182,8 @@ function vueWithoutPassThroughPolicyPlugin(): Plugin {
 }
 
 // Vite's `build.license` file names each bundled package, its version and its licence text, but not where its source is.
-// MPL-2.0 §3.2(a) asks exactly that of a copy in executable form - ExifReader is MPL-2.0 and ships minified - so this
-// plugin adds, under every package's heading, its published source at that version on npm (the tarball that was bundled,
+// MPL-2.0 §3.2(a) asks exactly that of a copy in executable form of a file-level copyleft package (ExifReader was one, until
+// ADR 0155's media headers' slice replaced it by the core's reader), so this plugin adds, under every package's heading, its published source at that version on npm (the tarball that was bundled,
 // file for file) and its repository when it names one. Every package rather than only MPL: the line costs nothing, and a
 // later file-level copyleft dependency is covered without anyone remembering this. `verify:license-sources` checks dist.
 const LICENSE_FILE = 'third-party-licenses.txt'
@@ -158,6 +248,19 @@ function pdfjsDecoderNotices(): string {
     ].join('\n\n'),
   ).join('\n\n')
 }
+// The Kotlin core (`@veyq/core-js`, ADR 0155) is compiled into JavaScript, the Kotlin standard library with it: no npm
+// package carries it, so Vite's file does not list it. Whenever a module of the package's `dist/` is bundled, its notice
+// goes in under the same heading shape - the version Gradle compiled with (`dist/kotlin-stdlib.version`), the tag of
+// that version on Kotlin's repository as its `Source:`, and the Apache-2.0 text (`verify:license-sources` holds that form).
+const CORE_JS_DIR = fileURLToPath(new URL('../packages/core-js/', import.meta.url))
+function kotlinStdlibNotice(): string {
+  const version = readFileSync(join(CORE_JS_DIR, 'dist', 'kotlin-stdlib.version'), 'utf8').trim()
+  return [
+    `## kotlin-stdlib - ${version} (Apache-2.0)`,
+    `Source: https://github.com/JetBrains/kotlin/tree/v${version}\nCovers: the Kotlin standard library, compiled into @veyq/core-js`,
+    readFileSync(join(CORE_JS_DIR, 'notices', 'kotlin-stdlib.txt'), 'utf8').trim(),
+  ].join('\n\n')
+}
 function licenseSourcesPlugin(): Plugin {
   return {
     name: 'veyq-license-sources',
@@ -171,10 +274,12 @@ function licenseSourcesPlugin(): Plugin {
         const cache = new Map()
         const repositories = new Map<string, string | undefined>()
         let encoderBundled = false
+        let coreBundled = false
         for (const chunk of Object.values(bundle)) {
           if (chunk.type !== 'chunk') continue
           for (const id of chunk.moduleIds) {
             if (id.startsWith(WEBP_ENCODER_DIR)) encoderBundled = true
+            if (id.startsWith(join(CORE_JS_DIR, 'dist'))) coreBundled = true
             const pkg = packageOf(id, cache)
             if (pkg) repositories.set(`${pkg.name} - ${pkg.version}`, repositoryUrl(pkg.repository))
           }
@@ -185,6 +290,7 @@ function licenseSourcesPlugin(): Plugin {
           return `${heading}\n\n${lines.join('\n')}`
         })
         if (encoderBundled) asset.source = `${asset.source.trimEnd()}\n\n${libwebpNotice()}\n`
+        if (coreBundled) asset.source = `${asset.source.trimEnd()}\n\n${kotlinStdlibNotice()}\n`
         if (Object.keys(bundle).some((name) => name.startsWith(`${pdfjsDataDir()}decoders/`))) asset.source = `${asset.source.trimEnd()}\n\n${pdfjsDecoderNotices()}\n`
       },
     },
@@ -344,6 +450,29 @@ function devSeedCredentialsPlugin(): Plugin {
 // The repository root: the nearest directory above this file that holds `VERSION`. Walked up to rather than counted in
 // `../`, because how deep the client sits in the checkout is the layout's to decide (ADR 0106), and a count gone stale
 // in the dev-credentials endpoint would be swallowed by its catch and answer 404 in silence. Not found, it throws.
+// The Kotlin core's search (`@veyq/core-js`, ADR 0155) is Gradle's output, not a source Vite compiles: `pnpm run dev`
+// builds it once (`core`), and this keeps Gradle watching the core while the dev server runs, so a saved `.kt` change
+// rewrites the package's `dist/` and the page reloads from it with no manual step. Dev only; `VEYQ_CORE_WATCH=0` turns
+// it off (a second dev server beside one that watches already).
+function coreJsWatchPlugin(): Plugin {
+  return {
+    name: 'veyq-core-js-watch',
+    apply: 'serve',
+    configureServer(server) {
+      if (process.env.VEYQ_CORE_WATCH === '0' || process.env.VITEST) return
+      const build = fileURLToPath(new URL('../packages/core-js/scripts/build.py', import.meta.url))
+      const gradle = spawn('python3', [build, '--watch'], { stdio: ['ignore', 'inherit', 'inherit'] })
+      server.httpServer?.on('close', () => gradle.kill())
+      process.on('exit', () => gradle.kill())
+    },
+    // The watch writes the development link, which keeps what dead-code elimination drops - Ktor's Node branch among
+    // it, `import('ws')`, never taken in a browser and no dependency of the web: answered with an empty module.
+    resolveId: (id) => (id === 'ws' ? NO_WS : undefined),
+    load: (id) => (id === NO_WS ? 'export default undefined' : undefined),
+  }
+}
+const NO_WS = '\0veyq-no-ws'
+
 function repoRoot(): string {
   const start = dirname(fileURLToPath(import.meta.url))
   let dir = start
@@ -364,7 +493,7 @@ function platformMajor(): number {
 
 export default defineConfig(({ command }) => {
   return {
-    plugins: [vue(), vueWithoutPassThroughPolicyPlugin(), cspPlugin(command === 'serve'), pdfjsAssetsPlugin(), mediaSwDevPlugin(), bootWatchdogDevPlugin(), devSeedCredentialsPlugin(), licenseSourcesPlugin()],
+    plugins: [vue(), vueWithoutPassThroughPolicyPlugin(), cspPlugin(command === 'serve'), smartAppBannerPlugin(), pdfjsAssetsPlugin(), mediaSwDevPlugin(), bootWatchdogDevPlugin(), devSeedCredentialsPlugin(), licenseSourcesPlugin(), memberCodeOutOfTheEntryPlugin(), serviceWorkerAlonePlugin(), coreJsWatchPlugin()],
     define: {
       __PDFJS_VERSION__: JSON.stringify(pdfjsPackage().version),
       // The platform's one major (ADR 0085 decision 1), read from the repository's VERSION as the backend's build reads
@@ -407,6 +536,24 @@ export default defineConfig(({ command }) => {
           // backend's static handler serves it with a script MIME type under `nosniff` - an `.mjs` is not in every MIME table.
           assetFileNames: (asset) =>
             (asset.names ?? []).some((n) => /^pdf\.worker/.test(n)) ? 'assets/[name]-[hash].js' : 'assets/[name]-[hash][extname]',
+          // What every first load fetches is a few files, not dozens (inbox #1310). Left to itself the bundler cuts the
+          // entry's static graph into one chunk per set of importers, and with every page lazy (`router.ts`) that set is
+          // different for almost every module: 82 files for the entry alone, measured 2026-11-25, which made a guest's
+          // first paint slower over HTTP/1.1 at 150 ms RTT although 61 KB lighter. So the modules the entry reaches
+          // statically (`$initial`) are one chunk — the npm libraries apart (`vendor`), which change with a dependency
+          // update rather than with every release, so a member's cache keeps them across most releases. The Service
+          // Worker's modules stay out of both: `sw.js` must never import the app (it would run it in the worker), so the
+          // two it shares with the app are a chunk of their own (`sw-shared`), and the rest of `src/sw/` is the worker's
+          // entry alone; `serviceWorkerAlonePlugin` checks what `sw.js` loads. The start watchdog (ADR 0136) stays out too:
+          // it is an entry of its own that must import nothing, so grouped into `entry` its file would only import that
+          // chunk and hang with it (`verify:boot-watchdog`).
+          codeSplitting: {
+            groups: [
+              { name: 'sw-shared', test: /[\\/]src[\\/]sw[\\/](protocol|range)\.ts$/, priority: 3 },
+              { name: 'vendor', tags: ['$initial'], test: /[\\/]node_modules[\\/]/, priority: 2 },
+              { name: 'entry', tags: ['$initial'], test: /^(?!.*[\\/]src[\\/](?:sw[\\/]|boot[\\/]watchdog\.ts$))/, priority: 1 },
+            ],
+          },
         },
       },
     },

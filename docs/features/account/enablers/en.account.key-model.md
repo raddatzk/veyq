@@ -10,6 +10,7 @@
 - **Serves (use-cases):** [login](../use-cases/uc.account.login.md), [unlock](../use-cases/uc.account.unlock.md),
   [trust-device](../use-cases/uc.account.trust-device.md),
   [remember-this-device](../use-cases/uc.account.remember-this-device.md),
+  [unlock-with-a-pin](../use-cases/uc.account.unlock-with-a-pin.md),
   [sessions](../use-cases/uc.account.sessions.md),
   [onboard-device](../use-cases/uc.account.onboard-device.md),
   [recover-access](../use-cases/uc.account.recover-access.md),
@@ -72,7 +73,7 @@ always ciphertext the server stores but cannot open.
 | Account password | Human secret, **never sent to the server** | — (never leaves the device) | Locally derives two domain-separated things: the **auth keypair** (login) and the **unlock KEK** (with the Secret Key, to open a Master Key wrap). |
 | Auth keypair (`authPublicKey` / `authPrivateKey`) | Ed25519 signing keypair derived from the password (`seed = Argon2id(password, authSalt)`) | Only the **public** key is stored; the private key is derived on demand, never stored or sent | Login by **challenge-response**: the client signs a server nonce with `authPrivateKey`; the server verifies with `authPublicKey`. Separate from the identity keypair and from content; Ed25519 now, PQ/hybrid later. |
 | Secret Key | High-entropy user-held secret (Emergency Kit / enrolled devices) | **Never** stored server-side | Combined with the password for two-secret key derivation (2SKD); protects content unlock after a DB breach. Replaced only when the account is secured, which issues a new Emergency Kit ([Rotation after a compromise](#rotation-after-a-compromise)); a password change, a reset and a change of the sign-in address keep it. The derivation is [Unlock methods & KEK derivation](#unlock-methods--kek-derivation) below; the threat it answers is [Security Model → Threat model](../../../crosscutting/security-model.md#threat-model--trust-boundaries). |
-| Master Key | 32-byte symmetric account root | Only as `MasterKeyWrap.wrappedKey`: one `PASSWORD` and one `RECOVERY` wrap, plus one per enrolled device (`DEVICE`, `DEVICE_KEY`); the contract also names `PASSKEY`, which no client writes yet | Opens `wrappedIdentityPrivateKey`. Stable across a password change and a reset (only a rotation replaces it); a credential change rewrites the two cold wraps and deletes every other one (below). |
+| Master Key | 32-byte symmetric account root | Only as `MasterKeyWrap.wrappedKey`: one `PASSWORD` and one `RECOVERY` wrap, plus one per enrolled device (`DEVICE`, `DEVICE_KEY`, a TV's `DEVICE_PIN`); the contract also names `PASSKEY`, which no client writes yet | Opens `wrappedIdentityPrivateKey`. Stable across a password change and a reset (only a rotation replaces it); a credential change rewrites the two cold wraps and deletes every other one (below). |
 | Unlock KEK | Derived in-memory wrapping key | **Never** stored server-side | Opens exactly one Master Key wrap. Derived on the client, then discarded. |
 | Identity public key (`identityPublicKey`) | `lp(kem) ‖ lp(sign)`: the X-Wing encapsulation key (X25519 + ML-KEM-768, 1216 bytes — [ADR 0017](../../../decisions/0017-crypto-primitives-and-post-quantum-strategy.md) decision 2) + the Ed25519 signing public key | Published in the key directory | Grant address ("mailbox slot"); fingerprint/safety-number input; verifies the grants this user signs ([ADR 0028](../../../decisions/0028-identity-authenticity-tofu-verification.md) Decision 6). |
 | Identity private key (`wrappedIdentityPrivateKey`) | `lp(kemSeed) ‖ lp(sign)`: the 32-byte X-Wing seed, which is X-Wing's decapsulation key and derives the encapsulation key, + the Ed25519 signing seed | Only wrapped under the Master Key | Opens scope grants wrapped to this user; signs every grant this user issues. |
@@ -137,6 +138,7 @@ are [ADR 0004](../../../decisions/0004-session-tokens.md).
 | **Recovery (`RECOVERY`)** | `Argon2id(secretKey, recoverySalt)` — `kekRecovery` | Bypasses the **password**, never the Secret Key. Released only against address control + proof of the Secret Key ([ADR 0054](../../../decisions/0054-password-recovery-two-factor-release.md)). |
 | **Trusted device (`DEVICE`)** | `Argon2id(lp(HMAC(deviceKey, "veyq/v1/device-bind")) ‖ lp(password), salt)` — `kekDevicePassword` | Two factors — the password **+** a device-bound key — swapping the *cold* Secret Key for a device-local one; this device unlocks with the **password alone** (no Secret Key). Still password-gated: a stolen device alone opens nothing. |
 | **Passwordless device (`DEVICE_KEY`)** | a device-held **random** key `K` (`wrap = symWrap(K, masterKey)`) | **No password** — the device holds `K` ungated, so a stolen *unlocked* device opens content. Explicit opt-in, never a default: [remember-this-device](../use-cases/uc.account.remember-this-device.md). |
+| **A TV's PIN (`DEVICE_PIN`)** | `Argon2id(utf8(PIN), HKDF(F ‖ S, "veyq/v1/pin-kek"))` — `kekPin`; `F` the TV's hardware factor, `S` a server share released only to the PIN's verifier `HKDF(F, "veyq/v1/pin-verifier" ‖ PIN)` | A TV's only level ([ADR 0160](../../../decisions/0160-a-tv-unlocks-an-account-by-a-pin-the-device-hardware-binds-and-the-server-counts.md)): six digits per account, the server counts — the tenth wrong one in a row deletes the wrap. Online only; its `kdfParams` carry the parameters alone, the salt never leaves the device. Neither the operator nor a thief with code on the TV opens it alone; together they search the PINs offline (the residual). [unlock-with-a-pin](../use-cases/uc.account.unlock-with-a-pin.md); pinned by the `pin_kek` and `pin_verifier` vectors, held by the Kotlin core's conformance suite (the web takes no PIN). |
 
 The factor comes first and every input is length-prefixed: `lp(x) = u32be(len(x)) ‖ x`, the password as its NFC
 UTF-8 bytes. The functions are in [`v1.ts`](../../../../src/packages/crypto/src/v1.ts), pinned by the `kek` vectors in
@@ -151,7 +153,7 @@ script can export its bytes, but the bind it computes is fixed and can be copied
 wrap's real second factor, [ADR 0005](../../../decisions/0005-unlock-methods-and-device-trust.md) §5); the `DEVICE_KEY` `K` is a
 random key held by the device. Device trust is **per device**: each trusted/enrolled device writes **its own**
 wrap (own key + salt), so a phone and a laptop are two independent wraps on the same Master Key — unlike the
-floor methods, `DEVICE`/`DEVICE_KEY`/`PASSKEY` may appear more than once ([ADR 0005](../../../decisions/0005-unlock-methods-and-device-trust.md)).
+floor methods, `DEVICE`/`DEVICE_KEY`/`DEVICE_PIN`/`PASSKEY` may appear more than once ([ADR 0005](../../../decisions/0005-unlock-methods-and-device-trust.md)).
 
 ## Adding / removing unlock methods
 
@@ -283,12 +285,13 @@ it rescuing data.
 
 ## The Emergency Kit
 
-The kit is the Secret Key made portable, and it is a **format with two writers and one reader**: `web` writes
+The kit is the Secret Key made portable, and it is a **format with two writers and two readers**: `web` writes
 it when an account is born by joining a tenant, when an account is secured (a new Secret Key), when its sign-in address
 changes and when a clearer kit is made (the same Secret Key), `admin-web` when the Server Owner's account is born at setup
-([ADR 0065](../../../decisions/0065-admin-ui-cli-separate-service.md)), and only `web` reads it, at unlock.
-Two round-trip tests in two packages cannot keep a writer and a reader in agreement, so the codec exists
-**once**, in `@veyq/crypto`, pinned by a fixed-literal vector.
+([ADR 0065](../../../decisions/0065-admin-ui-cli-separate-service.md)); `web` reads it at unlock, and the native apps
+read it at sign-in, their read in the core ([ADR 0161](../../../decisions/0161-an-apps-logic-is-the-kotlin-cores-each-platform-draws-only-its-own-ui.md) decision 1: one Kotlin implementation for every app).
+Two round-trip tests in two packages cannot keep a writer and a reader in agreement, so the web's codec exists
+**once**, in `@veyq/crypto`, and both readers are pinned by the same fixed-literal vector.
 
 - **The token** is `veyqkit:` followed by the unpadded base64url of the UTF-8 bytes of the compact JSON
   `{"v":3,"email":…,"sk":…,"srv":…}`, in that key order — `sk` being the Secret Key in its text form (below), `srv` the
@@ -317,6 +320,16 @@ Two round-trip tests in two packages cannot keep a writer and a reader in agreem
   2400 px on its longer side. What was measured (macOS PDFKit's save keeps the token raw, a Quartz redraw drops it,
   and how much distortion a photographed kit stands) is stated where the fixtures are,
   `src/web/src/features/account/emergencyKit/emergencyKit.import.test.ts`.
+- **The apps read a kit file in the same order, with one step more.** (a) the token in the file's bytes; (b) the
+  document information's `Keywords`, through the core's own small PDF reader (a tolerant scan of the file's objects,
+  object streams inflated, a later definition winning); (c) the QR on the first three pages, each drawn 2400 px wide by
+  the platform's own PDF renderer and decoded by the core — an image file straight to its QR, as on the web; and
+  (d) **only where the token found carries no `srv`**, the first address field of the PDF's form, read as a typed
+  server. Address fields 2 and 3 are never read (they are the person's notes; a kit is one instance's), and the printed
+  email and Secret Key are never read as text. Where the app has a camera, its QR is also **scanned**. The platform
+  only picks the file, draws a page or a picture and runs the camera; where to look, in which order and what counts is
+  the core's. The kit is read on the device and its key held by the sign-in, never shown again; the server it fills
+  stays editable. The site tells a person on [Install the app](../../../../site/src/content/docs/getting-started/install-the-app.mdx).
 - **The printed text follows the writer's UI language; the token never does.** The sheet is one A4 page: the
   email and the Secret Key; where the person signs in — three form fields for addresses, fillable on screen or by
   hand, the first holding the kit's server as a person types it (its host), where the kit has one; the QR with three
@@ -368,8 +381,11 @@ a key). "Block", never "group", in what a person reads: a group is the `GROUP` s
 `0` and `I`, `L` as `1`, as the invite code does. What then is not 54 symbols of the alphabet is **malformed**; 54
 symbols that are not exactly the form of the bytes they decode to — a check that disagrees, or padding bits set in
 the 52nd symbol — are a **typo**, and the Secret-Key field says so before anything is derived (one misread symbol
-slips past the check with probability 2^-10). Every flow that takes a typed key decodes it here; a key that does not
-read is a credential that does not match.
+slips past the check with probability 2^-10); a malformed entry says nothing while it is typed. Every flow that takes a
+typed key decodes it here; a key that does not read is a credential that does not match. The apps read the same form in
+their Kotlin core (`crypto/SecretKey.kt`, `SecretKeyText.reading`), which answers the same two problems typed
+(`SecretKeyProblem`), so every app's Secret-Key field says the typo as the web's does (ADR 0151 § Consequences);
+`secret_key_text.refused` pins which text is which for both readers.
 
 ## Registration (account creation) — high level
 
@@ -396,6 +412,7 @@ a tenant grants the account the tenant's key from its invite
 - Serves: [login](../use-cases/uc.account.login.md), [unlock](../use-cases/uc.account.unlock.md),
   [trust-device](../use-cases/uc.account.trust-device.md),
   [remember-this-device](../use-cases/uc.account.remember-this-device.md),
+  [unlock-with-a-pin](../use-cases/uc.account.unlock-with-a-pin.md),
   [sessions](../use-cases/uc.account.sessions.md),
   [onboard-device](../use-cases/uc.account.onboard-device.md),
   [recover-access](../use-cases/uc.account.recover-access.md),

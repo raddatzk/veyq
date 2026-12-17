@@ -107,7 +107,7 @@ async function restore(row: TrashedNode, newName?: string) {
     // A `slug_taken` is the ONLY recoverable one, and it is recovered the way a create is — the row turns into
     // a name field. `scope_deleting` and everything else are a plain failure: the remedy is not a new name.
     if (await isCodedError(e, HttpStatus.conflict, 'slug_taken')) {
-      rowError.value = { id: row.id, message: t('node.slugTaken') }
+      rowError.value = { id: row.id, message: t('words.node_slug_taken') }
       startRetry(row)
     } else {
       rowError.value = { id: row.id, message: t('node.trash.restoreFailed') }
@@ -154,8 +154,6 @@ onMounted(() => void load())
     :keep-on-outside="busy !== null"
     @update:visible="emit('close')"
   >
-    <p class="dialog-copy">{{ t('node.trash.hint') }}</p>
-
     <div v-if="loading" class="trash-state"><VeyqSpinner /></div>
     <VeyqMessage v-else-if="loadFailed" tone="error">{{ t('node.trash.loadFailed') }}</VeyqMessage>
     <p v-else-if="rows.length === 0" class="trash-state">{{ t('node.trash.empty') }}</p>

@@ -1,23 +1,13 @@
 <script setup lang="ts">
-// Top-level layout switch (cr-0030). Markup + classes are the design source's AppShell verbatim (the
-// .app-shell grid: .app-compact-header places the sidebar + topbar, .app-workspace > main.content holds the
-// route) so layout.css styles it identically. Ours only differs in the gate: routes flagged
-// `meta.layout === 'app'` render the workspace shell; everything else keeps the centered .public-shell. The
-// router already gates app routes on session + unlocked, so this decides layout — and opens a scope for an app route
-// that is not the home (below). Below the workspace sits the
-// operator footer (uc.admin.operator-details): who runs the instance and its terms, reachable from every page of the
-// signed-in app as § 5 DDG asks of a provider identification and DSA Art. 14(1) of the terms. Above the route sits the
-// donation banner as a member's (uc.platform.support-the-project, ADR 0124) — on the signed-in app only, never on the
-// public or plain layouts' login, invite, join and recovery pages — and above it, while the account's address is
-// unconfirmed, the banner that says so and cannot be dismissed (ADR 0129 decision 5), on the same pages only. While it
-// stands — and until its read has answered — the donation banner, the finish-your-profile prompt and the clearer-kit
-// notice (ADR 0157 decision 5) wait (owner
-// 2026-11-13): one notice at a time, the one that asks the member to act; they appear as before once the address is
-// confirmed or cannot be read. The banner's read is the only one (`unconfirmedAddress.ts`). Below the footer sits core's
-// audio bar (`core/audio/AudioBar.vue`, ADR 0135 decision 8), mounted here once so the music outlives every change of page,
-// and only while the session is signed in and unlocked: a lock unmounts it, which stops the player and releases every
-// source it opened (a sign-out or a tenant switch loads a new document).
-import { computed, watch } from 'vue'
+// Top-level layout switch (cr-0030). Routes flagged `meta.layout === 'app'` render the workspace shell; everything else
+// keeps the centered .public-shell. The router already gates app routes on session + unlocked, so this decides layout —
+// and opens a scope for an app route that is not the home (below). The workspace shell itself — the sidebar, the top bar,
+// the notices above the route, the operator footer, the audio bar and the shortcut overview — is the member's chrome
+// (`MemberChrome.vue`), a chunk of its own that a link guest's first load does not fetch (inbox #1310); its header says
+// what each part is and when it shows. This file keeps the two conditions it is handed (below). The *Open in the app*
+// banner (`core/openInApp/`, ADR 0150 § O2) heads the public card's pages as it heads the signed-in app's; the share page
+// (the plain layout) draws its own.
+import { computed, defineAsyncComponent, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useServerState } from '../../shared/state/useServerState'
@@ -26,18 +16,13 @@ import { activeSpace, enterScope } from '../../app/activeSpace'
 import { session } from '../../app/session'
 import { vaultState } from '../../app/vault'
 import { TENANT_SCOPE } from '../../core/node/location'
-import AppSidebar from './AppSidebar.vue'
-import AppTopbar from './AppTopbar.vue'
 import IncompatibleScreen from './IncompatibleScreen.vue'
-import FinishProfilePrompt from '../../features/account/profile/FinishProfilePrompt.vue'
-import KitRenewalPrompt from '../../features/account/emergencyKit/KitRenewalPrompt.vue'
-import OperatorIdentification from '../../core/operator/OperatorIdentification.vue'
-import DonationBanner from '../../core/project/DonationBanner.vue'
-import UnconfirmedEmailBanner from '../../features/account/email/UnconfirmedEmailBanner.vue'
 import { unconfirmedAddress } from '../../features/account/email/unconfirmedAddress'
-import ShortcutsDialog from '../../core/shortcuts/ShortcutsDialog.vue'
-import AudioBar from '../../core/audio/AudioBar.vue'
+import OpenInAppBanner from '../../core/openInApp/OpenInAppBanner.vue'
+import { loadMemberChrome } from './memberChrome'
 import VeyqButton from '../../shared/ui/VeyqButton.vue'
+
+const MemberChrome = defineAsyncComponent(loadMemberChrome)
 
 const route = useRoute()
 const { serverState } = useServerState()
@@ -57,6 +42,9 @@ const plainLayout = computed(() => route.meta.layout === 'plain')
 // A page of running text in the public shell — the terms and the privacy notice (`meta.reading`) — reads at a text
 // measure, not in the sign-in card's 460 px column, which wrapped it every six words.
 const readingLayout = computed(() => route.meta.reading === true)
+// The moderation surface (`meta.wide`): its queue, a case's review and its decisions are the page's width — the gate's
+// `wide` card asked for it, but inside the 460 px column a case's proposals wrapped one word per line (found 2026-11-28).
+const wideLayout = computed(() => route.meta.wide === true)
 // The audio bar lives as long as the signed-in, unlocked session: never on a page a locked or signed-out browser shows.
 const audioBarOn = computed(() => session.accessToken !== null && vaultState.unlocked)
 // The other notices wait for the banner's answer and show only on a confirmed (or unreadable) address.
@@ -84,33 +72,12 @@ watch(needsScope, (needs) => { if (needs) void enterScope(TENANT_SCOPE) }, { imm
       <IncompatibleScreen />
     </div>
   </main>
-  <div v-else-if="appLayout" class="app-shell">
-    <div class="app-compact-header">
-      <AppSidebar />
-      <AppTopbar />
-    </div>
-    <div class="app-workspace">
-      <main class="content">
-        <UnconfirmedEmailBanner />
-        <DonationBanner v-if="otherNoticesOn" member />
-        <FinishProfilePrompt v-if="otherNoticesOn" />
-        <KitRenewalPrompt v-if="otherNoticesOn" />
-        <RouterView />
-      </main>
-      <footer class="app-operator-footer">
-        <OperatorIdentification />
-      </footer>
-      <AudioBar v-if="audioBarOn" />
-    </div>
-    <!-- The keyboard shortcut overview (uc.platform.keyboard-shortcuts): `?` and the account menu open it; the member's
-         shell only, as a share page has none. -->
-    <ShortcutsDialog />
-  </div>
+  <MemberChrome v-else-if="appLayout" :other-notices-on="otherNoticesOn" :audio-bar-on="audioBarOn" />
   <main v-else-if="plainLayout" class="plain-shell">
     <RouterView />
   </main>
   <main v-else class="public-shell">
-    <div class="veyq-shell-inner" :class="{ 'veyq-shell-inner--reading': readingLayout }">
+    <div class="veyq-shell-inner" :class="{ 'veyq-shell-inner--reading': readingLayout, 'veyq-shell-inner--wide': wideLayout }">
       <!-- A request that failed at start is retried by starting again (ADR 0136 decision 5): the banner offers it. -->
       <div v-if="serverState.unreachable" class="veyq-banner veyq-banner--with-action" role="alert" data-testid="unreachable-banner">
         <span>{{ t('common.unreachable') }}</span>
@@ -124,22 +91,20 @@ watch(needsScope, (needs) => { if (needs) void enterScope(TENANT_SCOPE) }, { imm
           @click="reload"
         />
       </div>
+      <OpenInAppBanner />
       <RouterView />
     </div>
   </main>
 </template>
 
 <style scoped>
-.app-operator-footer {
-  display: flex;
-  justify-content: center;
-  padding: 0 1.25rem 1.25rem;
-  text-align: center;
-}
 .veyq-shell-inner {
   width: min(460px, 100%);
 }
 .veyq-shell-inner--reading {
   width: min(46rem, 100%);
+}
+.veyq-shell-inner--wide {
+  width: min(1200px, 100%);
 }
 </style>

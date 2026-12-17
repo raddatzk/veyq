@@ -7,7 +7,9 @@
         --branch main --out <dir>
 
 **The note.** Every pull request's body carries a section `## Release note`, in the release's own words (the Use
-area's tone: what a person sees, never a class name), under any of three bold headings, each followed by list items:
+area's tone: what a person sees, never a class name), under any of these bold headings, each followed by list items.
+The first three are the server's release (the server, the web client, what comes with them); the others are the apps',
+each family's a release of its own (ADR 0165 decision 5), **The apps** for a change in every one of them:
 
     ## Release note
 
@@ -18,6 +20,9 @@ area's tone: what a person sees, never a class name), under any of three bold he
     - …
 
     **What an operator must act on**
+    - …
+
+    **The apps** / **Android** / **Apple** / **Linux** / **Windows**
     - …
 
 or the single word `none` when nobody using or running veyq would notice the change (CI, docs, a refactor). HTML
@@ -42,14 +47,23 @@ itself: the job's own lines do the one `gh api` write (create or edit a draft), 
      items go under their heading in merge order; `none` adds nothing; an updater's become one line under **Under the
      hood**; one without a usable note is named under **Needs a note**, visible to the owner who reads the draft; a
      commit without a pull request is named in the job summary only.
-  3. **The drafts**: `release.yml` promotes only when exactly one draft exists (promote.py check 1), so this keeps it at
-     one. None → `create`. One whose body still carries this script's marker with a matching hash — untouched since
+  3. **The drafts**: a release workflow takes exactly one draft of its line (promote.py and app_release.py, check 1), so
+     this keeps it at one per line. None → `create`. One whose body still carries this script's marker with a matching hash — untouched since
      it was written — → `update`: moved onto the new snapshot with notes from the same last release, so nothing it
      named is lost. One a person edited, or that carries `release.yml`'s refusal (either breaks the hash) → `leave`;
      so does more than one draft. Nothing is ever deleted here.
 
-It writes `<out>/plan.json` (`action`: create | update | leave | none, `draft_id`, `reason`) and `<out>/payload.json`
-(the release's `tag_name`, `name`, `body`, `draft: true` — never `draft: false`: publishing stays `release.yml`'s).
+**One draft per line that has something new** (ADR 0165 decision 5). The server's is as above. An app family with a
+package gets one when its version at the commit is above its last release's: on the tag that release will get
+(`linux-v1.87`), its target the snapshot's commit, its range from the family's own last tag. It holds the items under
+**The apps** and the family's heading, and one line for the dependency bumps that touched the family. A pull request
+whose note is unusable and that touched the family stands under **Needs a note**; so does the whole draft, naming the
+pull requests that touched it, when nobody wrote an item for it: either there is nothing to release yet, or a note is
+missing, and only a person knows which. A family never released gets one sentence instead of its whole history.
+
+It writes, per line, `<out>/<line>/plan.json` (`line`, `action`: create | update | leave | none, `draft_id`, `reason`)
+and `<out>/<line>/payload.json` (the release's `tag_name`, `name`, `body`, `draft: true`, an app's `target_commitish` —
+never `draft: false`: publishing stays the release workflows').
 
 **No lede.** Past notes opened with one sentence summing the release up. Summing several pull requests up is a
 judgement; the owner adds it while reading the draft when wanted (ADR 0091 decision 5; v1.312 and v1.318 went out
@@ -65,6 +79,7 @@ edited and be left, never overwritten.
 from __future__ import annotations  # `X | None` — the repo's scripts run on Python 3.9
 
 import argparse
+import functools
 import hashlib
 import json
 import pathlib
@@ -72,15 +87,25 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import app_family  # noqa: E402 - the families, their versions and their tags
+
 NOTE_HEADING = re.compile(r"^##\s+release\s+notes?\s*$", re.IGNORECASE)
 NEXT_SECTION = re.compile(r"^(?:#{1,2}\s|\s{0,3}(?:-\s*){3,}$|\s{0,3}(?:\*\s*){3,}$|\s{0,3}(?:_\s*){3,}$)")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 SUBHEADING = re.compile(r"^\*\*(.+?)\*\*\s*$")
 HEADINGS = ("What is new", "Fixed", "What an operator must act on")
 NEW, FIXED, OPERATOR = HEADINGS
+THE_APPS = "The apps"
+# A family's heading is its name for a person, as the families' file gives it.
+FAMILY_NAMES = {family: entry["name"] for family, entry in
+                json.loads((app_family.ROOT / app_family.FILE).read_text(encoding="utf-8"))["families"].items()}
+ALL_HEADINGS = (*HEADINGS, THE_APPS, *FAMILY_NAMES.values())
 UNDER_THE_HOOD, NEEDS_A_NOTE = "Under the hood", "Needs a note"
 FOOTER = ("As every release, it is signed by `release.yml`; [Verify a release](https://veyq.app/run/verify-a-release/) "
           "says how to check that yourself.")
+APP_FOOTER = ("Signed by `app-release.yml`; [Verify it yourself](https://veyq.app/security/verify-it-yourself/"
+              "#the-desktop-apps-packages) says how to check a file before you install it.")
 MARKER = re.compile(r"\n*<!-- veyq-release-draft sha256:([0-9a-f]{64}) -->\s*$")
 RELEASE_TAG = re.compile(r"^v([0-9]+)\.([0-9]+)$")
 VERSION = re.compile(r"^([0-9]+)\.([0-9]+)$")
@@ -121,14 +146,14 @@ def parse(text: str) -> dict[str, list[str]] | str:
         sub = SUBHEADING.match(line.strip())
         if sub and not line.startswith((" ", "\t", "-", "*  ")):
             name = sub.group(1).strip().rstrip(":")
-            match = [h for h in HEADINGS if h.lower() == name.lower()]
+            match = [h for h in ALL_HEADINGS if h.lower() == name.lower()]
             if not match:
-                return f"`**{name}**` is no heading of a note (one of {', '.join(HEADINGS)})"
+                return f"`**{name}**` is no heading of a note (one of {', '.join(ALL_HEADINGS)})"
             heading = match[0]
             items.setdefault(heading, [])
             continue
         if heading is None:
-            return f"`{line.strip()[:60]}` stands before any heading ({', '.join(HEADINGS)})"
+            return f"`{line.strip()[:60]}` stands before any heading ({', '.join(ALL_HEADINGS)})"
         if re.match(r"^[-*]\s+\S", line):
             items[heading].append("- " + re.sub(r"^[-*]\s+", "", line).rstrip())
         elif re.match(r"^\s+\S", line) and items[heading]:
@@ -183,7 +208,7 @@ def untouched(body: str | None) -> bool:
 
 def assemble(pulls: list[dict]) -> str:
     """The draft's body from the range's pull requests (`number`, `title`, `author`, `body`), in merge order."""
-    merged: dict[str, list[str]] = {h: [] for h in HEADINGS}
+    merged: dict[str, list[str]] = {h: [] for h in ALL_HEADINGS}
     dependencies: list[int] = []
     missing: list[str] = []
     for pull in pulls:
@@ -208,22 +233,63 @@ def assemble(pulls: list[dict]) -> str:
     return f"{text}\n\n{marker(text)}\n"
 
 
-def plan(drafts: list[dict], tag: str, name: str, body: str) -> dict:
-    """What to do with the drafts (each `id`, `tag_name`, `body`) so that exactly one names this snapshot."""
-    payload = {"tag_name": tag, "name": name, "body": body, "draft": True}
+def assemble_app(name: str, pulls: list[dict], touching: set[int]) -> str:
+    """An app family's draft from the range's pull requests, in merge order; `touching` are the numbers of those that
+    changed what the family is built from."""
+    items: list[str] = []
+    dependencies: list[int] = []
+    missing: list[str] = []
+    silent: list[str] = []
+    for pull in pulls:
+        number = int(pull["number"])
+        if is_updater(str(pull.get("author") or "")):
+            dependencies += [number] if number in touching else []
+            continue
+        text = section(pull.get("body"))
+        got = parse(text) if text is not None else "no `## Release note` section"
+        line = f"- #{number} {pull.get('title') or ''}".rstrip()
+        if isinstance(got, str):
+            missing += [f"{line} — {got}"] if number in touching else []
+            continue
+        own = got.get(THE_APPS, []) + got.get(name, [])
+        items += own
+        if number in touching and not own:
+            silent.append(line)
+    parts: list[tuple[str, list[str]]] = [(NEW, items)]
+    if dependencies:
+        parts.append((UNDER_THE_HOOD, ["- Dependencies updated: " + ", ".join(f"#{n}" for n in dependencies) + "."]))
+    if not items and (silent or not dependencies):
+        missing += [f"- No note says what changed in veyq for {name}. What touched it:"] + silent
+    if missing:
+        parts.append((NEEDS_A_NOTE, missing))
+    text = "\n\n".join(f"**{heading}**\n\n" + "\n".join(lines) for heading, lines in parts if lines)
+    text = f"{text}\n\n{APP_FOOTER}"
+    return f"{text}\n\n{marker(text)}\n"
+
+
+def first_app_release(name: str) -> str:
+    text = f"The first release of veyq for {name}.\n\n{APP_FOOTER}"
+    return f"{text}\n\n{marker(text)}\n"
+
+
+def plan(drafts: list[dict], tag: str, name: str, body: str, target: str | None = None) -> dict:
+    """What to do with one line's drafts (each `id`, `tag_name`, `body`) so that exactly one names this snapshot.
+    `target` is an app's: its draft's tag does not exist yet, so the draft names the commit."""
+    payload = {"tag_name": tag, "name": name, "body": body, "draft": True, **({"target_commitish": target} if target else {})}
     if not drafts:
         return {"action": "create", "draft_id": "", "reason": f"no draft exists: one is created on {tag}",
                 "payload": payload}
     if len(drafts) > 1:
         ids = ", ".join(str(d.get("id")) for d in drafts)
         return {"action": "leave", "draft_id": "", "payload": payload,
-                "reason": f"{len(drafts)} drafts exist ({ids}); release.yml promotes only with one — none is touched"}
+                "reason": f"{len(drafts)} drafts exist ({ids}); a release takes exactly one — none is touched"}
     draft = drafts[0]
     if not untouched(draft.get("body")):
         return {"action": "leave", "draft_id": str(draft.get("id")), "payload": payload,
-                "reason": f"the draft on {draft.get('tag_name')} was edited (by a person, or release.yml's refusal) — "
+                "reason": f"the draft on {draft.get('tag_name')} was edited (by a person, or a release's refusal) — "
                           f"it waits for the owner and is not overwritten"}
-    if draft.get("tag_name") == tag and normalized(draft.get("body") or "") == normalized(body):
+    if draft.get("tag_name") == tag and normalized(draft.get("body") or "") == normalized(body) \
+            and target in (None, draft.get("target_commitish")):
         return {"action": "none", "draft_id": str(draft.get("id")), "payload": payload,
                 "reason": f"the draft on {tag} already holds these notes"}
     return {"action": "update", "draft_id": str(draft.get("id")), "payload": payload,
@@ -270,11 +336,60 @@ def pull_of(repository: str, sha: str, branch: str, gh=_gh_json) -> dict | None:
 
 
 def drafts_of(repository: str, gh=_gh_json) -> list[dict]:
-    return [r for r in gh(f"repos/{repository}/releases?per_page=100") or [] if r.get("draft")]
+    """Every draft, over every page: with a release line per app the list outgrows one."""
+    found: list[dict] = []
+    for page in range(1, 100):
+        got = gh(f"repos/{repository}/releases?per_page=100&page={page}") or []
+        found += [r for r in got if r.get("draft")]
+        if len(got) < 100:
+            return found
+    raise Refused("GitHub's release list does not end after 99 pages")
 
 
-def draft(repository: str, version: str, commit: str, branch: str, root: pathlib.Path, gh=_gh_json) -> tuple[dict, list[str]]:
-    """The plan and the summary lines (a commit without a pull request is named there)."""
+def line_of(tag: str) -> str:
+    """The release line a draft's tag names: an app family, else the server."""
+    m = app_family.TAG.match(tag)
+    return m.group(1) if m else "server"
+
+
+def last_app_release(root: pathlib.Path, family: str, commit: str) -> str | None:
+    """The family's newest release, of any major, that is an ancestor of `commit`."""
+    found = [(int(m.group(2)), int(m.group(3)), t) for t in _git(root, "tag", "--list", f"{family}-v*", "--merged", commit).split()
+             if (m := app_family.TAG.match(t)) and m.group(1) == family]
+    return max(found)[2] if found else None
+
+
+def app_drafts(commit: str, root: pathlib.Path, drafts: list[dict], pull) -> tuple[list[dict], list[str]]:
+    """A plan per app family with a package whose version is above its last release; the summary names the others."""
+    plans, summary = [], []
+    doc = app_family.families(root, commit)
+    for family, entry in doc["families"].items():
+        if not entry["packages"]:
+            continue
+        version, name = app_family.version(family, root, commit), entry["name"]
+        since = last_app_release(root, family, commit)
+        if since is None:
+            body, why = first_app_release(name), "its first release"
+        else:
+            if since == f"{family}-v{version}":
+                summary.append(f"{family}: nothing new since {since}")
+                continue
+            app_family.newer(family, version, [since])
+            spec = [f":(top,literal){p}" for p in app_family.paths(doc, family)] + [f":(top,exclude,glob){p}" for p in doc["exclude"]]
+            touched = set(_git(root, "rev-list", "--first-parent", f"{since}..{commit}", "--", *spec).split())
+            pulls = [(sha, got) for sha in commits_since(root, since, commit) if (got := pull(sha)) is not None]
+            body = assemble_app(name, [got for _, got in pulls], {int(got["number"]) for sha, got in pulls if sha in touched})
+            why = f"since {since}"
+        got = plan([d for d in drafts if line_of(str(d.get("tag_name") or "")) == family], f"{family}-v{version}",
+                   f"veyq for {name} {version}", body, commit)
+        plans.append({"line": family, **got})
+        summary.append(f"{family} {version} ({why}): {got['reason']}")
+    return plans, summary
+
+
+def draft(repository: str, version: str, commit: str, branch: str, root: pathlib.Path, gh=_gh_json) -> tuple[list[dict], list[str]]:
+    """A plan per release line, the server's first, and the summary lines (a commit without a pull request is named
+    there)."""
     m = VERSION.match(version)
     if not m:
         raise Refused(f"`{version}` is no <major>.<minor> version")
@@ -288,22 +403,29 @@ def draft(repository: str, version: str, commit: str, branch: str, root: pathlib
     if named != commit:
         raise Refused(f"`{tag}` {'names ' + named if named else 'does not exist'}, not {commit}: a draft names a "
                       f"tagged snapshot, so it is written only once that tag names the snapshot's commit")
+    drafts = drafts_of(repository, gh)
+    pull_at = functools.lru_cache(maxsize=None)(lambda sha: pull_of(repository, sha, branch, gh))
+    try:
+        apps, app_lines = app_drafts(commit, root, drafts, pull_at)
+    except app_family.FamilyError as e:
+        raise Refused(str(e))
     since = last_release(root, commit, int(m.group(1)))
     if since is None:
-        return ({"action": "leave", "draft_id": "", "payload": {},
-                 "reason": f"no v{m.group(1)}.* release precedes {commit}: the first release of a major is drafted by hand"},
-                [])
+        return ([{"line": "server", "action": "leave", "draft_id": "", "payload": {},
+                  "reason": f"no v{m.group(1)}.* release precedes {commit}: the first release of a major is drafted by hand"},
+                 *apps], app_lines)
     pulls, summary = [], []
     for sha in commits_since(root, since, commit):
-        pull = pull_of(repository, sha, branch, gh)
+        pull = pull_at(sha)
         if pull is None:
             summary.append(f"{sha[:12]} has no pull request merged into {branch}: it is in the release, not in its notes")
         else:
             pulls.append(pull)
     body = assemble(pulls)
-    got = plan(drafts_of(repository, gh), f"snapshot-{version}", f"veyq {version}", body)
+    got = plan([d for d in drafts if line_of(str(d.get("tag_name") or "")) == "server"], f"snapshot-{version}",
+               f"veyq {version}", body)
     summary.insert(0, f"notes from {len(pulls)} pull request(s) since {since}: {got['reason']}")
-    return got, summary
+    return [{"line": "server", **got}, *apps], summary + app_lines
 
 
 def main(argv: list[str]) -> int:
@@ -328,18 +450,21 @@ def main(argv: list[str]) -> int:
         print(f"#{pull.get('number')}: the release note is usable")
         return 0
     try:
-        got, summary = draft(args.repository, args.version, args.commit, args.branch,
+        plans, summary = draft(args.repository, args.version, args.commit, args.branch,
                              pathlib.Path(__file__).resolve().parent.parent)
     except Refused as e:
         print(f"::error::{e}")
         return 1
-    args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "payload.json").write_text(json.dumps(got.pop("payload")))
-    (args.out / "plan.json").write_text(json.dumps(got))
+    for got in plans:
+        out = args.out / got["line"]
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "payload.json").write_text(json.dumps(got.pop("payload")))
+        (out / "plan.json").write_text(json.dumps(got))
     for line in summary:
         print(line)
-    if got["action"] == "leave":
-        print(f"::notice::{got['reason']}")
+    for got in plans:
+        if got["action"] == "leave":
+            print(f"::notice::{got['line']}: {got['reason']}")
     return 0
 
 

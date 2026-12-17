@@ -153,7 +153,7 @@ async function downloadAsZip(page: Page, name: string): Promise<Buffer> {
   await page.getByRole('button', { name: `More actions for “${name}”`, exact: true }).click({ timeout: 60_000 })
   await page.getByRole('menuitem', { name: 'Download', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: `Download “${name}”` })
-  await expect(dialog.getByTestId('export-summary')).toHaveText(/^1 items, 1 files, /, { timeout: 60_000 })
+  await expect(dialog.getByTestId('export-summary')).toHaveText(/^1 item, 1 file, /, { timeout: 60_000 })
   await page.evaluate(() => void delete (window as unknown as { showSaveFilePicker?: unknown }).showSaveFilePicker)
   const started = page.waitForEvent('download')
   await dialog.getByRole('button', { name: 'Save as ZIP…', exact: true }).click()

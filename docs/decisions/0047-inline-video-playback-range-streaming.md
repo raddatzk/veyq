@@ -222,6 +222,50 @@ Still open: whether a banner's original is dropped once its copy exists.
 - **Native surfaces.** A Service Worker is a web-only mechanism; a future native client feeds its own player the
   same decrypted ranges through the platform equivalent. This ADR governs the **web** playback path (the current
   V1 priority); it does not bind native to a SW.
+- **The apps hold the same rule: no plaintext at rest but where the person saves it** (2026-11-12, Depot on every app;
+  [ADR 0161](0161-an-apps-logic-is-the-kotlin-cores-each-platform-draws-only-its-own-ui.md)'s Consequences for the core's
+  file page). An image, a text and a PDF are held in memory only, each capped; a medium is streamed through the core's
+  `RangeReader`, only the frames a range needs decrypted, in a bounded cache per page. Android plays through a
+  `MediaDataSource` over it and renders a PDF from a `memfd`; Apple plays through an `AVAssetResourceLoader` and opens a
+  PDF from `Data`; Linux plays a `gio::InputStream` and Windows a seekable stream over it ([ADR 0137](0137-the-bridge-carries-shown-bytes-beside-the-json-ranges-through-a-reader-and-files-by-path.md)
+  decision 2). A decrypted copy is written only where the person chose (a save dialog's path through the core's
+  `FileSink`; iOS's `fileMover` from a temporary directory swept at every start) or for a phone's Send a copy, which the
+  person asked for and which is swept at the next start. Earlier builds' `view-*` files are swept. Rejected: handing a
+  file to the system's viewer or player ("Open with"), which needs a decrypted file another app reads, and a temporary
+  file "deleted after", which a crash leaves. Measured: `run-as … ls cache` empty during and after every view and playback
+  on an Android emulator; `find / -xdev -newer <marker>` in the Linux container and `%TEMP%` on the Windows VM showed
+  nothing of a played medium (ADR 0123's Consequences).
+  **Memories holds the same rule** (2026-11-13/15, Memories on every app; ADR 0161's Consequences for its models): a
+  tile, a preview and a chapter's cover are decoded in memory (the decoded-picture cache is the platform's, bounded), a
+  video plays through the lightbox's `RangeReader`, closed with its page, and an original is written only where the
+  person saves it (a save dialog's path through `FileSink`, a Mac's save panel too; iOS's `fileMover` from the swept
+  `tmp/downloads/`). **Apple's Photos picker copies are not a decrypted copy but the person's own original** — the
+  transfer's file is gone once the picker returns, so the app copies each pick to `tmp/picked/<uuid>/` and removes it
+  when core's `MediaUploads` hands the file back (done, cancelled, abandoned; a failed one kept for its retry; all of
+  them when the tenant closes) and by name at every start (`sweepTemporary` names `picked`, no longer an accident of
+  sweeping every UUID directory). Rejected: `PHAsset` resources streamed (needs the photo library's permission, where
+  the picker needs none) and `loadTransferable(Data)` (a video whole in memory). Android reads the picker's URIs at
+  offsets and copies nothing. Measured: `run-as … ls -laR cache files` on Android before and after a pass (only
+  `profileInstalled`); an iOS simulator's `tmp/picked/` and `tmp/downloads/` empty after a pick uploaded and an original
+  saved; a planted `$TMPDIR/picked/<dir>` gone at the macOS build's start; `find / -xdev -newer <marker>` in the Linux
+  container and `%TEMP%` on the Windows VM after a pass with a 600 MiB WebM: nothing decrypted.
+  **A picked Emergency Kit is read in memory and never copied** (2026-11-13, the kit at sign-in): Android reads the
+  document's URI into one capped array and draws it from a `memfd`; Apple reads the `.fileImporter` URL in place (never
+  `asCopy`, which copies into the app's `tmp/Inbox`) under an `NSFileCoordinator` read into one buffer; the desktops hand
+  the core a path and draw into memory; each buffer and drawn page is zeroed after the read. A camera frame is never
+  written either, and the system's own snapshot of a scanner showing a kit's code is suppressed (`src/mobile/CLAUDE.md`
+  § Secrets on screen). Measured on each app after picking the web's three fixture kits and a scan: the app's container,
+  temp and cache folders listed for anything newer than a marker — nothing of a kit (each listing bitten by a planted copy).
+  **What the apps do keep is ciphertext, by choice or within a limit** ([ADR 0140](0140-the-apps-keep-content-as-ciphertext-sealed-to-the-device-by-choice-or-within-a-limit-an-unlock-opens-it-offline.md)):
+  the content a person viewed or made available offline, as the server sent it, sealed again under a key of the account
+  on that device — never a decrypted byte, a token or a presigned URL. The plaintext rule above is unchanged by it.
+- **Nor does the apps' HTTP stack keep anything** (2026-11-13): the core's clients run with no response cache, no
+  cookie store and no credential store on every engine — ciphertext and metadata are not the stack's to keep either
+  (the app's own store of ADR 0140 is the one thing the app chooses to keep).
+  Measured on an iOS simulator: URLSession's default cache had written 67 answers to `Library/Caches` — blob frames,
+  `members`, `exif`, and `/api/login/verify` with its tokens in clear; after the session was configured to keep
+  nothing, the same pass left none; on an ephemeral session not even CFNetwork's `Library/HTTPStorages` (its
+  `Alt-Svc` and HSTS records) is written. Per engine in `src/mobile/CLAUDE.md` § Nothing on disk the app did not choose.
 - **A download is whole-blob and sequential**, so it adds no access pattern beyond what a whole-blob read already
   shows. The page must stay open while it runs, since it holds the key.
 

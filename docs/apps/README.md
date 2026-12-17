@@ -71,8 +71,9 @@ structure, attachments and guests, and the user interface. What a verified uploa
   namespace in `I18N_NAMESPACES` (`scripts/validate_web_core_imports_no_applications.py`, which derives every
   application's client from that script) land together with a catalog for the namespace, or that guard is red. Its
   kinds file `contracts/platform/kinds/<application>.json` lands with its first kind: the backend's `KindsContractTest`
-  is red on a kind constant no file states, and the web's `kindsContract.test.ts` on a registered kind no file states
-  (and on an application without its rights function in the test's `RIGHTS`).
+  is red on a kind constant no file states, the web's `kindsContract.test.ts` on a registered kind no file states
+  (and on an application without its rights function in the test's `RIGHTS`), and the core's `KindsContractTest`
+  (`src/mobile/composition`) on a kind its registry holds that no file states.
 - **Crypto unchanged.** No application shares a key with another by accident: a node's key is random and wrapped
   under its parent's ([ADR 0080](../decisions/0080-every-node-carries-a-key-a-folders-key-behaves-like-a-memorys.md)),
   and a blob's key is sealed bound to its node and its application's role token — so no application so far needed a
@@ -124,6 +125,19 @@ library that owns nothing is allowed, never required; an application's rights an
   name no application concept: an application's configuration keys, should it have any, are its own `@ConfigMapping`
   (none has one today), whose `@WithDefault`s are their only defaults, since SmallRye refuses a `veyq.*` key no mapping
   claims and a line in core's base config would fail core's boot without that application.
+- **The apps' Kotlin core** ([ADR 0156](../decisions/0156-the-kotlin-core-is-split-into-a-platform-module-and-one-module-per-application.md)):
+  Gradle modules below `src/mobile/` as the backend's — `:core` the platform (`src/mobile/core`), `:apps:<application>`
+  (`src/mobile/apps/<application>`) an application's code in its own packages `me.raddatz.veyq.mobile.<application>` and
+  its generated client `…mobile.api.<application>` (every spec of `contracts/api/<application>/`), `:composition`
+  (`src/mobile/composition`) the one module that names every application — it installs each one's part
+  (`<Application>Kinds`) into the platform's registry `AppKinds` before any session opens — `AppComposition.kt`, its one
+  main file, as the web's `applications.ts` — and is what the Apple framework, the bridge, Android and `@veyq/core-js`
+  are built from — and `:testing` the test support. The shell's model is the platform's (`navigation/ShellModel`), and so
+  are the drop and *Add here*, over the interfaces an application implements (`PageIntake`, `blob/LevelUploads`); each
+  application's pages over the shell are its extensions in its module (`<application>/ShellPages.kt`). What an application needs of the platform's `internal` is `@PlatformApi`, an
+  opt-in only the core's modules take, hidden from Objective-C. A test of one application runs in its module over
+  `TestApplications.install(<its part>)`; one across applications or of the composition in `:composition` — one there
+  naming a single application is listed with its reason (`validate_mobile_module_graph.py` rule (g)).
 
 ### The seams core asks
 
@@ -179,7 +193,9 @@ kind `FOLDER` only.
   `WriteOnlyGuestKinds`) and the web through its registry (`placement`, `cover`, `shareDialog`, `app.shareBody`) and its
   rights functions. Each side keeps its own code and is held to the file by a test: the backend's `KindsContractTest`
   (the root's, where every module runs together: every bean answers the file, and every kind constant of the compiled
-  code is in one) and the web's `src/web/src/kindsContract.test.ts` (every registered kind is in a file and answers it).
+  code is in one), the web's `src/web/src/kindsContract.test.ts` (every registered kind is in a file and answers it) and
+  the Kotlin core's `KindsContractTest` (`src/mobile/composition/src/jvmTest`: every kind of the registry is in a file
+  and answers it through what the apps read — the registry, the share sheet, the guest level, the move plan).
   A new kind is written there first; a fact changed on one side only is red on that side.
   `PublicShare.rootKind` is the root row's kind as stored, served for every unlocked role (a `WRITE_ONLY` guest, served
   no node, learns this one structural fact) and omitted on a locked response and while the root is in the trash.
@@ -364,6 +380,10 @@ point 8).
   guest-mode mounts through the real shell (`ShareView.memory.test.ts`, `MemoryDetail.guest.test.ts`,
   `DropBoxDetail.guest.test.ts`, `FolderShareGuest.test.ts`) assert that a guest's page reads nothing of the member's
   world.
+- **Apps' Kotlin core:** core → application is the compiler's (no edge). `validate_mobile_module_graph.py` holds what
+  Gradle allows: the modules are the settings' and the applications `ApplicationId`'s, no application depends on another
+  or on the composition, a package lives in one module, and `PlatformApi` is opted into by the core's modules alone and
+  hidden from Objective-C. Each platform's UI keeps its own direction (`validate_mobile_ui_direction.py`).
 - **Both kind rules read literals**, from lists a new application extends by hand: a kind missing there is guarded by
   nothing. (The kinds files of `contracts/platform/kinds/` hold the kinds' facts, not these guards' lists.)
 

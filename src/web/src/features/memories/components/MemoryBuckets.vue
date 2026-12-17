@@ -8,8 +8,11 @@
 // bar (no confirm modal), and names every medium the server refused to trash (inbox #427) or, on Undo, to restore
 // (#429). The selection also reaches the lightbox (`openLightbox`'s `selected`): there a correction of one selected
 // medium's capture time may shift every other one by the same offset, and "Shift capture time" opens it on the first
-// selected medium with the editor open (uc.memory.buckets § Correct a selection's capture time); the detail runs it. The primary bucket is VIRTUAL until the first sub-bucket or upload materializes it (the
-// server's lazy ensurePrimaryBucket). Names are sealed under K_node — the client unseals; the server never sees one.
+// selected medium with the editor open (uc.memory.buckets § Correct a selection's capture time); the detail runs it.
+// The caller's own primary — `user:<self>`, the door's `self()`, never another member's (inbox #1003) — is VIRTUAL
+// ("You") until the first sub-bucket or upload materializes it (the server's lazy ensurePrimaryBucket). A member curates
+// every root, their own, another member's or a guest's (ADR 0034 point 6, the server's gate is membership), and is offered
+// only what the server takes: a sub-bucket under a primary, a sub-bucket renamed or deleted, a move within one root. Names are sealed under K_node — the client unseals; the server never sees one.
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import VeyqSelect from '../../../shared/ui/VeyqSelect.vue'
@@ -28,10 +31,10 @@ import {
 import { openedBlobMeta, openedMeta } from '../openedListing'
 import { useMemoryView } from '../source'
 import { guestDisplayName } from '../../../core/sharing/guestIdentity'
-import { refusalsByReason, sealedMediaName } from '../mediaRefusal'
+import { MEDIA_REFUSAL_TEXT, refusalsByReason, sealedMediaName } from '../mediaRefusal'
+import { isSupportedMediaFile } from '../uploadQueue'
 import { useToast } from '../../../shared/state/useToast'
 import { useUndo } from '../../../shared/state/useUndo'
-import { account } from '../../../app/account'
 
 const props = defineProps<{
   scopeId: string
@@ -48,7 +51,9 @@ const emit = defineEmits<{
   /** Open the lightbox on `items` at `index`, with the selection (a capture-time shift reaches it) and, from "Shift
    *  capture time", the capture-time editor open. */
   openLightbox: [{ items: MediaItem[]; index: number; selected: string[]; editCapturedAt?: boolean; numbers?: Record<string, number> }]
-  uploadBucket: [string | null] // open the upload scoped to this bucket (null = your primary)
+  uploadBucket: [string | null] // open the picker for this bucket of the caller's own root (null = your primary)
+  /** Photos and videos dropped onto a bucket of the caller's own root, to upload into it (null = your primary, inbox #1065). */
+  dropFiles: [files: File[], bucketId: string | null]
   /** The tiles its grid mounts, nearest first: the parent gallery reads their thumbnails (ADR 0105 decision 2). */
   window: [ids: string[]]
 }>()
@@ -69,6 +74,10 @@ const buckets = (() => {
 // lightbox's editor is offered.
 const canEditCapturedAt = computed(() => view.rights.value.editMeta && !!view.source.mediaMeta)
 const SELF_PRIMARY = '__veyq_self_primary__'
+/** The owner key of the caller's own root (core's `Buckets.ownKey`). */
+const mine = computed(() => `user:${buckets.self()}`)
+/** A medium of the caller's that sits in no materialized bucket (a pre-buckets row without an owner key among them). */
+const unbucketedOwn = (m: MediaItem) => (!m.ownerKey || m.ownerKey === mine.value) && !m.bucketId
 
 type BucketVM = {
   id: string
@@ -77,7 +86,6 @@ type BucketVM = {
   isPrimary: boolean
   displayName: string
   mediaCount: number
-  canManage: boolean // you may create/rename/delete/move here (your own bucket)
   virtual: boolean // client-only placeholder for your not-yet-materialized primary
 }
 type BucketRow = BucketVM & { depth: number }
@@ -150,7 +158,6 @@ async function loadBuckets(quiet = false) {
       parentBucketId: b.parentBucketId ?? null,
       isPrimary: b.isPrimary,
       displayName: labelFor(b, key, names, above),
-      canManage: b.ownerKey.startsWith('user:'), // your own bucket; a contributor (share:) is not yours to manage/move (yet — cr-0123)
       virtual: false,
     }))
     status.value = 'ready'
@@ -164,9 +171,7 @@ watch(() => [props.nodeId, props.memoryKey] as const, () => { selected.value = n
 // --- the virtual own-primary + the flattened hierarchy ----------------------
 
 // media that are yours and not yet in a materialized bucket → shown under the virtual primary before it exists.
-const virtualPrimaryCount = computed(() =>
-  props.media.filter((m) => (!m.ownerKey || m.ownerKey.startsWith('user:')) && !m.bucketId).length,
-)
+const virtualPrimaryCount = computed(() => props.media.filter(unbucketedOwn).length)
 
 // A bucket's count is read from the media the grid shows (the gallery's live list, every page), never the server's
 // `mediaCount` as the bucket list was read: that list is read on opening and on the organizer's own writes only, so
@@ -194,20 +199,20 @@ watch(liveCounts, (counts) => { for (const [id, n] of counts) if (n > 0) heldMed
  *  them out of the list (`MediaStore.listBuckets`): a primary not your own, emptied while on screen, with no sub-bucket a
  *  member curates under it. A restore brings the medium back and the uploader with it. */
 function leftTheList(b: BucketVM, parents: ReadonlySet<string | null>): boolean {
-  const own = account.userId ? `user:${account.userId}` : null
-  return b.isPrimary && b.mediaCount === 0 && b.ownerKey !== own && !parents.has(b.id) && heldMedia.has(b.id)
+  return b.isPrimary && b.mediaCount === 0 && b.ownerKey !== mine.value && !parents.has(b.id) && heldMedia.has(b.id)
 }
 
 const bucketsWithSelf = computed<BucketVM[]>(() => {
   const counted = rawBuckets.value.map((b) => ({ ...b, mediaCount: liveCounts.value.get(b.id) ?? 0 }))
   const parents = new Set(counted.map((b) => b.parentBucketId))
   const list = counted.filter((b) => !leftTheList(b, parents))
-  if (list.some((b) => b.isPrimary && b.ownerKey.startsWith('user:'))) return list
+  // only the caller's OWN primary stands in for "You" — another member's materialized primary is theirs (inbox #1003)
+  if (list.some((b) => b.isPrimary && b.ownerKey === mine.value)) return list
   // no materialized own primary yet → synthesize a virtual one so you can create sub-buckets / upload
   return [
     {
-      id: SELF_PRIMARY, ownerKey: 'user:self', parentBucketId: null, isPrimary: true,
-      displayName: t('memory.buckets.you'), mediaCount: virtualPrimaryCount.value, canManage: true, virtual: true,
+      id: SELF_PRIMARY, ownerKey: mine.value, parentBucketId: null, isPrimary: true,
+      displayName: t('memory.buckets.you'), mediaCount: virtualPrimaryCount.value, virtual: true,
     },
     ...list,
   ]
@@ -236,7 +241,7 @@ const BUCKET_MEMO_KEY = 'veyq.beitraege.bucket'
 function preferredBucketId(rows: BucketRow[]): string {
   const remembered = localStorage.getItem(`${BUCKET_MEMO_KEY}.${props.nodeId}`)
   if (remembered && rows.some((r) => r.id === remembered)) return remembered
-  const own = rows.find((r) => r.isPrimary && r.ownerKey.startsWith('user:'))
+  const own = rows.find((r) => r.isPrimary && r.ownerKey === mine.value)
   return own?.id ?? rows[0]?.id ?? ''
 }
 watch(bucketRows, (rows) => {
@@ -254,7 +259,7 @@ function optionRow(id: string): BucketRow | undefined {
 const filteredMedia = computed<MediaItem[]>(() => {
   const b = activeBucket.value
   if (!b) return []
-  if (b.virtual) return props.media.filter((m) => (!m.ownerKey || m.ownerKey.startsWith('user:')) && !m.bucketId)
+  if (b.virtual) return props.media.filter(unbucketedOwn)
   return props.media.filter((m) => m.bucketId === b.id)
 })
 
@@ -299,7 +304,12 @@ const canCreateSub = computed(() => !!activeBucket.value?.isPrimary)
 const canRenameBucket = computed(() => !!activeBucket.value && !activeBucket.value.isPrimary)
 const canDeleteBucket = computed(() => !!activeBucket.value && !activeBucket.value.isPrimary && !activeBucket.value.virtual)
 
-function uploadToActive() { const b = activeBucket.value; if (b) emit('uploadBucket', b.virtual ? null : b.id) }
+// An upload lands in its uploader's primary and a move files it (en.memory.buckets): only a bucket of the caller's own root
+// can take one — the server never moves a medium across owners — so the picker and a drop are offered there alone (#1065).
+const takesUpload = computed(() => !!activeBucket.value && activeBucket.value.ownerKey === mine.value)
+/** Where an upload into the active bucket is filed: a sub-bucket by its id; the primary, virtual or not, needs no move (null). */
+const uploadTarget = (b: BucketRow): string | null => (b.isPrimary ? null : b.id)
+function uploadToActive() { const b = activeBucket.value; if (b && takesUpload.value) emit('uploadBucket', uploadTarget(b)) }
 
 function openCreate() {
   if (!activeBucket.value?.isPrimary) return
@@ -346,7 +356,7 @@ async function confirmDeleteBucket() {
   if (!b || !canConfirmDeleteBucket.value) return
   deleteBucketDialog.value.saving = true
   try {
-    await buckets.remove(props.nodeId, b.id) // media reparent to your primary (server-side)
+    await buckets.remove(props.nodeId, b.id) // media reparent to its root's primary (server-side)
     deleteBucketDialog.value.open = false
     await loadBuckets()
     emit('changed')
@@ -427,7 +437,7 @@ async function deleteSelected() {
     toast.showUndo({ summary: t('memory.buckets.deletedToTrash', { count: deleted.length }, deleted.length), onUndo: undoDelete, life: 8000 })
   }
   for (const [why, refusedNames] of refused) {
-    toast.error(t('memory.buckets.deleteRefused', { names: refusedNames.join(', '), reason: t(`memory.buckets.deleteRefusedReason.${why}`) }))
+    toast.error(t('memory.buckets.deleteRefused', { names: refusedNames.join(', '), reason: t(MEDIA_REFUSAL_TEXT[why]) }))
   }
 }
 // Undo restores what went, one write per medium; a refused restore is named with its reason as a refused delete is
@@ -440,23 +450,34 @@ async function undoDelete() {
   await loadBuckets()
   emit('changed')
   for (const [why, refusedNames] of refused) {
-    toast.error(t('memory.buckets.restoreRefused', { names: refusedNames.join(', '), reason: t(`memory.buckets.deleteRefusedReason.${why}`) }))
+    toast.error(t('memory.buckets.restoreRefused', { names: refusedNames.join(', '), reason: t(MEDIA_REFUSAL_TEXT[why]) }))
   }
 }
 onBeforeUnmount(() => { toast.dismissUndo() }) // drop any lingering undo-toast (the `useUndo` window tears itself down)
 
 // The windowed grid (ADR 0105): the detail hands the focus back here when a lightbox opened from this view closes.
 const grid = ref<{ focusItem: (id: string) => Promise<void> } | null>(null)
-defineExpose({ focusItem: (id: string) => grid.value?.focusItem(id) })
+defineExpose({ focusItem: (id: string) => grid.value?.focusItem(id), reload: () => loadBuckets() })
 
 // --- upload / drag-drop into the active bucket ------------------------------
 
+// The dropped files themselves go into the bucket shown (inbox #1065: the drop used to open the picker and lose both). The
+// photos and videos are kept as the picker keeps them (`isSupportedMediaFile`, Safari's empty types too) and the rest is
+// said by count, as every app's drop says it (inbox #1081); a drop onto another uploader's bucket is refused and said,
+// nothing uploaded.
 function onDrop(event: DragEvent) {
   dropActive.value = false
-  const files = Array.from(event.dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'))
-  if (!files.length || !activeBucket.value) return
-  // reuse the parent's upload; the target bucket materializes on complete (null = your primary)
-  emit('uploadBucket', activeBucket.value.virtual ? null : activeBucket.value.id)
+  const b = activeBucket.value
+  if (!b) return
+  if (!takesUpload.value) {
+    toast.error(t('memory.buckets.dropNotOwn'))
+    return
+  }
+  const dropped = Array.from(event.dataTransfer?.files ?? [])
+  const files = dropped.filter(isSupportedMediaFile)
+  const left = dropped.length - files.length
+  if (left > 0) toast.error(t('memory.buckets.dropNotMedia', { count: left }, left))
+  if (files.length) emit('dropFiles', files, uploadTarget(b))
 }
 
 function openTile(index: number) { emit('openLightbox', { items: filteredMedia.value, index, selected: [...selected.value] }) }
@@ -519,7 +540,7 @@ function shiftSelected() {
             </template>
           </VeyqSelect>
           <!-- Bucket actions — shown only where they apply (was the 3-dot menu). -->
-          <VeyqTooltip v-if="activeBucket" :text="t('memory.buckets.upload')">
+          <VeyqTooltip v-if="takesUpload" :text="t('memory.buckets.upload')">
             <button type="button" class="bucket-action-button" :aria-label="t('memory.buckets.upload')" @click="uploadToActive">
               <VeyqIcon name="upload" />
             </button>
@@ -587,7 +608,7 @@ function shiftSelected() {
       </div>
 
       <!-- dropzone banner -->
-      <div v-if="dropActive && activeBucket" class="bucket-dropzone">
+      <div v-if="dropActive && activeBucket && takesUpload" class="bucket-dropzone">
         <VeyqIcon name="cloud-upload" />
         <div>
           <strong>{{ t('memory.buckets.dropTitle', { bucket: activeBucket.displayName }) }}</strong>

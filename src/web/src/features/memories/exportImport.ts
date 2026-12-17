@@ -43,10 +43,9 @@ import { iterateBlob } from '../../core/blob/stream'
 import type { ExportContentHook, ExportNodeContext, ImportContentHook, ImportNodeContext, PayloadFile } from '../../core/export/hooks'
 import { framesOfBytes } from '../../core/export/copySource'
 import { CHUNK_SIZE } from '../../core/blob/transport'
-import type { ContentProblem } from '../../core/applications/registry'
 import type { ManifestContent, ManifestPayload } from '../../core/export/manifest'
 import { loadTenantPeople } from '../../core/people/directory'
-import { createContentNode, fetchTreeRows } from '../../core/node/tree'
+import { createContentNode, deleteNode, fetchTreeRows } from '../../core/node/tree'
 import { nodeMetaState, sealNodeMeta, unsealNodeMeta, type NodeMetaState } from '../../core/node/nodeMeta'
 import { memberNodeWriter, type MemberNodeWriter, type NodeKeyAt } from '../../core/node/rereadNode'
 import { NodeKeyBelowFloorError } from '../../core/node/rekey/floor'
@@ -71,15 +70,14 @@ import { audioKindOf, isAudioMeta } from './music/audio'
 import { isTrackMeta } from './track/gpx'
 import { audioFactsFrom, measureAudioFile, type AudioFacts } from './music/audioFacts'
 import { normalizeMemoryCover } from './memoryCover'
-import { MIME_TO_EXT } from '../../core/blob/meta'
+import { typeExtension } from '../../core/blob/meta'
 import { CENTRE, normalizeBanner, normalizeFocal, sealedBanner, type Banner, type BannerMedium } from './banner/bannerModel'
 import { uploadBanner, writeMemoryBanner } from './banner/bannerWrite'
+import { CHAPTER_CONTENT, isObj, MEMORIES_CONTENT_VERSION, MEMORY_CONTENT } from './contentSchema'
 
-export const MEMORY_CONTENT = 'memories.memory'
-export const CHAPTER_CONTENT = 'memories.chapter'
-/** The version of the content schema this build writes and reads; its application is Memories' registered id (`register.ts`), the
- *  `<application>` part of both content types above. */
-export const MEMORIES_CONTENT_VERSION = 1
+// The content's types, version, limits and check live in `contentSchema.ts`: the check is a synchronous answer the registry
+// holds eagerly, this module is loaded on a download's, an import's or a copy's first call (`register.ts`).
+export { CHAPTER_CONTENT, MEMORIES_CONTENT_VERSION, MEMORIES_LIMITS, MEMORY_CONTENT, validateMemoryContent } from './contentSchema'
 const SCHEMA = MEMORIES_CONTENT_VERSION
 
 export type ExportedMedium = {
@@ -232,7 +230,7 @@ async function bannerOf(ctx: ExportNodeContext, source: MemorySource, banner: Ba
     file = await whole('banner.jpg', banner.blob)
   } else {
     const type = banner.type ?? 'video/mp4'
-    file = add(`banner.${MIME_TO_EXT[type] ?? 'mp4'}`, banner.blob, type)
+    file = add(`banner.${typeExtension(type) ?? 'mp4'}`, banner.blob, type)
     if (banner.poster) poster = await whole('banner-poster.jpg', banner.poster)
   }
   if (!file) return undefined // a banner whose bytes do not read is left out, never a failed download
@@ -300,81 +298,6 @@ async function coverOf(
   return { file, crop: cover.crop }
 }
 
-/** The contract's `maxLength` / `maxItems` of Memories' fields (Memories' own `contracts/export/memories/content.schema.json`);
- *  `exportImport.test.ts` pins each to the schema. */
-export const MEMORIES_LIMITS = { name: 1024, contributor: 1024, place: 1024, participant: 1024, participants: 100, trackName: 1024 } as const
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const isPayload = (v: unknown): boolean => isObj(v) && typeof v.path === 'string' && typeof v.size === 'number'
-const isNum = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max
-
-/** A `memories.memory` / `memories.chapter` content from a download, checked against its contract (decision 10) before the
- *  import writes anything: the shape of every field the import reads, and each string at its `maxLength`. Unknown fields are
- *  ignored, as the format promises. */
-export function validateMemoryContent(content: ManifestContent): ContentProblem | null {
-  const shape = (message: string): ContentProblem => ({ code: 'invalid_manifest', message })
-  const long = (what: string, v: unknown, max: number): ContentProblem | null =>
-    v === undefined ? null : typeof v !== 'string' ? shape(`${what} is not text`) : v.length > max ? { code: 'too_large', message: `${what} is longer than ${max}` } : null
-  if (content.type !== MEMORY_CONTENT && content.type !== CHAPTER_CONTENT) return shape(`not a Memory or chapter: ${content.type}`)
-  if (!Array.isArray(content.media)) return shape('media is not a list')
-  for (const [i, m] of content.media.entries()) {
-    if (!isObj(m) || !isPayload(m.file)) return shape(`medium ${i} has no file`)
-    const problem = long(`medium ${i} name`, m.name, MEMORIES_LIMITS.name) ?? long(`medium ${i} contributor`, m.contributor, MEMORIES_LIMITS.contributor)
-    if (problem) return problem
-    if (m.capturedAt !== undefined && (typeof m.capturedAt !== 'string' || Number.isNaN(Date.parse(m.capturedAt)))) return shape(`medium ${i} capturedAt`)
-    if (m.capturedAtCorrected !== undefined && m.capturedAtCorrected !== true) return shape(`medium ${i} capturedAtCorrected`)
-    if (m.exif !== undefined && !isObj(m.exif)) return shape(`medium ${i} exif`)
-    if (m.location !== undefined) {
-      const l = m.location
-      if (!isObj(l) || (l.lat !== undefined && !isNum(l.lat, -90, 90)) || (l.lon !== undefined && !isNum(l.lon, -180, 180))) return shape(`medium ${i} location`)
-      const p = long(`medium ${i} place`, l.place, MEMORIES_LIMITS.place)
-      if (p) return p
-    }
-    if (m.track !== undefined) {
-      const tr = m.track
-      if (!isObj(tr) || (tr.activity !== undefined && trackActivityOf(tr.activity) === null)) return shape(`medium ${i} track`)
-      const n = long(`medium ${i} track name`, tr.name, MEMORIES_LIMITS.trackName)
-      if (n) return n
-    }
-    if (m.audio !== undefined) {
-      const a = m.audio
-      const int = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0
-      if (!isObj(a) || !int(a.durationMs) || !int(a.trimStartMs) || !int(a.trimEndMs)) return shape(`medium ${i} audio`)
-    }
-  }
-  const d = content.date
-  if (d !== undefined && (!isObj(d) || !['auto', 'single', 'range', 'ongoing'].includes(d.mode as string)
-    || (d.from !== undefined && !(typeof d.from === 'string' && DATE.test(d.from))) || (d.to !== undefined && !(typeof d.to === 'string' && DATE.test(d.to))))) {
-    return shape('date')
-  }
-  const l = content.location
-  if (l !== undefined) {
-    if (!isObj(l)) return shape('location')
-    const p = long('place', l.name, MEMORIES_LIMITS.place)
-    if (p) return p
-  }
-  const people = content.participants
-  if (people !== undefined) {
-    if (!Array.isArray(people)) return shape('participants is not a list')
-    if (people.length > MEMORIES_LIMITS.participants) return { code: 'too_large', message: `more than ${MEMORIES_LIMITS.participants} participants` }
-    for (const [i, p] of people.entries()) {
-      const problem = long(`participant ${i}`, p, MEMORIES_LIMITS.participant)
-      if (problem) return problem
-    }
-  }
-  // A cover without a file (an older archive's photo reference by `mediaIndex`) is not restored, and not a refusal.
-  const c = content.cover
-  if (c !== undefined && (!isObj(c) || (c.file !== undefined && !isPayload(c.file)))) return shape('cover')
-  const b = content.banner
-  if (b !== undefined) {
-    if (!isObj(b) || !isPayload(b.file) || (b.medium !== 'image' && b.medium !== 'video')) return shape('banner')
-    if ((b.poster !== undefined && !isPayload(b.poster)) || (b.frame !== undefined && b.frame !== 'fill' && b.frame !== 'fit')) return shape('banner')
-    if (b.focal !== undefined && (!isObj(b.focal) || !isNum(b.focal.x, 0, 1) || !isNum(b.focal.y, 0, 1))) return shape('banner focal')
-  }
-  return null
-}
-
 /** A payload as the real `Blob` the upload decodes (the derivatives, the dimensions): a download's always is one. A copy's
  *  original read by frame is not, and a copy's import never asks for one - it uploads the tiers it was handed. */
 function wholePayload(file: PayloadFile): File {
@@ -410,51 +333,58 @@ export function importMemoryContent(kind: NodeKind): ImportContentHook {
     const created = await createContentNode(ctx.scopeId, ctx.epochs, ctx.parent, kind, ctx.name, sealer, ctx.createOptions)
     const nodeId = created.nodeId
     const node = memberNodeWriter(ctx.scopeId, nodeId, { key: created.contentKey, epoch: created.epoch })
-
-    const copying = ctx.purpose === 'copy'
-    const bytesOf = (m: ExportedMedium) => m.file.size + (copying ? (m.copy?.tiers ?? []).reduce((s, t) => s + t.file.size, 0) : 0)
-    const total = media.reduce((s, m) => s + bytesOf(m), 0) || 1
-    const deriver = createBrowserDeriver()
-    // A download's next original is asked for and prepared while this one is on the wire (`readyOriginal`, inbox #784).
-    let ahead: Promise<ReadyOriginal> | null = null
-    let done = 0
-    for (const [i, medium] of media.entries()) {
-      if (ctx.signal?.aborted) throw ctx.signal.reason ?? new DOMException('Import cancelled', 'AbortError')
-      const before = done
-      const size = bytesOf(medium)
-      const ready = copying ? null : (ahead ?? held(readyOriginal(ctx, medium, deriver)))
-      ahead = null
-      const next = copying ? undefined : media[i + 1]
-      const prepareNext = () => {
-        if (next && !ahead && !ctx.signal?.aborted) ahead = held(readyOriginal(ctx, next, deriver))
-      }
-      await node.write(async (at) => {
-        const opts = {
-          signal: ctx.signal, nodeEpoch: at.epoch,
-          onProgress: (f: number) => {
-            prepareNext() // its first progress: this original's own on-device stage is over, it is on the wire
-            ctx.onProgress?.((before + f * size) / total)
-          },
+    // The hook's half of the contract (`ImportContentHook`): a Memory that fails after its create holds part of what it
+    // imports and is trashed here - core never learns its id, so it would stay in the level with the first photos only
+    // while the dialog said everything went to the trash (found by the export archive's browser pass, inbox #1150).
+    try {
+      const copying = ctx.purpose === 'copy'
+      const bytesOf = (m: ExportedMedium) => m.file.size + (copying ? (m.copy?.tiers ?? []).reduce((s, t) => s + t.file.size, 0) : 0)
+      const total = media.reduce((s, m) => s + bytesOf(m), 0) || 1
+      const deriver = createBrowserDeriver()
+      // A download's next original is asked for and prepared while this one is on the wire (`readyOriginal`, inbox #784).
+      let ahead: Promise<ReadyOriginal> | null = null
+      let done = 0
+      for (const [i, medium] of media.entries()) {
+        if (ctx.signal?.aborted) throw ctx.signal.reason ?? new DOMException('Import cancelled', 'AbortError')
+        const before = done
+        const size = bytesOf(medium)
+        const ready = copying ? null : (ahead ?? held(readyOriginal(ctx, medium, deriver)))
+        ahead = null
+        const next = copying ? undefined : media[i + 1]
+        const prepareNext = () => {
+          if (next && !ahead && !ctx.signal?.aborted) ahead = held(readyOriginal(ctx, next, deriver))
         }
-        return copying
-          ? addCopiedMedia(ctx.scopeId, nodeId, at.key, await copiedSource(ctx, medium), opts)
-          : addOriginal(ctx, nodeId, at.key, medium, await ready!, opts)
-      })
-      done += size
-    }
-
-    const cover = content.cover as ExportedCover | undefined
-    if (cover?.file) await restoreCover(ctx, node, cover)
-    const banner = content.banner as ExportedBanner | undefined
-    if (banner) {
-      try {
-        await restoreBanner(ctx, node, banner)
-      } catch (e) {
-        if (ctx.signal?.aborted) throw e
-        // A banner that does not come back is a loss, never a failed import: the Memory and its media stand.
+        await node.write(async (at) => {
+          const opts = {
+            signal: ctx.signal, nodeEpoch: at.epoch,
+            onProgress: (f: number) => {
+              prepareNext() // its first progress: this original's own on-device stage is over, it is on the wire
+              ctx.onProgress?.((before + f * size) / total)
+            },
+          }
+          return copying
+            ? addCopiedMedia(ctx.scopeId, nodeId, at.key, await copiedSource(ctx, medium), opts)
+            : addOriginal(ctx, nodeId, at.key, medium, await ready!, opts)
+        })
+        done += size
       }
+
+      const cover = content.cover as ExportedCover | undefined
+      if (cover?.file) await restoreCover(ctx, node, cover)
+      const banner = content.banner as ExportedBanner | undefined
+      if (banner) {
+        try {
+          await restoreBanner(ctx, node, banner)
+        } catch (e) {
+          if (ctx.signal?.aborted) throw e
+          // A banner that does not come back is a loss, never a failed import: the Memory and its media stand.
+        }
+      }
+      return { nodeId, nodeKey: node.at.key, epoch: node.at.epoch }
+    } catch (e) {
+      await deleteNode(ctx.scopeId, nodeId).catch(() => {})
+      throw e
     }
-    return { nodeId, nodeKey: node.at.key, epoch: node.at.epoch }
   }
 }
 

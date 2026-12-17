@@ -19,9 +19,10 @@ import VeyqMessage from '../../../shared/ui/VeyqMessage.vue'
 import type { NodeCreateDialogEmits, NodeCreateDialogProps } from '../../../core/applications/registry'
 import { memberCreateOptions } from '../../../core/node/rereadNode'
 import { treeStore } from '../../../core/node/treeStore'
-import { collidingSibling, nameTakenMessage } from '../../../core/node/siblingCollision'
+import { nameTakenMessage } from '../../../core/node/siblingCollision'
+import { collidingSibling } from '../../../core/node/treeRules'
 import { httpStatus, HttpStatus } from '../../../shared/httpError'
-import { knownCurrencies, minorUnitsOf } from '../amounts'
+import { knownCurrencies, minorUnitsOf } from '@veyq/core-js/expenses'
 import { createPot, PotPeopleNotAdded } from '../createPot'
 import { addableMembers, membersMatching, sameName, type NewParticipant } from '../people'
 import PersonAvatar from '../../../core/people/PersonAvatar.vue'
@@ -108,7 +109,7 @@ async function submit() {
       // The Pot exists; its people can be added on its page.
       emit('done')
       error.value = t('expenses.create.peopleFailed')
-    } else error.value = httpStatus(e) === HttpStatus.conflict ? t('node.slugTaken') : t('expenses.create.failed')
+    } else error.value = httpStatus(e) === HttpStatus.conflict ? t('words.node_slug_taken') : t('words.create_pot_failed')
   } finally {
     loading.value = false
   }

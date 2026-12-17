@@ -4,7 +4,10 @@
 - **Status:** **built** ([ADR 0135](../../../decisions/0135-background-music-is-a-nodes-own-audio-media-played-by-cores-player.md),
   the player [en.platform.audio-player](../../platform/enablers/en.platform.audio-player.md)): Memories'
   `features/memories/music/` and `MemoryMusic.vue`. It replaces the Spotify and Apple Music playlists, which ADR 0135
-  removed.
+  removed. A lightbox video's pause of the music is built on the web
+  ([ADR 0142](../../../decisions/0142-the-apps-play-a-nodes-music-through-the-cores-player-each-platform-plays-bytes-and-lends-its-system-controls.md)
+  decision 13); the apps' music is built by the same ADR ([§ In the apps](#in-the-apps)) and passed on Android, Windows
+  and Linux; Apple's passes are open ([native-apps](../../../crosscutting/native-apps.md) § Open).
 - **Primary actor:** Anyone who may upload into the Memory or Chapter on screen (`memoryRights.upload`): a member who
   may write its scope, or a guest of a link that may upload. **Secondary:** anyone who opens it — a member, or a guest
   of any link onto it — listens.
@@ -39,7 +42,10 @@
    shuffled round starts, and it never repeats the track just played.
 4. In the bar the listener pauses and resumes, goes to the next or previous track, and drags the progress bar. The lock
    screen and the media keys offer the same, and so does the lightbox's top bar while it covers the page; a slideshow
-   there runs on beside the music.
+   there runs on beside the music. **A video pauses the music** (ADR 0142 decision 13): while a video in the lightbox
+   plays, the music is paused and shows paused; when the video pauses or ends, the lightbox moves on (by hand or the
+   slideshow), or it closes, the music starts again by itself, unless the listener pressed play or pause meanwhile. A
+   play pressed during the video lets both sound.
 5. The listener moves on — another Memory, Settings, another space — and the music plays on. Pressing the header
    button again, or **Close** in the bar, ends it.
 
@@ -80,10 +86,37 @@
 A Memory sounds the way it was: its own songs play in the background for everyone who opens it, guests included, with
 no account at any service and nothing leaving the instance.
 
+## In the apps
+
+[ADR 0142](../../../decisions/0142-the-apps-play-a-nodes-music-through-the-cores-player-each-platform-plays-bytes-and-lends-its-system-controls.md):
+the apps (Android, iOS, macOS, Windows, Linux) follow the flows above, with these differences.
+
+- **Where:** the Music tab is a view switch inside the Memory's page (**Photos** | **Music**); the header's **Play
+  music**/**Stop music** sits among the page's header actions (an icon where it fits, else the header's menu); **Add
+  music** is the Music view's own creating action. A track's menu offers rename, download, remove and report (as an
+  `ITEM`, with no "only its name" choice); a remove offers **Undo** like any medium's.
+- **Add (step 3):** the length is read by the platform's own reader of the picked file (a raw ADTS file's by counting
+  its frames), and **the silence is found only in a WAV**: every decoded format added from an app is sealed untrimmed and
+  keeps its silent edges wherever it plays (inbox #932). A file the device cannot read is refused with "can't be played
+  on this device".
+- **Listen:** the bar sits above the application's bar on a phone and along the window's bottom on a desktop; the
+  lightbox's compact controls sit in its top bar. **On the phones the music plays on in the background and with the
+  screen off**, with the notification, lock screen and headset buttons (Android: a media foreground service; iOS: a
+  background audio session); Android pauses when the headphones go. The desktops lend their system media controls (Now
+  Playing on a Mac, the SMTC flyout and media keys on Windows, MPRIS on Linux). A lightbox video pauses the music as
+  step 4 says (decision 13).
+- **E2 on a device:** a track the device's player cannot decode is skipped and marked "Doesn't play on this device" in
+  the Music view for the rest of the session; measured (ADR 0142's Consequences): Android's emulator does not play an
+  ALAC M4A, Windows without the Web Media extension no Ogg, Linux's Flatpak and the Mac play all ten formats tried.
+- **Offline:** a Memory made available offline keeps its tracks whole and plays them without a connection; its Music
+  view is then read-only (no add, rename, remove or report).
+- **A guest in the apps** hears a Memory's music through the player the app hands the link ([ADR 0150](../../../decisions/0150-a-received-link-opens-in-the-app-as-its-guest-the-share-pages-rules-in-the-core-a-kept-link-a-bookmark-the-app-opened-by-a-veyq-link-that-carries-nothing.md)'s Consequences, #1034).
+
 ## Related
 
 - Feature: [Memory](../_index.md)
 - Decision: [ADR 0135](../../../decisions/0135-background-music-is-a-nodes-own-audio-media-played-by-cores-player.md),
+  the apps and a video's pause of the music: [ADR 0142](../../../decisions/0142-the-apps-play-a-nodes-music-through-the-cores-player-each-platform-plays-bytes-and-lends-its-system-controls.md),
   the medium pattern of [ADR 0130](../../../decisions/0130-a-gpx-track-is-a-medium-of-its-memory-drawn-on-its-map.md)
 - Enablers: [en.platform.audio-player](../../platform/enablers/en.platform.audio-player.md),
   [en.memory.media](../enablers/en.memory.media.md)

@@ -19,7 +19,7 @@
 //   4c. A, the tenant owner, switches the exchange rates off (Settings → Capabilities): B's and the guest's devices, which
 //      hold no table yet, make no request and ask for the rate — the guest learns the switch from its Pot read, its
 //      client holding only the instance's manifest; switched on again, the guest's device fetches and fills (control);
-//   5. A deletes "Taxi" and restores it from Deleted entries: the balances leave and come back, no ledger notice;
+//   5. A deletes "Taxi" and restores it from the Pot's trash: the balances leave and come back, no ledger notice;
 //   6. A records the settle-up, deactivates and activates Cleo, deletes her (entries show "deleted people") and removes
 //      the person the guest added, whom no entry names; neither is offered for a new entry;
 //   7. A downloads the Pot and imports the ZIP into another folder, then copies it ("Copy to…", which names what does not
@@ -62,7 +62,7 @@ import { birthTenant, type Account } from '../../../src/console'
 import { instance, newDevice, tenantOrigin, watchConsole, watchFailedRequests, type ConsoleErrors, type Device } from '../../../src/devices'
 import {
   LABELS, addPotNames, addReceipts, entryDialog, entryRow, expectReceiptOpens, ledgerNotice, minorOf, money, openTab, pick, potTab, readBalances,
-  readOverview, receiptRow, squash, tripPot, typeEntry, typed, typedRate, type Labels, type Lang, type PickedFile,
+  readOverview, receiptRow, squash, trashRow, tripPot, typeEntry, typed, typedRate, type Labels, type Lang, type PickedFile,
 } from '../../../src/expenses'
 import { onePagePdf } from '../../../src/pdf'
 import { headerAction } from '../../../src/header'
@@ -707,9 +707,9 @@ test.describe('in English', () => {
       if (await terms.isVisible()) await terms.click()
       await expect(heading).toBeVisible({ timeout: 60_000 })
       await expect(g.locator('.expenses-entries')).toBeVisible({ timeout: 60_000 })
-      // The member's page with functions removed: a Settings tab, for the people alone — no currency, no categories.
+      // The member's page with functions removed: the same tabs, Settings for the people alone — no currency, no categories.
       await expect(g.getByRole('tablist', { name: pot }).getByRole('tab'))
-        .toHaveText([L.pot.tabs.entries, L.pot.tabs.overview, L.pot.tabs.settings])
+        .toHaveText([L.pot.tabs.entries, L.pot.tabs.overview, L.pot.tabs.settings, L.pot.tabs.trash])
       await openTab(g, L.pot.tabs.settings)
       await expect(g.locator('.expenses-settings > form'), 'no currency form').toHaveCount(0)
       await expect(g.locator('.expenses-settings .expenses-add-category'), 'no categories').toHaveCount(0)
@@ -856,8 +856,10 @@ test.describe('in English', () => {
       await entryRow(page, taxiTitle).click()
       await entryDialog(page, L.pot.editEntry).getByRole('button', { name: L.pot.delete, exact: true }).click()
       await expect(entryDialog(page, L.pot.editEntry)).toBeHidden({ timeout: 30_000 })
-      await expect(page.getByRole('heading', { name: L.pot.deletedEntries, exact: true })).toBeVisible()
-      await expect(entryRow(page, taxiTitle).locator('.veyq-badge')).toHaveText(L.pot.deletedBadge)
+      // It leaves the live list for the Pot's trash, whose row offers its restore (ADR 0163 decision 4).
+      await expect(entryRow(page, taxiTitle)).toHaveCount(0)
+      await openTab(page, L.pot.tabs.trash)
+      await expect(trashRow(page, taxiTitle)).toHaveCount(1)
 
       // Without the taxi: what it paid and what it shared, taken out of the vector's balances.
       const effect = trip.expected.entries[taxi.id]!
@@ -866,11 +868,11 @@ test.describe('in English', () => {
       await expectBalances(page, L, balanceRows(L, lang, without, [dora]), null)
       expect(Object.values(without), 'the taxi moved a balance').not.toEqual(Object.values(trip.expected.balances))
 
+      await openTab(page, L.pot.tabs.trash)
+      await trashRow(page, taxiTitle).getByRole('button', { name: L.pot.restore, exact: true }).click()
+      await expect(trashRow(page, taxiTitle)).toHaveCount(0, { timeout: 30_000 })
       await openTab(page, L.pot.tabs.entries)
-      await entryRow(page, taxiTitle).click()
-      await entryDialog(page, L.pot.viewEntry).getByRole('button', { name: L.pot.restore, exact: true }).click()
-      await expect(entryDialog(page, L.pot.viewEntry)).toBeHidden({ timeout: 30_000 })
-      await expect(page.getByRole('heading', { name: L.pot.deletedEntries, exact: true })).toHaveCount(0)
+      await expect(entryRow(page, taxiTitle)).toHaveCount(1)
       await expectBalances(page, L, balanceRows(L, lang, trip.expected.balances, [dora]), transferRows(L, lang))
       await page.reload()
       await expect(page.locator('.expenses-entries')).toBeVisible({ timeout: 60_000 })
@@ -919,7 +921,7 @@ test.describe('in English', () => {
       // Cleo's entries name "deleted people"; the removed person appears nowhere.
       await openTab(page, L.pot.tabs.entries)
       await expect(entryRow(page, titleOf('Museum')).locator('.veyq-row-subtitle')).toContainText(L.pot.expenseBy(L.pot.deletedPeople))
-      for (const tab of [L.pot.tabs.entries, L.pot.tabs.overview, L.pot.tabs.settings]) {
+      for (const tab of [L.pot.tabs.entries, L.pot.tabs.overview, L.pot.tabs.settings, L.pot.tabs.trash]) {
         await openTab(page, tab)
         await expect(page.locator('.expenses-pot').getByText(dora), `${tab} names no removed person`).toHaveCount(0)
       }
@@ -1204,7 +1206,7 @@ test.describe('in English', () => {
       await page.setViewportSize({ width: 375, height: 812 })
       await page.reload()
       await expect(page.locator('.expenses-entries')).toBeVisible({ timeout: 60_000 })
-      for (const tab of [L.pot.tabs.entries, L.pot.tabs.overview, L.pot.tabs.settings]) {
+      for (const tab of [L.pot.tabs.entries, L.pot.tabs.overview, L.pot.tabs.settings, L.pot.tabs.trash]) {
         await inReach(potTab(page, tab), `the ${tab} tab`)
       }
 
@@ -1403,7 +1405,7 @@ test.describe('auf Deutsch', () => {
       await page.setViewportSize({ width: 375, height: 812 })
       await page.reload()
       await expect(page.locator('.expenses-entries')).toBeVisible({ timeout: 60_000 })
-      for (const tab of [L.pot.tabs.entries, L.pot.tabs.overview, L.pot.tabs.settings]) {
+      for (const tab of [L.pot.tabs.entries, L.pot.tabs.overview, L.pot.tabs.settings, L.pot.tabs.trash]) {
         await inReach(potTab(page, tab), `the ${tab} tab`)
       }
       await openTab(page, L.pot.tabs.entries)

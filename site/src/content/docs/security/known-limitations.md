@@ -13,6 +13,11 @@ sources:
   - docs/decisions/0109-a-scope-rotation-re-keys-every-node-below-it.md
   - docs/decisions/0121-a-received-share-is-browsed-in-place-through-its-own-api.md
   - docs/crosscutting/cc.security.csp.md
+  - docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md
+  - docs/decisions/0140-the-apps-keep-content-as-ciphertext-sealed-to-the-device-by-choice-or-within-a-limit-an-unlock-opens-it-offline.md
+  - docs/decisions/0153-the-apps-queue-a-persons-own-additions-made-offline-sealed-to-the-device-and-send-them-through-the-online-write-path-expenses-joins-the-store.md
+  - docs/decisions/0150-a-received-link-opens-in-the-app-as-its-guest-the-share-pages-rules-in-the-core-a-kept-link-a-bookmark-the-app-opened-by-a-veyq-link-that-carries-nothing.md
+  - docs/decisions/0160-a-tv-unlocks-an-account-by-a-pin-the-device-hardware-binds-and-the-server-counts.md
 ---
 
 This page collects what veyq does **not** protect against today, in one place. Each entry says why it remains, where
@@ -47,6 +52,9 @@ operator is you, and the active-operator entries do not apply.
 | [Per-instance rate limiting](#rate-limiting-is-per-instance) | online attacker | cc.security.rate-limit | deferred hardening |
 | [One seal implementation, no external audit](#assurance-one-implementation-no-external-audit) | — | ADR 0017 | a second independent implementation |
 | [Losing every way back is final](#losing-every-way-back-is-final) | — | security-model § Recovery | by design (no escrow) |
+| [The apps' offline store](#the-apps-offline-store) | a thief who passes the device's unlock and keeps it offline; whoever can write the device's disk | ADR 0140 | accepted; nothing recorded against a replay |
+| [The desktop app: Flathub's runtime, Windows' trust, no auto-update](#the-desktop-app-flathubs-runtime-windows-trust-no-auto-update) | whoever controls what Flathub serves you; whoever holds the MSIX's signing key | ADR 0139 | nothing recorded; a store listing would bring updates |
+| [*Copy link and open the app* hands the link to whichever app holds `veyq:`](#copy-link-and-open-the-app-hands-the-link-to-whichever-app-holds-veyq) | an app on the device that claimed `veyq:` and reads the clipboard | ADR 0150 § O | accepted: the person chose to copy |
 
 ## The operator-served web client is passive-operator only
 
@@ -424,7 +432,7 @@ a member's per-tenant username and identity public key are enumerable by any fel
 is plaintext (it is the login identifier); range-streamed video playback shows the object store which chunks a
 playing client fetches and when; a public share's guest learns the shared node's scope id, so two links into one
 space are linkable by anyone holding both. The automatic breached-password check sends a 5-hex SHA-1 prefix to Have
-I Been Pwned, and the browser's `Origin` header names the veyq instance to that service. Expenses' automatic day
+I Been Pwned, and the browser's `Origin` header (an app's `User-Agent` alike) names the veyq instance to that service. Expenses' automatic day
 exchange rates send the device's date to the rate provider (on a new instance Frankfurter), at most once per device
 and day, with the same `Origin`, so that provider learns that this address writes a foreign-currency entry that day.
 
@@ -545,3 +553,161 @@ account keys after a compromise.
   § Consequences.
 
 **Closed by:** by design; escrow would break operator-blindness.
+
+## The apps' offline store
+
+The apps, never the browser, keep content on the device for offline use: what a person viewed, within a limit they set,
+and what they made available offline ([ADR 0140](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0140-the-apps-keep-content-as-ciphertext-sealed-to-the-device-by-choice-or-within-a-limit-an-unlock-opens-it-offline.md)). It is kept as the ciphertext the server sent, each entry
+sealed again under a random key of the account on this device, itself wrapped under a key derived from the Master
+Key, and the files are named by a MAC of what they hold. Beside the content it keeps each space's member list as the
+server answered it (usernames, sealed real names, public keys and picture revisions, never a picture), so a Memory's
+people are named offline; it is sealed like every entry. To open it offline, the device keeps a copy of its own wrap of
+the Master Key, so an offline unlock asks exactly what an online one asks at that device's trust level, and a device
+that keeps no trust keeps no store. What remains:
+
+- **Without the device's unlock** the store gives away the number of its entries, their sizes and its total, never
+  content, names or ids.
+- **After "Sign out and remove saved key"** from another device, a thief who also passes this device's own unlock
+  (its sign-in, or the biometric or PIN where it asks for presence) and **keeps it offline** opens what the store held
+  when it went offline. The removal wipes the store and the wrap's copy at the device's next contact with the server,
+  not before. Online, before the removal, the same thief reads everything the account reads; the store adds that
+  window, bounded to what was kept (decision 4, accepted).
+- **A replay:** each entry is authenticated, but whoever can write the device's disk can put older store files back,
+  and the app then shows an older state offline — content the account could read at that time, never another account's
+  and never a forged one (decision 5).
+- **Changes made offline:** what the person added or changed offline and not sent yet waits in the same store, sealed
+  the same way ([ADR 0153](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0153-the-apps-queue-a-persons-own-additions-made-offline-sealed-to-the-device-and-send-them-through-the-online-write-path-expenses-joins-the-store.md) decision 2), so whoever opens the store under the first residual reads those too.
+  A refused refresh or a wrap the server no longer serves deletes them unsent: a removed device sends nothing.
+- **A suspended space seen as offline:** a space the operator suspends or holds is hidden, and its viewed copies
+  dropped, as soon as the app reaches the server's refusal; a suspension that makes the server unreachable looks like
+  being offline, so the app shows what it kept of that space until it next reaches the server (decision 6, our reading,
+  not a reviewed answer).
+
+**Decided in:** [ADR 0140](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0140-the-apps-keep-content-as-ciphertext-sealed-to-the-device-by-choice-or-within-a-limit-an-unlock-opens-it-offline.md) decisions 4 to 6;
+  [security-model § What a trusted device rests on](https://github.com/raddatzk/veyq/blob/main/docs/crosscutting/security-model.md#what-a-trusted-device-rests-on-per-platform).
+
+**Closed by:** accepted; a counter against a replay would live on the same disk it guards against.
+
+## A TV's PIN: the operator together with code on the TV
+
+A TV keeps each account behind a six-digit PIN ([ADR 0160](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0160-a-tv-unlocks-an-account-by-a-pin-the-device-hardware-binds-and-the-server-counts.md)). Six digits alone are worth nothing against an offline
+search, so the key that wraps the account's Master Key is derived from three parts: a **hardware factor** only the TV's
+non-exportable key computes (Android's Keystore, the Apple TV's Secure Enclave), a **server share** the server keeps
+and releases only to a matching **PIN verifier**, and the PIN. The server counts: the tenth wrong PIN in a row deletes
+the wrap, its share and its verifier. What each party can do:
+
+- **A thief with the TV**, without running code on it, guesses through the app, so through the server: ten tries.
+- **A thief who runs code on the TV** computes the factor and the verifier for any PIN there, but still needs the share
+  for each guess: still the server's ten tries.
+- **The operator** holds the wrap, the share and the verifier, never the hardware factor: it can test no PIN and open
+  no wrap.
+- **The operator together with someone who runs code on the TV** has every part and searches all 10⁶ PINs offline.
+  That is the residual, accepted: narrower than an app that stays signed in without asking, where the device alone opens
+  the account.
+
+Also: the unlock is online only (a TV keeps no offline store); a reinstall, or another Apple TV user, loses the hardware
+factor, so the account needs a new sign-in from a phone; and the server sees when an account on a TV is unlocked — an
+exact time, the metadata a session refresh at each start already shows.
+
+**Decided in:** [ADR 0160](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0160-a-tv-unlocks-an-account-by-a-pin-the-device-hardware-binds-and-the-server-counts.md) decisions 2 to 5.
+
+**Closed by:** accepted; a hardware-counted PIN would close it, and neither tvOS nor Android gives an app one.
+
+## A TV kept without a PIN opens for anyone with the remote
+
+Beside the PIN, a TV offers to stay signed in **without** one, as a deliberate choice the person confirms after a
+warning ([ADR 0160](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0160-a-tv-unlocks-an-account-by-a-pin-the-device-hardware-binds-and-the-server-counts.md)
+§ Staying signed in without a PIN). The account's Master Key is then sealed under a key the TV keeps without any check
+— Android's Keystore without user authentication, an Apple TV Keychain item on this device only — so it authenticates
+nobody:
+
+- **Anyone with the remote** opens the account from the picker and reads what it reads (on a TV only viewing: nothing
+  is changed or taken off the TV).
+- **On Apple TV, another profile is no barrier:** tvOS profiles switch from Control Center without a passcode.
+- **A thief who carries the TV away** opens it too, until the account holder removes the TV from the device list on
+  another device, which removes its wrap and ends its session.
+- The server's ten-try count does not apply: there is no PIN to count. The idle lock and *Lock* close the account but
+  bind nothing.
+
+The operator is no better off than at any other level: it holds the wrap, never the TV's key.
+
+**Decided in:** [ADR 0160](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0160-a-tv-unlocks-an-account-by-a-pin-the-device-hardware-binds-and-the-server-counts.md)
+§ Staying signed in without a PIN (owner 2026-11-26).
+
+**Closed by:** accepted as the person's choice; the PIN is offered first and recommended.
+
+## The desktop app: Flathub's runtime, Windows' trust, no auto-update
+
+The Linux and Windows apps are packaged for a release, which no release carries yet; these hold from the first one that
+does ([ADR 0139](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md)).
+
+- **The Linux app runs on a runtime veyq does not ship.** The Flatpak bundle carries the app; the GNOME runtime under
+  it — GTK, libadwaita, GStreamer, the CA bundle and the rest it loads — comes from Flathub, the one central dependency
+  of a package. veyq builds and tests against one pinned commit of branch 51; a person's machine runs whatever commit of
+  that branch Flathub serves (decision 2). Whoever controls what Flathub serves you controls code that runs inside the
+  app's process, keys and plaintext included. A host that cannot or will not reach Flathub takes the runtime as a bundle
+  from a machine that has it (`flatpak build-bundle --runtime`), with the same trust in that runtime.
+- **Windows installs the MSIX because you trust veyq's certificate yourself.** A sideloaded MSIX installs only under a
+  certificate Windows trusts. veyq signs its package with a certificate of its own, subject `CN=veyq`, which no
+  certificate authority vouches for (decisions 7 and 12): it costs nothing and carries no person's legal name, and
+  Windows does not trust it by itself. So you trust it once, as administrator, before the first install, by adding its
+  public half, `veyq.cer`, to the computer's *Trusted People* store ([Install the app](/getting-started/install-the-app/#windows)).
+  What that step means:
+  - **It is trust in a key, not in one file.** From then on that Windows installs, without asking, any package signed
+    with the certificate's key under the publisher `CN=veyq` — the next release's, and equally one signed by whoever
+    else holds that key. The key's only intended holder is the release's signing job (decision 7).
+  - **Nothing above it can withdraw it.** With no certificate authority there is no revocation: if the key leaked,
+    every computer that trusts the certificate keeps trusting it until someone removes it from that computer's store.
+  - **The step is only as good as the file you trust.** The release lists `veyq.cer` in its signed manifest and gives
+    it a signature bundle like a package, so you can check it before you trust it
+    ([Verify it yourself](/security/verify-it-yourself/#the-desktop-apps-packages)) — the release's signing job is
+    built and has not run, and the certificate is not made yet: no release carries any of them.
+  - **A package installs while the certificate is valid.** The release's signature carries no timestamp (no
+    timestamp authority in the release's path, decision 7), so once the certificate expires Windows refuses to
+    install a package it signed (remembered from Windows' signing rules, not measured); a newer release signed by
+    its successor installs, after the new trust step.
+- **No auto-update.** There is no repository and no update feed of veyq's own (decision 9): a person learns of a new
+  release and installs its file, and until then runs the older app. A store listing would bring updates and is not
+  built.
+
+**Decided in:** [ADR 0139](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md)
+  decisions 2, 7, 9 and 12.
+
+**Closed by:** nothing recorded for the runtime; the certificate step and updates by a Microsoft Store listing (the
+Store signs its package under a certificate Windows already trusts) and a Flathub listing, each its own decision.
+
+## *Copy link and open the app* hands the link to whichever app holds `veyq:`
+
+A share page in the browser offers **Copy link and open the app**: the click puts the page's link — its key after
+`#k=` included — on the clipboard and then opens `veyq://link`, which the app answers with *Open a link*, where the
+person pastes it. That `veyq:` link itself carries nothing: no key, no token, no address, and the app reads nothing of
+it but which screen to show. But a custom scheme is owned by no one: any app on the device can declare `veyq:`,
+and which one opens is the system's choice (Apple's) or the person's in a chooser (Android, the desktops). An app that
+claimed the scheme and reads the clipboard when it is opened learns the link, and with it what the link shares.
+
+It is the exposure of the share dialog's own **Copy** plus the launch: the person chose to copy, and a phone's system
+shows the read (iOS asks before an app pastes, Android 13 and later shows a notice). The browser keeps the link as it
+keeps any page it opened — in its history, and on Android 16 the system's window log names the page's address with its
+key as the browser's task is left (`capturedLink`, measured on an emulator 2026-11-19); neither is veyq's to change.
+The pages a mailed link opens copy nothing: their banner only opens the app.
+
+**Decided in:** [ADR 0150](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0150-a-received-link-opens-in-the-app-as-its-guest-the-share-pages-rules-in-the-core-a-kept-link-a-bookmark-the-app-opened-by-a-veyq-link-that-carries-nothing.md)
+§ O (decisions 1 and 4).
+
+**Closed by:** nothing recorded. Opening the app on its own and choosing *Open a link* there, with the link copied by
+hand, avoids the launch; universal and app links, which would name the app by its publisher's domain, need a domain a
+self-hosted server does not have and are not built.
+
+## *Open in the veyq app* tells whichever app holds `veyq:` the server and the place's ids
+
+On a member's page in the browser, **Open in the veyq app** opens `veyq://open` with the page's origin and the place on
+screen: the space's id and the node's id (or a Settings section's name). The app opens that place only for the tenant it
+has open, through the same checked open as a search's result, and keeps nothing of the link. The link carries no name —
+the browser's own address names folders and Memories by their names folded into its fragment, and that is never handed
+on — and no key or token. But an app that claimed `veyq:` (see above) learns the server's domain and those opaque ids:
+material for a convincing phishing page, no content and nothing that opens any.
+
+**Decided in:** [ADR 0150](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0150-a-received-link-opens-in-the-app-as-its-guest-the-share-pages-rules-in-the-core-a-kept-link-a-bookmark-the-app-opened-by-a-veyq-link-that-carries-nothing.md)
+§ O (decisions 1, 4 and 5; the owner accepted the residual, 2026-11-27).
+
+**Closed by:** nothing recorded; universal and app links, as above.

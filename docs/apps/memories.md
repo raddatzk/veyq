@@ -1,6 +1,6 @@
 # Application: Memories
 
-The first application, and the product center today: photos and media, a journal ([concept](journal.md)), places, in **Memories**
+The first application, one among several: photos and media, a journal ([concept](journal.md)), places, in **Memories**
 nested into **Chapters**. Product language **Memory / Chapter** is unchanged; folders organize — they hold no content,
 though each carries a key and can be shared ([CLAUDE.md](../../CLAUDE.md),
 [ADR 0080](../decisions/0080-every-node-carries-a-key-a-folders-key-behaves-like-a-memorys.md)). The backend half is a
@@ -52,6 +52,36 @@ Gradle module of its own; the web half is separated by import direction only (se
   place curation, the map, a Memory's GPX tracks on its Map tab, live updates. Their state is the use-cases and enablers under
   [`docs/features/memory/`](../features/memory/_index.md); this page points at them and does not restate them.
 
+**Curating a Memory in the apps** ([ADR 0144](../decisions/0144-the-apps-curate-a-memorys-participants-a-persons-profile-a-mediums-capture-time-and-the-banner-the-webs-rules-in-the-core.md), built on every app; Apple's pass is the owner's): a Memory's
+**participants** (shown in its header, picked from the scope's members, *I was there* in the creation dialog; not
+shown offline), a **person's profile** opened from a participant or a photo's uploader (their Memories as a list,
+newest first, as tiles, or on the Memories map), a medium's **corrected capture time** (set and reset in its details)
+and the **banner** (shown whole with its surround, set from an image or a video, sharing an equal gallery file's
+object; a pin keeps it). The rules are the core's ports of the web's; each platform brings its pickers, encoders and
+players. Nothing in the backend, the web or the contracts changes.
+
+**Memories' rest in the apps** ([ADR 0149](../decisions/0149-the-apps-take-memories-rest-a-memory-re-keyed-downloaded-and-copied-its-marks-filter-and-contributions-and-tiles-the-webs-rules-in-the-core.md), built on every app; passed on Android and Linux, Apple's and Windows' passes
+open): a Memory's and a chapter's **re-key** after a rotation (no longer left for a web device), their **download** as
+the web's archive and their **copy** (tiers by frame, nothing decoded); **item marks** (a badge on the tile, the heart in
+the lightbox), the **gallery's filter** (day, year, place, kind, a name, the marks' mode), the **Contributions** (the
+uploader picker, sub-buckets curated by the rule of [en.memory.buckets](../features/memory/enablers/en.memory.buckets.md)
+§ Ownership, a guest named from its bucket) and a medium's **report**; every level and a person's Memories drawn as
+**tiles** or rows, one choice per account on the device. The rights are `MemoryRights` as ported; nothing in the backend
+or the contracts changes. Import of an archive stays the web's (inbox #985).
+
+**A share into a Memory** ([ADR 0138](../decisions/0138-the-apps-take-what-the-system-shares-the-chosen-nodes-kind-decides-what-it-becomes.md) decisions 2, 3 and 9, built 2026-11-19 on Android and Apple;
+passed on Android, Apple's passes open, inbox #1005): photos and videos another app shares go into a Memory or a
+chapter through *Add here* on its page, and a drop onto its gallery uploads at once — Memories' answer to a share is
+`memories/MemoryShare` (`MediaUpload.isMedia`, where `MemoryRights` lets the member upload and the account is online),
+asked by core through `AppKinds.share`. The files go through the apps' one upload queue, as a pick's.
+
+**A Memory's trash in the apps** ([ADR 0163](../decisions/0163-an-object-restores-what-it-deleted-from-a-trash-of-its-own-behind-one-door-on-every-ui.md), built 2026-12-07 on every app; passed on Android, iOS,
+Linux, Windows and the Mac): the header's ⋯ *Trash* opens the web's Trash tab as a
+sheet — the trashed media newest deleted first, each tile's day from the server's `purgeAfter`, a track or a song by
+its glyph and name, a selection, *Restore* and a confirmed *Delete forever*, every refusal named with its reason — over
+the core's `memories/MediaTrash`, where `MemoryRights.mediaTrash` holds and the account is online. The contract gained
+`purgeAfter` on a trashed medium's row; the web's tab keeps its own `useMediaTrash`.
+
 ## Places and the map
 
 A place ([uc.memory.place](../features/memory/use-cases/uc.memory.place.md)) and the maps reach two outside services,
@@ -97,6 +127,14 @@ origin in `Referer`, which is what identifies it to the provider.
 **Without the map** (`memories.map` off or not configured) there is nothing to consent to: the place editor opens with
 no map, a place is a typed name positioned by the photos' GPS or an earlier pin, and no geocoder is asked, since tiles
 still gate geocoding. With `memories.map` and `memories.places` both off a place still works, named by hand.
+
+**In the apps** ([ADR 0143](../decisions/0143-the-apps-draw-a-memorys-places-and-maps-mapkit-on-apple-the-cores-raster-map-elsewhere-one-consent-per-device.md), built on every app; Apple's passes are the owner's): a Memory's date and place, the
+Memories bar's Map tab, the photo panel's map and a Memory's Map view with its tracks, under one consent per device. On
+Android, Linux and Windows the core draws the configured tile host's raster tiles; on iOS and macOS the map is MapKit, so
+its recipient is Apple Maps, named in the consent, and `memories.map` off means no map there either. Place names come
+from the configured geocoder on every platform. An app's request names the app and the instance in its `User-Agent`
+instead of a `Referer`; no tile is written to disk and no map is drawn offline, nor once an app loses its server
+mid-session.
 
 ## What it uses from the platform
 
@@ -232,11 +270,16 @@ opens every tier through the share presign, and — for `READ_WRITE` only — up
 (the root names none) and sealing under that node's key from the chain, and purges what this device sent
 (`ownShareMedia.ts`). It has no door for the media trash, the node's date, place and cover, a medium's meta, the item
 marks, the organizer or the heavy EXIF; a `WRITE_ONLY` link uploads and deletes through its drop page, never this source.
-It polls as the member's does (inbox #497, the same `useMediaGalleryLive` loop): its tag is the `ETag` of
+It polls as the member's does (inbox #497, the same gallery model's poll): its tag is the `ETag` of
 `listShareMedia`'s first page, a digest of everything the read serves ([ADR 0081](../decisions/0081-a-scopes-tree-revision-is-the-level-views-change-signal.md)
 decision 4, never the node's item revision), and a change answers the whole listing with every id in it — a guest is
 told no order of the Memory's changes to continue a keyset from — so another uploader's photo appears, and one gone
 from the link drops, without a reload.
+
+The native apps read the same matrix: the Kotlin core's `memories/MemoryRights` ports `rights.ts` once, fail-closed,
+for a member and each link role on a Memory, a chapter, a folder and a space's top (`MemoryRightsTest`), and one
+gallery model offers an action only where it says yes ([ADR 0161](../decisions/0161-an-apps-logic-is-the-kotlin-cores-each-platform-draws-only-its-own-ui.md)'s
+Consequences); a change to this table changes that port too.
 
 **A guest sees the member's views (inbox #401).** At a folder level `memoryRows` (`src/web/src/features/memories/levelRows.ts`), handed a guest's access and tree,
 gives core's list the Memories of a shared folder as rows and tiles (a cover tile in the grid), each date and place unsealed with the node's key the link's
@@ -278,5 +321,22 @@ the three, `memoryViews.ts`), and its create and share dialogs ride on its kinds
 (a rename is core's, as a folder's create is); Memories adds nothing to the shell (the sidebar's Favorites section is core's,
 and so is the upload status in the top bar, which lists Memories' batches with every other application's). How core and an application meet, on both sides, is
 [Applications](README.md#how-core-and-an-application-meet).
+
+**The web draws some of Memories' rules from the Kotlin core** ([ADR 0155](../decisions/0155-the-web-draws-over-the-kotlin-core-application-by-application-after-a-measured-pilot.md)
+§ Memories' move): the gallery grid's geometry and a medium's display aspect (`MediaGridLayout`), a Memory's medoid
+(`MemoryLocation.medoid`), the participants' merge on a conflict (`Participants.merge`), the MP3 and ADTS frame headers and a
+raw ADTS file's count (`music/Frames`) and a WAV's header, samples and ends (`music/Wav`) are `:apps:memories`' (in
+`src/mobile`), drawn through `@veyq/core-js/memories` by `mediaGridLayout.ts`, `medoid.ts`, `participantsWrite.ts`,
+`music/frames.ts` and `music/wav.ts`, which keep the web's shapes and the reads; `contracts/memories/v1-vectors.json` holds
+every client to them, so a change to one of these rules is made in the Kotlin core, never in the web. Memories' code is
+never in the eager set: the medoid and the participants' write sit in files of their own, off the eager
+`memoryLocation.ts` and `memoryParticipants.ts`. The meta's readers and the rest of Memories' rules are still the web's own
+(inbox #1320, #1321). **The gallery's model is the core's on the web too** (decision 8, § The gallery model's move): a
+Memory's page — the member's and a link guest's — lists, orders (newest or oldest first), splits, polls, trashes with its
+Undo and purges a guest's own medium through `GalleryModel`, drawn through `@veyq/core-js/memories` over a door the web
+writes (`galleryDoor.ts`) and observed by `useGalleryModel.ts`; the thumbnails, the in-flight tiles, the lightbox, the
+marks and the filter are still the web's (inbox #1340–#1343, #1321). The lightbox's paging round the ends and its
+slideshow's shuffle are in the core's `Lightbox` for the apps since 2026-11-26, a twin of `MediaLightbox.vue`'s until
+#1343 moves it.
 
 - End-user view (docs site): [Memories](../../site/src/content/docs/memories/index.mdx)

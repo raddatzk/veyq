@@ -4,6 +4,8 @@ sources:
   - docs/features/admin/use-cases/uc.admin.suspend-tenant.md
   - docs/features/admin/use-cases/uc.admin.tenant-reachability.md
   - docs/features/admin/use-cases/uc.admin.delete-tenant.md
+  - docs/decisions/0140-the-apps-keep-content-as-ciphertext-sealed-to-the-device-by-choice-or-within-a-limit-an-unlock-opens-it-offline.md
+  - docs/decisions/0153-the-apps-queue-a-persons-own-additions-made-offline-sealed-to-the-device-and-send-them-through-the-online-write-path-expenses-joins-the-store.md
   - docs/features/account/use-cases/uc.account.remember-this-device.md
 ---
 
@@ -31,6 +33,18 @@ and offers **Reload**. Nothing is lost: this device stays remembered, and your c
 
 The line below names the step the start is waiting for, such as `status` (asking the server about itself), `session`
 (your sign-in) or `vault` (opening your keys on this device). If it keeps happening, quote that line when you report it.
+
+## "Offline — content as of …" in the app
+
+The veyq app shows what it kept on this device: what you viewed recently and what you made available offline — a Pot's
+entries too —, as of the time it names. You can look at it and play its videos; what you add or change waits, marked
+**Waiting to send**, and is sent once the server is back. Anything not kept says **Not available offline**. The app notices by itself when the server can be reached again:
+[Use content offline](/getting-started/use-content-offline/).
+
+A space taken offline can look the same in the app. If whoever runs your server takes it offline in a way that makes
+the server unreachable for you, the app cannot tell that from being offline, and shows what it kept of the space until
+it reaches the server again. Then it hides the space and deletes the copies of what you viewed there; what you made
+available offline in it waits, without its content, until the space is back.
 
 ## "This server isn't set up yet"
 
