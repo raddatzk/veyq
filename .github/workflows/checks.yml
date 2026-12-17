@@ -997,6 +997,13 @@ jobs:
       # and metadata-action's would name the branch (`main`, `pr-12`) as the image's version and the bare SHA as its
       # revision. The identity labels are the target stage's own, from the stamps below (validate_release_identity.py
       # assertion 12).
+      #
+      # The layer cache is written by a push alone and read by every run: a pull request reads its base branch's (GitHub
+      # lets a ref read its base's caches, never another pull request's) and writes none. Written by each pull request, it
+      # was 9.3 GB of the repository's 11.7 GB cache (`gh api repos/{owner}/{repo}/actions/cache/usage`, 2026-12-17),
+      # past GitHub's 10 GB, so GitHub evicted the Gradle caches the surface jobs restore — and each of those jobs then
+      # fetched every dependency from Maven Central at once, the burst Central refuses (`backend`'s cache step). An empty
+      # `cache-to` exports nothing.
       - name: Build image
         id: image
         if: matrix.image != 'veyq-tools'
@@ -1014,9 +1021,46 @@ jobs:
           provenance: true
           sbom: true
           cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}-{1}', matrix.image, matrix.arch) || '' }}
 
-      # The tools image, built as the step above builds the other two plus the one stamp only it declares, the major
+      # A run that does not stage hands the app and admin images to its stack lanes as files, so no lane builds them
+      # again: rebuilt in every lane from a layer cache GitHub had evicted, each leg compiled the Kotlin core and the
+      # backend from nothing and fetched their dependencies from Maven Central at once (2026-12-16). The same build as
+      # the step above, with the same stamps, from the layers this builder already holds — only the export differs: a
+      # Docker archive carries one manifest, no provenance and no SBOM, exactly what a lane's build loaded before. Only
+      # the architectures a lane of this run starts: a pull request runs amd64 alone (`stack`'s exclude).
+      - name: Export the image for the stack lanes
+        if: >-
+          matrix.image != 'veyq-tools' && needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+          && (github.event_name != 'pull_request' || matrix.arch == 'amd64')
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
+          platforms: ${{ matrix.platform }}
+          push: false
+          outputs: type=docker,dest=${{ runner.temp }}/candidate/${{ matrix.image }}.tar
+          tags: ${{ matrix.image }}:candidate-${{ matrix.arch }}
+          build-args: |
+            VEYQ_VERSION=${{ needs.version.outputs.version }}
+            VEYQ_REVISION=sha-${{ github.sha }}
+          provenance: false
+          sbom: false
+
+      - name: Keep the image for the stack lanes
+        if: >-
+          matrix.image != 'veyq-tools' && needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+          && (github.event_name != 'pull_request' || matrix.arch == 'amd64')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-${{ matrix.image }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/candidate/${{ matrix.image }}.tar
+          if-no-files-found: error
+          # Read by this run's lanes alone.
+          retention-days: 1
+
+      # The tools image, built as `Build image` builds the other two plus the one stamp only it declares, the major
       # entry — a step of its own because validate_release_identity.py holds each build step's stamps to every target
       # stage it builds. Also loaded into this runner's Docker (its containerd image store, above), because the artifact
       # must RUN before it counts (below).
@@ -1039,7 +1083,7 @@ jobs:
           provenance: true
           sbom: true
           cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}-{1}', matrix.image, matrix.arch) || '' }}
 
       # Never runs on GitHub. scripts/run_pipeline.py cannot run the actions above, so on its host (`runner.environment`
       # `local`) this builds the same Dockerfile, target, platform and build arguments with the host's own Docker: no
@@ -1142,12 +1186,14 @@ jobs:
   # local build's bare `name:tag` — a snapshot is made of those digests, so it names nothing this lane did not
   # install. A green leg then records what it ran (`scripts/snapshot.py lane-result`: the digests, the asset set it
   # installed) for the snapshot's attestation; the leg itself signs nothing. Every run that does not stage — a pull
-  # request, a local run, a push to another branch — writes to no registry, so there is nothing to pull: the lane builds
-  # the two images in its own job, with `build`'s arguments and from its cache, records nothing and pushes nothing. A
-  # pull request runs the amd64 leg only; every other run runs both architectures, since nothing else ever starts the
-  # arm64 image. It needs both image builds, one of which every event skips, so its own status function accepts either
-  # skipped: `build` pushes what a staging run pulls, and `build-local` writes the cache a pull request's legs build from.
-  # Without that wait seven legs built the core at once, each from nothing, and Maven Central refused one (2026-12-16).
+  # request, a push to another branch — writes to no registry, so there is nothing to pull: the lane loads the two
+  # images the image build of its own run exported for its architecture (`Keep the image for the stack lanes`), the bytes
+  # that build made, records nothing and pushes nothing; a local run builds them with the host's Docker. A pull request
+  # runs the amd64 leg only; every other run runs both architectures, since nothing else ever starts the arm64 image. It
+  # needs both image builds, one of which every event skips, so its own status function accepts either skipped: `build`
+  # pushes what a staging run pulls or exports what another push loads, `build-local` exports what a pull request's legs
+  # load. Each leg once built the images itself, and seven legs compiled the core at once, each from nothing, which Maven
+  # Central refused (2026-12-16).
   stack:
     name: Stack lane L1 (${{ matrix.arch }}, ${{ matrix.domain }})
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
@@ -1220,52 +1266,31 @@ jobs:
           python3 -m venv "${RUNNER_TEMP}/stack-venv"
           "${RUNNER_TEMP}/stack-venv/bin/pip" install --quiet --require-hashes --only-binary :all: -r scripts/requirements-release.txt
 
-      - name: Set up Docker Buildx
-        if: needs.version.outputs.kind != 'stage'
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      # A run that does not stage: the candidate is built here, as `build` built it (same Dockerfile, target, platform
-      # and arguments), from the cache `build` wrote for this image and architecture, loaded into this runner's Docker
-      # and never pushed. The app and admin images only: the lane installs through Compose, which never runs the third
-      # image, `veyq-tools` (a cluster's backup gate does, ADR 0098; `build` runs its self-test inside it).
-      - name: Build the candidate app image
-        if: needs.version.outputs.kind != 'stage'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # A run that does not stage: the candidate is the app and admin image the image build of this run exported for this
+      # architecture (`Keep the image for the stack lanes`), loaded into this runner's Docker and never pushed. Those two
+      # only: the lane installs through Compose, which never runs the third image, `veyq-tools` (a cluster's backup gate
+      # does, ADR 0098; `build` runs its self-test inside it).
+      - name: Fetch the candidate images
+        if: needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          context: .
-          file: src/backend/Dockerfile
-          target: runtime-jvm
-          platforms: linux/${{ matrix.arch }}
-          push: false
-          load: true
-          provenance: false
-          sbom: false
-          tags: veyq:candidate-${{ matrix.arch }}
-          build-args: |
-            VEYQ_VERSION=${{ needs.version.outputs.version }}
-            VEYQ_REVISION=sha-${{ github.sha }}
-          cache-from: type=gha,scope=veyq-${{ matrix.arch }}
+          pattern: candidate-veyq*-${{ matrix.arch }}
+          path: ${{ runner.temp }}/candidate
+          merge-multiple: true
 
-      - name: Build the candidate admin image
-        if: needs.version.outputs.kind != 'stage'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: src/admin-web/Dockerfile
-          target: runtime-nginx
-          platforms: linux/${{ matrix.arch }}
-          push: false
-          load: true
-          provenance: false
-          sbom: false
-          tags: veyq-admin:candidate-${{ matrix.arch }}
-          build-args: |
-            VEYQ_VERSION=${{ needs.version.outputs.version }}
-            VEYQ_REVISION=sha-${{ github.sha }}
-          cache-from: type=gha,scope=veyq-admin-${{ matrix.arch }}
+      - name: Load the candidate images
+        if: needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          for image in veyq veyq-admin; do
+            docker load --input "${RUNNER_TEMP}/candidate/${image}.tar"
+            docker image inspect --format "${image}:candidate-${ARCH} is {{.Id}}" "${image}:candidate-${ARCH}"
+          done
 
-      # Never runs on GitHub. scripts/run_pipeline.py cannot run the two actions above, so on its host this builds the
-      # same two images with the host's own Docker, under the same local names.
+      # Never runs on GitHub. scripts/run_pipeline.py has no artifact of the image build's to load, so on its host this
+      # builds the same two images with the host's own Docker, under the same local names.
       - name: Build the candidate images (the host's Docker)
         if: runner.environment != 'github-hosted' && needs.version.outputs.kind != 'stage'
         env:
@@ -1485,48 +1510,27 @@ jobs:
         with:
           cosign-release: v3.1.6
 
-      - name: Set up Docker Buildx
-        if: steps.predecessor.outputs.ref != '' && needs.version.outputs.kind != 'stage'
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      # A run that does not stage: the candidate is built here, as lane L1 builds it, from the cache `build` wrote.
-      - name: Build the candidate app image
-        if: steps.predecessor.outputs.ref != '' && needs.version.outputs.kind != 'stage'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # A run that does not stage: the candidate lane L1 loads, the images this run's image build exported.
+      - name: Fetch the candidate images
+        if: steps.predecessor.outputs.ref != '' && needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          context: .
-          file: src/backend/Dockerfile
-          target: runtime-jvm
-          platforms: linux/${{ matrix.arch }}
-          push: false
-          load: true
-          provenance: false
-          sbom: false
-          tags: veyq:candidate-${{ matrix.arch }}
-          build-args: |
-            VEYQ_VERSION=${{ needs.version.outputs.version }}
-            VEYQ_REVISION=sha-${{ github.sha }}
-          cache-from: type=gha,scope=veyq-${{ matrix.arch }}
+          pattern: candidate-veyq*-${{ matrix.arch }}
+          path: ${{ runner.temp }}/candidate
+          merge-multiple: true
 
-      - name: Build the candidate admin image
-        if: steps.predecessor.outputs.ref != '' && needs.version.outputs.kind != 'stage'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: src/admin-web/Dockerfile
-          target: runtime-nginx
-          platforms: linux/${{ matrix.arch }}
-          push: false
-          load: true
-          provenance: false
-          sbom: false
-          tags: veyq-admin:candidate-${{ matrix.arch }}
-          build-args: |
-            VEYQ_VERSION=${{ needs.version.outputs.version }}
-            VEYQ_REVISION=sha-${{ github.sha }}
-          cache-from: type=gha,scope=veyq-admin-${{ matrix.arch }}
+      - name: Load the candidate images
+        if: steps.predecessor.outputs.ref != '' && needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          for image in veyq veyq-admin; do
+            docker load --input "${RUNNER_TEMP}/candidate/${image}.tar"
+            docker image inspect --format "${image}:candidate-${ARCH} is {{.Id}}" "${image}:candidate-${ARCH}"
+          done
 
-      # Never runs on GitHub: scripts/run_pipeline.py's stand-in for the two actions above, as lane L1's.
+      # Never runs on GitHub: scripts/run_pipeline.py's stand-in for the two steps above, as lane L1's.
       - name: Build the candidate images (the host's Docker)
         if: steps.predecessor.outputs.ref != '' && runner.environment != 'github-hosted' && needs.version.outputs.kind != 'stage'
         env:
@@ -1800,48 +1804,28 @@ jobs:
           done
 
       # A push to a branch that does not stage (one other than `main` or `release/<major>.x` — the trigger names none
-      # today — or a local run of scripts/run_pipeline.py) builds the candidate here, as lane L1 does, from the cache.
-      - name: Set up Docker Buildx
-        if: needs.version.outputs.kind != 'stage'
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Build the candidate app image
-        if: needs.version.outputs.kind != 'stage'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # today) loads the candidate `build` exported, as lane L1 does; a local run of scripts/run_pipeline.py builds it
+      # below, with the host's Docker.
+      - name: Fetch the candidate images
+        if: needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          context: .
-          file: src/backend/Dockerfile
-          target: runtime-jvm
-          platforms: linux/${{ matrix.arch }}
-          push: false
-          load: true
-          provenance: false
-          sbom: false
-          tags: veyq:candidate-${{ matrix.arch }}
-          build-args: |
-            VEYQ_VERSION=${{ needs.version.outputs.version }}
-            VEYQ_REVISION=sha-${{ github.sha }}
-          cache-from: type=gha,scope=veyq-${{ matrix.arch }}
+          pattern: candidate-veyq*-${{ matrix.arch }}
+          path: ${{ runner.temp }}/candidate
+          merge-multiple: true
 
-      - name: Build the candidate admin image
-        if: needs.version.outputs.kind != 'stage'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: src/admin-web/Dockerfile
-          target: runtime-nginx
-          platforms: linux/${{ matrix.arch }}
-          push: false
-          load: true
-          provenance: false
-          sbom: false
-          tags: veyq-admin:candidate-${{ matrix.arch }}
-          build-args: |
-            VEYQ_VERSION=${{ needs.version.outputs.version }}
-            VEYQ_REVISION=sha-${{ github.sha }}
-          cache-from: type=gha,scope=veyq-admin-${{ matrix.arch }}
+      - name: Load the candidate images
+        if: needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          for image in veyq veyq-admin; do
+            docker load --input "${RUNNER_TEMP}/candidate/${image}.tar"
+            docker image inspect --format "${image}:candidate-${ARCH} is {{.Id}}" "${image}:candidate-${ARCH}"
+          done
 
-      # Never runs on GitHub: scripts/run_pipeline.py's stand-in for the two actions above, as lane L1's.
+      # Never runs on GitHub: scripts/run_pipeline.py's stand-in for the two steps above, as lane L1's.
       - name: Build the candidate images (the host's Docker)
         if: runner.environment != 'github-hosted' && needs.version.outputs.kind != 'stage'
         env:
