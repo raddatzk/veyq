@@ -44,6 +44,8 @@ asks the report whether a manager extracted each one.
   - `py-requirement`: a module constant `NAME = "pkg==version"` in a Python file (tests/fuzz/lock.py's `SCHEMATHESIS`).
   - `pin-file`: a `*.pin` file's lines (libwebp.pin's `tag`).
   - `openapi-generator`: `generator-cli.version` in an `openapitools.json`.
+  - `flatpak-commit`: a `runtime.pins` line, `<id>/<arch>/<branch> <64-hex commit>` (the Flatpak runtimes' Flathub
+    commits, ADR 0139 decision 2). No Renovate datasource reads an OSTree commit: it is a followed pin, below.
   - `pip-install`: a `pip install` in a workflow or a Dockerfile installs only `-r <hashed file>` (with
     `--require-hashes`, or from a file whose requirements carry `--hash=`), a local path, or `name==version` — the
     last a pin like any other, which no manager reads in a workflow, so it is red as unreached.
@@ -59,6 +61,11 @@ asks the report whether a manager extracted each one.
   - the digest beside a tag (`repo:tag@sha256:…`) is one pin with it, extracted as one dependency.
   The JAR hash files (`scripts/*_jar.sha256`) are keyed by a version a manager reads and are held to it by
   validate_build_input_pins.py; they are no pin shape here.
+
+**Followed pins** are moved by a follow of our own, not by a Renovate manager. A `flatpak-commit` line is reached when
+a tracked workflow that runs on a `schedule:` runs `python3 scripts/flatpak_pin_follow.py follow`, and that follow
+reads this very file (its `PINS`, asked of the script itself: the follow's own reading is the authority, as Renovate's
+extraction is for the rest). A `runtime.pins` anywhere else, or no such scheduled run, is red as unreached.
 
 **Not pins.** `runs-on:` labels name GitHub-hosted runner images, which GitHub moves and nobody here can pin. An
 image given by a variable with no default (`image: ${VEYQ_IMAGE:?…}`) is the operator's input, not a value of this
@@ -87,6 +94,9 @@ import shlex
 import subprocess
 import sys
 from typing import Iterable
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import flatpak_pin_follow  # noqa: E402  (the follow names the one file it moves)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RENOVATE_WORKFLOW = ".github/workflows/renovate.yml"
@@ -120,7 +130,8 @@ class Pin:
     digest: str | None = None  # `sha256:…` or a 40-hex commit SHA (`currentDigest`)
     problem: str | None = None  # set: red whatever the report says (no version, not hashed)
     ident: str | None = None  # names the pin for a derived partner in the same file
-    partner: tuple | None = None  # derived: ("ident", ident) | ("ref", reference) | ("file", path)
+    partner: tuple | None = None  # derived: ("ident", ident) | ("ref", reference) | ("file", path);
+    # followed: ("follow", the scheduled workflow that moves it, or None)
 
     def where(self) -> str:
         return f"{self.path}:{self.line}"
@@ -619,9 +630,40 @@ def shape_openapitools(path: str, text: str) -> list[Pin]:
     return [Pin(path, number, "openapi-generator", f"generator-cli.version {version}", value=version)]
 
 
+FLATPAK_PIN_LINE = re.compile(r"[A-Za-z0-9_.-]+/[a-z0-9_]+/[A-Za-z0-9_.-]+ " + HEX64)
+FOLLOW_RUN = re.compile(r"python3 scripts/flatpak_pin_follow\.py follow\b")
+SCHEDULED = re.compile(r"^\s*schedule:\s*\n\s*-\s*cron:", re.MULTILINE)
+
+
+def scheduled_follow(root: pathlib.Path, files: list[str]) -> str | None:
+    """The first tracked workflow that runs the Flatpak pins' follow on a schedule, or None."""
+    for path in files:
+        if path.startswith(".github/workflows/") and WORKFLOW_RE.search(path):
+            text = read_text(root, path) or ""
+            if SCHEDULED.search(text) and FOLLOW_RUN.search(text):
+                return path
+    return None
+
+
+def shape_flatpak_pins(path: str, text: str, follow: str | None) -> list[Pin]:
+    if pathlib.PurePosixPath(path).name != "runtime.pins":
+        return []
+    mover = follow if path == flatpak_pin_follow.PINS else None
+    pins = []
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or is_comment(line):
+            continue
+        pin = Pin(path, number, "flatpak-commit", line.strip(), partner=("follow", mover))
+        if not FLATPAK_PIN_LINE.fullmatch(line.strip()):
+            pin.problem = "no `<id>/<arch>/<branch> <64-hex commit>`"
+        pins.append(pin)
+    return pins
+
+
 def inventory(root: pathlib.Path, exclude: Iterable[str] = ()) -> list[Pin]:
     files = [f for f in tracked_files(root) if f not in set(exclude) and "node_modules/" not in f]
     tracked = set(files)
+    follow = scheduled_follow(root, files)
     pins: list[Pin] = []
     for path in files:
         text = read_text(root, path)
@@ -638,6 +680,7 @@ def inventory(root: pathlib.Path, exclude: Iterable[str] = ()) -> list[Pin]:
         found += shape_py_requirement(path, text)
         found += shape_pin_file(path, text)
         found += shape_openapitools(path, text)
+        found += shape_flatpak_pins(path, text, follow)
         # A digest reference another shape already holds (a FROM, a `uses: docker://`) is that pin, not a second one.
         held = {(p.line, p.digest) for p in found if p.digest}
         found += [p for p in shape_digest_refs(path, text) if (p.line, p.digest) not in held]
@@ -717,6 +760,12 @@ def check(pins: list[Pin], extracted: dict[str, list[dict]]) -> list[str]:
         if pin.partner is None or pin.problem:
             continue
         kind, target = pin.partner
+        if kind == "follow":
+            if target is None:
+                problems.append(f"{pin.where()}: {pin.shape} `{pin.text}`: no scheduled workflow runs "
+                                f"`python3 scripts/flatpak_pin_follow.py follow` over this file (which follows "
+                                f"{flatpak_pin_follow.PINS})")
+            continue
         if kind == "ident":
             partners = [by_ident[(pin.path, target)]] if (pin.path, target) in by_ident else []
             name = f"`{target}` in this file"
@@ -779,7 +828,9 @@ def main(argv: list[str] | None = None) -> int:
               "(ADR 0158 decision 1: every pin has an updater, and has a version)", file=sys.stderr)
         return 1
     files = len({p.path for p in pins})
-    print(f"pin_inventory: {len(pins)} pins in {files} files, every one reached by Renovate")
+    followed = sum(1 for p in pins if p.partner and p.partner[0] == "follow")
+    print(f"pin_inventory: {len(pins)} pins in {files} files, every one reached by Renovate"
+          + (f" or, {followed} of them, by a scheduled follow" if followed else ""))
     return 0
 
 

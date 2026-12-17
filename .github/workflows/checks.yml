@@ -181,6 +181,12 @@ jobs:
       - name: Pin follow self-test
         run: .venv/bin/python scripts/pin_follow_selftest.py
 
+      # What the weekly Flatpak runtime follow writes into runtime.pins (scripts/flatpak_pin_follow.py, through run.py's
+      # read with Flathub played by a fake `docker`), and the reads and uploads it refuses: an unreachable Flathub is
+      # red with nothing written, proven before a Saturday runs it.
+      - name: Flatpak pin follow self-test
+        run: .venv/bin/python scripts/flatpak_pin_follow_selftest.py
+
       # The `pins` job's verdicts (scripts/pin_inventory.py) on synthetic trees and reports: a pin of each shape
       # unreached, skipped or without a version is red, a derived one follows its partner.
       - name: Pin inventory self-test

@@ -13,6 +13,9 @@ What it holds, each a case below:
   - a derived pin (a workflow's `X_SHA256`, the wrapper's `distributionSha256Sum`, a `.pin` file's `commit` and `image`,
     a requirements file `Written by` a script) is GREEN when its partner is extracted and RED when it is not;
   - three pins of one value in one file need three extractions;
+  - a followed pin (a `runtime.pins` line) is GREEN with no extraction while a scheduled workflow runs
+    `flatpak_pin_follow.py follow` over its file, and RED without that workflow, without its schedule, with a workflow
+    that runs another verb, at a path the follow does not read, and with a line that carries no 64-hex commit;
   - what is no pin stays out: a stage alias, `scratch`, an expression, `runs-on:`, a local action, a `workspace:`
     dependency, a reference in the docs;
   - an empty report and an empty tree are RED (compared nothing);
@@ -45,6 +48,8 @@ SHA = "1" * 40
 SHA_B = "2" * 40
 HASH = "d" * 64
 HASH_B = "e" * 64
+FOLLOWED = inv.flatpak_pin_follow.PINS
+FOLLOW_WORKFLOW = ".github/workflows/follow.yml"
 
 TREE = {
     ".github/workflows/ci.yml": f"""\
@@ -116,6 +121,10 @@ generator = "org.openapitools:openapi-generator:7.23.0"
     "lock.py": 'SCHEMATHESIS = "schemathesis==4.32.0"\n',
     "webp/libwebp.pin": f"# comment\ntag v1.6.0\ncommit {SHA}\nimage python:3.13-slim@{D2}\nsha256 {HASH} out.wasm\n",
     "openapitools.json": json.dumps({"generator-cli": {"version": "7.23.0"}}, indent=2),
+    FOLLOWED: f"# Read with remote-info on 2026-12-16.\norg.gnome.Platform/x86_64/51 {HASH}\n"
+              f"org.flatpak.Builder/x86_64/stable {HASH_B}\n",
+    FOLLOW_WORKFLOW: "name: Follow\non:\n  schedule:\n    - cron: \"30 5 * * 6\"\njobs:\n  read:\n"
+                     "    runs-on: ubuntu-latest\n    steps:\n      - run: python3 scripts/flatpak_pin_follow.py follow\n",
 }
 
 
@@ -278,6 +287,23 @@ def main() -> int:
     no_helm[".github/workflows/ci.yml"] = TREE[".github/workflows/ci.yml"].replace("  HELM_VERSION: v4.3.2\n", "")
     expect("a SHA-256 with no version beside it is red", run(no_helm, EXTRACTED), 1, "which is no pin found")
 
+    # Followed pins: reached by the scheduled follow over their file, not by a manager.
+    expect("a followed pin is reached by the scheduled follow alone", run(TREE, EXTRACTED), 0, "2 of them, by a scheduled follow")
+    unfollowed = {
+        "no follow workflow": {k: v for k, v in TREE.items() if k != FOLLOW_WORKFLOW},
+        "a follow with no schedule": TREE | {FOLLOW_WORKFLOW: TREE[FOLLOW_WORKFLOW].replace(
+            '  schedule:\n    - cron: "30 5 * * 6"\n', "  workflow_dispatch:\n")},
+        "a workflow running another verb": TREE | {FOLLOW_WORKFLOW: TREE[FOLLOW_WORKFLOW].replace(" follow\n", " accept\n")},
+        "a runtime.pins the follow does not read": {k: v for k, v in TREE.items() if k != FOLLOWED}
+                                                   | {"other/flatpak/runtime.pins": TREE[FOLLOWED]},
+    }
+    for label, tree in unfollowed.items():
+        expect(f"{label} leaves a followed pin unreached", run(tree, EXTRACTED), 1, ":2: flatpak-commit",
+               "no scheduled workflow runs")
+    expect("a runtime.pins line with no 64-hex commit is red",
+           run(TREE | {FOLLOWED: TREE[FOLLOWED].replace(HASH_B, "latest")}, EXTRACTED), 1,
+           ":3: flatpak-commit", "no `<id>/<arch>/<branch> <64-hex commit>`")
+
     # skipReason: an extraction that skips the pin does not reach it.
     skipped = copy.deepcopy(EXTRACTED)
     skipped["regex"][".github/workflows/ci.yml"] = [dep("helm", "v4.3.2", skip="github-token-required"), dep("pnpm", "12.16.1")]
@@ -357,7 +383,7 @@ def main() -> int:
     shapes = {p.shape for p in inv.inventory(inv.ROOT)}
     for shape in ("digest-ref", "from", "uses", "env-version", "with-version", "npm-global", "package-manager",
                   "package-dep", "gradle-wrapper", "gradle", "requirements", "py-requirement", "pin-file",
-                  "openapi-generator"):
+                  "openapi-generator", "flatpak-commit"):
         if shape not in shapes:
             failures.append(f"the shape {shape!r} finds no pin in this tree: is it still spelled that way?")
 

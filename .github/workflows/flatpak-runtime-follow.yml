@@ -1,0 +1,135 @@
+name: Flatpak runtime follow
+
+# The updater of src/mobile/linux/flatpak/runtime.pins (ADR 0158 decision 1, ADR 0139 decision 2): no Renovate
+# datasource reads a Flathub commit, so this follow reads Flathub's current commit of every pinned ref once a week,
+# copies what moved into our private package, and proposes the moved pins as one pull request. Nothing merges by
+# itself. scripts/flatpak_pin_follow.py's docstring says what it reads, what it refuses and what a green run does not
+# prove; scripts/pin_inventory.py counts the file's lines as reached because this workflow runs `follow` on a schedule.
+#
+# Three jobs, kept apart the way the Renovate follow is (renovate-follow-derive.yml, renovate-follow.yml):
+#   - `read` holds nothing that writes (`contents: read`, no secret, the checkout's credentials not kept). It is the
+#     one job that runs flatpak over Flathub's answers, in the builder image (run.py runtime-heads), and uploads the
+#     file it wrote.
+#   - `copy` is flatpak-runtime.yml, called with that upload: the moved commits go into our private copy now, before
+#     the pull request is merged, since Flathub keeps a commit for about ten days and a merge may come later.
+#   - `propose` holds the Renovate App's key (the environment `renovate`, which admits `main` alone; this workflow runs
+#     on the default branch only). It runs no flatpak and no Docker: it checks the upload against the default branch's
+#     file (`accept`: the same refs in the same order, only commits and the read date moved), commits it as the App's
+#     bot onto `flatpak-runtime/follow` and opens or updates the one pull request. The token is minted for contents
+#     and pull requests alone. A push with GITHUB_TOKEN would start no `Checks`; the App's does (ADR 0158 decision 3),
+#     and its pull request is an updater's, which needs no release note (scripts/release_notes.py, `UPDATERS`).
+#
+# The branch is the follow's alone: each run that finds a move force-pushes it from the default branch, so last week's
+# proposal is replaced, not stacked. It is no `renovate/` branch: Renovate prunes the branches of its prefix it did not
+# make, and the Renovate follow would take it for Renovate's.
+on:
+  schedule:
+    # Saturday 06:30 UTC, between Renovate's slots (renovate.yml), so the week's proposals arrive together.
+    - cron: "30 6 * * 6"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: flatpak-runtime-follow
+  cancel-in-progress: false
+
+jobs:
+  read:
+    name: Read Flathub's commits (read-only)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      moved: ${{ steps.follow.outputs.moved }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Refuses, red and with nothing written, when Flathub did not answer for every pinned ref.
+      - name: Move each pin to Flathub's current commit
+        id: follow
+        run: python3 scripts/flatpak_pin_follow.py follow | tee -a "$GITHUB_OUTPUT"
+
+      - name: Upload the followed pins
+        if: steps.follow.outputs.moved == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flatpak-runtime-pins
+          path: src/mobile/linux/flatpak/runtime.pins
+          retention-days: 3
+          if-no-files-found: error
+
+  copy:
+    name: Copy the moved commits
+    needs: read
+    if: needs.read.outputs.moved == 'true'
+    permissions:
+      contents: read
+      packages: write # the copies; flatpak-runtime.yml's job takes no more than this
+    uses: ./.github/workflows/flatpak-runtime.yml
+    with:
+      pins-artifact: flatpak-runtime-pins
+
+  propose:
+    name: Propose the moved pins
+    needs: [read, copy]
+    if: needs.read.outputs.moved == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: renovate
+    permissions:
+      contents: read # the push and the pull request use the App's token below
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download what the read-only job read
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flatpak-runtime-pins
+          path: ${{ runner.temp }}/followed
+
+      - name: Accept the read over the default branch's pins
+        id: accept
+        run: |
+          python3 scripts/flatpak_pin_follow.py accept --pins "$RUNNER_TEMP/followed/runtime.pins" \
+            --message "$RUNNER_TEMP/message.txt" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Mint a token for the push and the pull request alone
+        id: app
+        if: steps.accept.outputs.moved == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RENOVATE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RENOVATE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Push the follow and open its pull request
+        if: steps.accept.outputs.moved == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: flatpak-runtime/follow
+        run: |
+          git config user.name "veyq-renovate[bot]"
+          git config user.email "359998714+veyq-renovate[bot]@users.noreply.github.com"
+          git switch --quiet -c "$BRANCH"
+          git commit --quiet --file "$RUNNER_TEMP/message.txt" -- src/mobile/linux/flatpak/runtime.pins
+          git show --stat HEAD
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" "HEAD:refs/heads/$BRANCH"
+          title=$(head -n 1 "$RUNNER_TEMP/message.txt")
+          tail -n +3 "$RUNNER_TEMP/message.txt" > "$RUNNER_TEMP/body.md"
+          open=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh pr edit "$open" --repo "$REPO" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --repo "$REPO" --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
