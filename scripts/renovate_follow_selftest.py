@@ -41,7 +41,18 @@ def refuses(label: str, fn, *args) -> None:
 
 got = df.needs(["src/backend/gradle/libs.versions.toml"])
 check("needs: a version catalog bump needs the backend's metadata and nothing else",
-      got == {"gradle_backend": "true", "gradle_root": "false", "webp": "false", "fuzz": "false"}, str(got))
+      got == {"gradle_backend": "true", "gradle_root": "false", "gradle_mobile": "false", "webp": "false", "fuzz": "false"},
+      str(got))
+got = df.needs(["src/mobile/gradle/libs.versions.toml"])
+check("needs: the app's version catalog needs src/mobile's metadata and nothing else",
+      got == {"gradle_backend": "false", "gradle_root": "false", "gradle_mobile": "true", "webp": "false", "fuzz": "false"},
+      str(got))
+check("needs: an app module's build file and the app's wrapper are src/mobile's, not the root launcher's",
+      df.needs(["src/mobile/android/build.gradle.kts"])["gradle_mobile"] == "true"
+      and df.needs(["src/mobile/gradle/wrapper/gradle-wrapper.properties"])["gradle_mobile"] == "true"
+      and df.needs(["src/mobile/gradle/wrapper/gradle-wrapper.properties"])["gradle_root"] == "false")
+check("needs: the app's sources need no metadata",
+      df.needs(["src/mobile/core/src/commonMain/kotlin/A.kt", "src/mobile/gradle.properties"])["gradle_mobile"] == "false")
 check("needs: the root wrapper needs the root launcher's metadata",
       df.needs(["gradle/wrapper/gradle-wrapper.properties"])["gradle_root"] == "true"
       and df.needs(["gradle/wrapper/gradle-wrapper.properties"])["gradle_backend"] == "false")
@@ -294,6 +305,43 @@ with tempfile.TemporaryDirectory() as scratch:
                          capture_output=True, text=True)
     check("end to end: a bump that needs a follow, with no artifact, exits 1 and writes nothing",
           ran.returncode == 1 and run_git(work, "status", "--porcelain") == "", ran.stdout + ran.stderr)
+
+# src/mobile/: two hosts wrote one file, each listing its own cold home; the prune reads both.
+with tempfile.TemporaryDirectory() as scratch:
+    work = pathlib.Path(scratch) / "tree"
+    (work / "src/mobile/gradle").mkdir(parents=True)
+    (work / "src/mobile/gradle/verification-metadata.xml").write_text(
+        metadata(component("a", "lib", "1.0"), component("k", "native", "1.0"), component("c", "kept", "2.0")))
+    (work / "src/mobile/gradle/libs.versions.toml").write_text('[versions]\nkotlin = "1.0"\n')
+    run_git(work, "init", "--quiet")
+    run_git(work, "add", "-A")
+    run_git(work, "commit", "--quiet", "-m", "base")
+    base_sha = run_git(work, "rev-parse", "HEAD")
+    (work / "src/mobile/gradle/libs.versions.toml").write_text('[versions]\nkotlin = "1.1"\n')
+    run_git(work, "commit", "--quiet", "-am", "a Kotlin bump")
+    mobile_written = metadata(component("a", "lib", "1.0"), component("a", "lib", "1.1", "b" * 64),
+                              component("k", "native", "1.0"), component("k", "native", "1.1", "d" * 64),
+                              component("c", "kept", "2.0"))
+    derived = pathlib.Path(scratch) / "derived"
+    here = derived / "gradle" / "mobile"
+    here.mkdir(parents=True)
+    (here / "verification-metadata.xml").write_text(mobile_written)
+    (here / "cold-cache-linux.json").write_text('["a:lib:1.1", "k:native:1.0", "k:native:1.1", "c:kept:2.0"]')
+    refuses("mobile: a run whose macOS host wrote no listing is not taken for a whole one",
+            df.follow, work, base_sha, derived)
+    # only the Linux home still fetched the old `k:native`: a version one host holds stays
+    (here / "cold-cache-macos.json").write_text('["a:lib:1.1", "k:native:1.1"]')
+    out, notes = df.follow(work, base_sha, derived)
+    check("mobile: the metadata the two hosts wrote is taken, pruned by both cold homes",
+          out == {"src/mobile/gradle/verification-metadata.xml": metadata(
+              component("a", "lib", "1.1", "b" * 64), component("k", "native", "1.0"),
+              component("k", "native", "1.1", "d" * 64), component("c", "kept", "2.0")).encode()}
+          and len(notes) == 1, str(out)[:400])
+    (here / "cold-cache-macos.json").write_text('{"a:lib:1.1": true}')
+    refuses("mobile: a listing that is no list of strings", df.follow, work, base_sha, derived)
+    (here / "cold-cache-macos.json").write_text("[]")
+    (here / "verification-metadata.xml").write_text(mobile_written.replace(component("c", "kept", "2.0"), ""))
+    refuses("mobile FORGERY: a committed component vanished between the hosts' writes", df.follow, work, base_sha, derived)
 
 if failures:
     print(f"RENOVATE FOLLOW SELF-TEST FAILED ({len(failures)} of {checks}):")

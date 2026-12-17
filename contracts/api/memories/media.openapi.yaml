@@ -151,14 +151,21 @@ paths:
         - $ref: "../_common.openapi.yaml#/components/parameters/ItemsLimit"
         - name: state
           in: query
+          # An empty value (`?state=`) is this parameter's absence, as for `ItemsSinceDelete` (`active`;
+          # MediaListPagingSliceTest.aStateOtherThanActiveOrTrashedIs400).
+          allowEmptyValue: true
           required: false
           description: >
             Which media to list: **`active`** (default) — the live gallery, the conditional-GET delta above; or
             **`trashed`** — the node's soft-deleted media for the Trash tab (uc.memory.delete-media), a plain list
             paged by the same `since` / `limit` / `more` (`If-None-Match`/`sinceDelete` do not apply, `mediaIds` is
             null; the client orders the rows by `deletedAt` once it holds them all), each row carrying `deletedAt`,
-            `deletedBy` and `purgeAfter`. Trashed media never appear in the `active` listing.
-          schema: { type: string, default: active, maxLength: 8, example: active }
+            `deletedBy` and `purgeAfter`. Trashed media never appear in the `active` listing. Any other value is
+            `400 invalid_request`.
+          # An enum, not a bounded string: a `maxLength` here was bean validation's `@Size`, which counts UTF-16 units
+          # where JSON Schema counts characters — a 7-character value of astral characters was refused `400` (measured
+          # 2026-12-17, Schemathesis 4.36) — and every other value read as `active`.
+          schema: { type: string, enum: [active, trashed], default: active, example: active }
       responses:
         "200":
           description: >
@@ -215,6 +222,9 @@ paths:
         - name: after
           x-veyq-visibility: id
           in: query
+          # An empty value (`?after=`) is this parameter's absence, as for `ItemsSinceDelete`: Quarkus REST binds none
+          # (measured 2026-12-17: Schemathesis 4.36 sent it, the server answered as without it).
+          allowEmptyValue: true
           required: false
           description: >
             The last `mediaId` of the page before; the answer continues with the media past it in `mediaId` order.

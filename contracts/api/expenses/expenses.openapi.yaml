@@ -409,6 +409,9 @@ paths:
         - name: after
           x-veyq-visibility: structure
           in: query
+          # An empty value (`?after=`) is this parameter's absence, as for `ItemsSinceDelete`: Quarkus REST binds none
+          # (measured 2026-12-17: Schemathesis 4.36 sent it, the server answered as without it).
+          allowEmptyValue: true
           required: false
           description: >
             The `cursor` of the page before — its last revision, `<entryId>,<revision>`; the answer continues with the

@@ -489,8 +489,9 @@ this section only points at it (rule 2) — assembling this picture by hand each
   only run (its docstring says what it cannot reproduce).
 - **What runs where** — every stage, its workflow job, trigger and budget — is the one stage map,
   [How veyq is tested](../../site/src/content/docs/security/how-veyq-is-tested.md) § Where and when each stage runs;
-  it is not restated here. What it means for a doc change: `checks.yml` ignores `docs/**`, so a docs-only change is
-  validated by `trust-chain.yml` alone.
+  it is not restated here. What it means for a doc change: `checks.yml` ignores `docs/**` on a push, so a docs-only
+  push is validated by `trust-chain.yml` alone; a pull request runs both, as `main`'s ruleset requires
+  (ADR 0091 decision 2, amended 2026-12-17).
 - **What green proves — and where it stops.** A reference **resolves**; not that what it points at carries
   weight. Those limits are **executable, not prose**:
   [`validate_guard_gaps.py`](../../scripts/validate_guard_gaps.py) injects each documented gap into a

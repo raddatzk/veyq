@@ -187,12 +187,22 @@ A Gradle build of its own, run through its own wrapper.
   enrolled but the offer's DEVICE_KEY levels (`Offer.linked`). `DeviceLinkTest` plays the relay (`PlayedServer`, in
   `:testing`, so `:bridge`'s `LinkDispatchTest` plays the same one).
 - `android/` — the Android app (Compose). `devlogin.py` signs a debug build on a running emulator in as the seeded dev
-  principal (`.run/.env`).
+  principal (`.run/.env`). `package.py` is the release APK (ADR 0164): `build` (the unsigned release variant, its
+  versionName and versionCode the family's, `app_family.py version` and `build-number`; a debug build says `dev`),
+  `sign-copy` (a throwaway key through `scripts/apk_sign.py`, the release's own signing path) and `smoke [--emulator |
+  --avd <name>]` (installed and started to its sign-in on an emulator of its own port, read-only); Checks' `apk` job
+  runs `all --smoke`.
 - `apple/` — the Apple app (SwiftUI, iOS and macOS). `xcodegen` in that directory writes `Veyq.xcodeproj` from
   `project.yml`; the project builds `VeyqCore.xcframework` itself before it compiles. `devlogin.py <device>`
   relaunches the installed debug app in a booted simulator, signed in as the seeded dev principal. `VeyqShare/` is the
   iOS share extension (ADR 0138), embedded in the app: it compiles every file of `Veyq/` but `VeyqApp.swift` (the
   entry point) and `DevLogin.swift`, under its own `ShareViewController`.
+  `run.py` is the Mac's release file (ADR 0164): `version-config` writes the project's version settings from the Apple
+  family's count (xcodegen's pre-generation runs it, so a fresh project carries the tree's version), `dmg [--smoke]`
+  builds the macOS Release unsigned into `build/apple/dmg/veyq-<version>.dmg`, and `--smoke` signs a copy with a
+  throwaway certificate (`scripts/dmg_sign.py`, the payload rule) and opens it until it shows its sign-in — through
+  LaunchServices: started from a shell, the app stays in the background, opens no window and never leaves `gate
+  Starting` (measured 2026-12-17). Its defaults are the `app.veyq` domain whatever `CFFIXED_USER_HOME` says.
   `generate_plans.py` (a pre-build step of both targets) writes `build/generated/<target>/Plans.swift`: each core `@Plan`
   enum's exhaustive Swift mirror (`HeaderAction.Entry`, read as `action.entry`), its entries and order from the core's
   sources and their Swift names from the framework's `VeyqCore.h`, checked equal or the build stops. A Swift `switch`
@@ -1595,14 +1605,17 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
   moved (the music's Linux pass, 2026-11-16). Before reading a change nobody pressed, move the pointer over a neutral
   spot, or read the state from the bridge or stderr.
 - A new dependency or target owes the verification-metadata write from an empty Gradle home
-  (`GRADLE_USER_HOME=<empty dir> ./gradlew --write-verification-metadata sha256 <the tasks that resolve it>`). The
+  (`GRADLE_USER_HOME=<empty dir> ./gradlew --write-verification-metadata sha256 <the tasks that resolve it>`; on
+  Renovate's pull requests `.github/workflows/renovate-follow-derive.yml`'s `mobile-linux` and `mobile-macos` run it,
+  ADR 0158 decision 4). `help` alone resolves every configuration, every target's included; only aapt2 waits for
+  `:android:assembleDebug` (measured 2026-12-17). The
   Linux targets' warm write missed 90 lines of parent POMs and BOMs that a fresh runner fetches. A new module that
   resolves nothing new still runs it once, as evidence that the file stays unchanged. Seed that empty home with the
   wrapper's Gradle distribution alone if its download times out: it is no dependency. After any build-script edit run
   one task with `--warning-mode all`: the build says only "deprecated features were used" (`val bridgedMain by
   getting` was one, for Gradle 10).
-- A Kotlin bump also owes the line of the compiler CI's Linux jobs download, which a Mac never fetches and so never
-  writes: `kotlin-native-prebuilt-<version>-linux-x86_64.tar.gz`, its SHA-256 the digest JetBrains' GitHub release
+- A Kotlin bump by hand also owes the line of the compiler CI's Linux jobs download, which a Mac never fetches and so
+  never writes (the Renovate follow's Linux half writes it for a Renovate bump): `kotlin-native-prebuilt-<version>-linux-x86_64.tar.gz`, its SHA-256 the digest JetBrains' GitHub release
   names for that file (`gh api repos/JetBrains/kotlin/releases/tags/v<version>`). Without it `app-inputs` and
   `core-test-binaries` are red on "Dependency verification failed" (2026-12-16).
 - What Linux and Windows share is `bridgedMain` (`bridgedTest`), between `nativeMain` and `linuxMain`/`mingwMain`, in

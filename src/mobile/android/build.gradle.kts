@@ -57,34 +57,58 @@ val generateWords = tasks.register<GenerateWords>("generateWords") {
     kotlinDir.set(layout.buildDirectory.dir("generated/words/kotlin"))
 }
 
-// The build *About veyq* names (ADR 0165): the family, its version (`dev` here: a release's build is ADR 0164's) and the
-// commit, which is the task's input, so a new commit writes it anew.
+// The build *About veyq* names (ADR 0165 decision 7): the family, its version and the commit, which is the task's input,
+// so a new commit writes it anew. One task per variant: the release variant is the package (ADR 0164 decision 4) and
+// names the family's version, a debug build says `dev`, as a desktop's developer build does.
 abstract class GenerateStamp : DefaultTask() {
     @get:InputFile abstract val script: RegularFileProperty
     @get:Input abstract val commit: Property<String>
+    @get:Input abstract val release: Property<Boolean>
     @get:OutputDirectory abstract val outDir: DirectoryProperty
     @get:javax.inject.Inject abstract val exec: ExecOperations
 
     @TaskAction
     fun generate() {
-        exec.exec { commandLine("python3", script.get().asFile.absolutePath, "stamp", "android", outDir.file("BuildStamp.kt").get().asFile.absolutePath) }
+        val stamp = outDir.file("BuildStamp.kt").get().asFile.absolutePath
+        exec.exec {
+            commandLine(listOf("python3", script.get().asFile.absolutePath, "stamp", "android") +
+                (if (release.get()) listOf("--release") else emptyList()) + stamp)
+        }
     }
 }
 
-val generateStamp = tasks.register<GenerateStamp>("generateStamp") {
-    group = "veyq"
-    description = "Writes the app's version and commit for About veyq."
-    script.set(rootDir.resolve("../../scripts/app_family.py"))
-    commit.set(providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText)
-    outDir.set(layout.buildDirectory.dir("generated/stamp/kotlin"))
-}
+val familyScript = rootDir.resolve("../../scripts/app_family.py")
+val headCommit = providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText
+
+// The release variant's versionName and versionCode (ADR 0164 decision 3): the Android family's `<major>.<minor>` and
+// `major × 1 000 000 + minor`, counted from the tree by scripts/app_family.py, the one count. Read only when a release
+// task runs, so a shallow checkout (the core's JVM tests) configures this project and fails only a release build, with
+// app_family's own refusal.
+fun family(verb: String) = providers.exec {
+    commandLine("python3", familyScript.absolutePath, verb, "android")
+}.standardOutput.asText.map { it.trim() }
 
 androidComponents {
     onVariants { variant ->
-        variant.sources.kotlin?.addGeneratedSourceDirectory(generateStamp, GenerateStamp::outDir)
+        val release = variant.buildType == "release"
+        val stamp = tasks.register<GenerateStamp>("generate${variant.name.replaceFirstChar { it.uppercase() }}Stamp") {
+            group = "veyq"
+            description = "Writes the app's version and commit for About veyq."
+            script.set(familyScript)
+            commit.set(headCommit)
+            this.release.set(release)
+            outDir.set(layout.buildDirectory.dir("generated/stamp/${variant.name}/kotlin"))
+        }
+        variant.sources.kotlin?.addGeneratedSourceDirectory(stamp, GenerateStamp::outDir)
         variant.sources.res?.addGeneratedSourceDirectory(generateThemeRes, GenerateThemeRes::outDir)
         variant.sources.res?.addGeneratedSourceDirectory(generateWords, GenerateWords::resDir)
         variant.sources.kotlin?.addGeneratedSourceDirectory(generateWords, GenerateWords::kotlinDir)
+        if (release) {
+            variant.outputs.forEach { output ->
+                output.versionName.set(family("version"))
+                output.versionCode.set(family("build-number").map { it.toInt() })
+            }
+        }
     }
 }
 
@@ -96,8 +120,9 @@ android {
         applicationId = "app.veyq"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
+        // a developer's build (ADR 0165 decision 7); the release variant's come from the tree, above
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "dev"
     }
 
     buildFeatures {

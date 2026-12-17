@@ -356,14 +356,17 @@ check is logged and retried with a back-off, and blocks nothing.
   checks and its signed releases in `github.com/raddatzk/veyq-server` (v0.5, v0.8), and `init`'s server path, which
   set up the maintainer's instance from an empty repository on a fresh server (2026-11-11 and 2026-11-12; the Run
   page's *How far this is proven*).
-- **The desktop apps' packages** ([ADR 0139](../decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md)):
-  a Flatpak bundle per Linux architecture and an x64 MSIX, built and smoke-run in every Checks run, staged by ORAS as
+- **The apps' packages** ([ADR 0139](../decisions/0139-the-desktop-apps-ship-as-a-flatpak-bundle-and-an-msix-built-in-checks-and-promoted-with-the-release.md),
+  [ADR 0164](../decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md)):
+  a Flatpak bundle per Linux architecture, an x64 MSIX and an APK, built and smoke-run in every Checks run, staged by ORAS as
   `veyq-apps:build-<sha>-<platform>`, named and signed at snapshot with the images. **Each app family has a version and a
   release of its own**, under the platform's one major ([ADR 0165](../decisions/0165-each-app-family-has-its-own-version-and-release-under-the-platforms-one-major.md)):
   the version counted over the family's paths (`src/mobile/families.json`, `scripts/app_family.py`), a draft per family
   from `publish.yml`, and `app-release.yml`, an identity of its own, which `scripts/app_release.py` decides. It signs the
   MSIX on Windows in the environment `msix-signing` with the project's self-signed `CN=veyq` certificate
   (`scripts/msix_sign.py` holds payload, block map and signer), whose public half, `veyq.cer`, comes with the release and
-  a person trusts once (ADR 0139 decision 12). The server's release names no app. Written, none of it run yet, Checks'
-  and the snapshot's part included. Owed besides: the certificate and the environment's secrets (the owner's,
-  `infra/README.md` § Cutting a release).
+  a person trusts once (ADR 0139 decision 12), and the APK in the environment `android-signing` with the project's own
+  release key (`scripts/apk_sign.py` holds every ZIP entry and the signer `src/mobile/android/release-signer.der`). The
+  server's release names no app. Written, none of it run yet, Checks'
+  and the snapshot's part included. Owed besides: the certificates, the Android key and the environments' secrets (the
+  owner's, `infra/README.md` § Cutting a release).
