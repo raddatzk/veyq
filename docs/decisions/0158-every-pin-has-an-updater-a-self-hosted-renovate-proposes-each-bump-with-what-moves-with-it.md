@@ -79,9 +79,10 @@ archived, release 44.257.9 of 2026-11-21, and `renovatebot/github-action` v46.3.
    - **The check is `pins` in `checks.yml`**: Renovate `--platform=local` (no token, the pinned image) writes its
      extract report, and `scripts/pin_inventory.py` compares it with the pins it finds by shape. A new shape is added
      to the inventory, never to an exception list.
-   - **A docs-only or site-only commit does not run it** (`checks.yml`'s `paths-ignore`). A site-only change can touch
-     `site/package.json`; its pins are checked by the next commit that runs `Checks`. Accepted: no shape lives only
-     under `site/`.
+   - **A docs-only or site-only push does not run it** (`checks.yml`'s push `paths-ignore`; a pull request is
+     unfiltered since ADR 0091 decision 2's amendment of 2026-12-17, so its run does). A site-only change can touch
+     `site/package.json`; on `main` its pins are checked by the next push that runs `Checks`. Accepted: no shape lives
+     only under `site/`.
    - **A rule holds a version back by `allowedVersions`, not by `enabled: false`** (TypeScript's major): the report
      still lists an update a rule disabled, and `pins` reads that report. A disabled dependency is still extracted, so
      `pins` stays meaningful under a disabling rule (measured).

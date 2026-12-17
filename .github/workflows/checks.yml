@@ -16,8 +16,12 @@ name: Checks
 #
 # The signing is NOT here: publish.yml signs snapshots (its file is the snapshot identity), release.yml releases.
 #
-# Docs are ignored *here* on purpose: a doc change cannot break a surface check or an image. The guards that do
+# Docs are ignored on a PUSH on purpose: a doc change cannot break a surface check or an image. The guards that do
 # validate docs run in trust-chain.yml, which is unfiltered (and in `guards` below, for every commit this runs on).
+# A pull request is NOT filtered: `green` ("Pipeline green") is a required check of `main`'s ruleset, and a required
+# check whose workflow never starts leaves the pull request waiting for good, so a docs-only one runs the whole
+# pipeline too (owner 2026-12-17, ADR 0091 decision 2). The push filter stays: snapshot.py reads it (a docs-only HEAD
+# has no push run), and it is what spares `main` a run per merged doc.
 on:
   push:
     branches:
@@ -31,10 +35,6 @@ on:
     branches:
       - main
       - "release/**"
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "site/**"
 
 # One group per ref, never cancelled in progress: GitHub keeps one pending run per group, so a push superseded while it
 # waited goes untested, and one already running finishes — its staging is what a Publish of that commit reads.
