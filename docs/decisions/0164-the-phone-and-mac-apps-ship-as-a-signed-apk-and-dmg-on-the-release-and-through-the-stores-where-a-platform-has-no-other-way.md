@@ -63,9 +63,20 @@ the signer pinned in the tree. What differs:
    - **APK:** `apksigner`, schemes v2 and v3 only (minSdk 31 needs no v1). The job refuses unless every ZIP entry is
      byte-identical to the staged file's and the signer is the certificate committed in the tree.
    - **Apple:** signing rewrites each executable and adds a provisioning profile, so "unchanged" has to be defined: every
-     other file byte-identical, each executable equal once its signature is removed. Whether an unsigned archive can be
-     signed this way with its entitlements is **not measured**, and it is the first thing the build phase measures. If
-     it cannot, this decision comes back; a rebuild at promotion is not the silent fallback.
+     other file byte-identical, each executable equal once its signature is removed. **Measured, it holds**
+     (2026-12-17, Xcode 27.3 on macOS 27.2, this tree at `0ece22c6e`): the macOS Release built with
+     `CODE_SIGNING_ALLOWED=NO` carries only the linker's ad-hoc signature, and its bundle is one executable — VeyqCore is
+     linked statically there and the share extension is iOS's. Signed afterwards inside out with the hardened runtime
+     and `Veyq/Veyq.entitlements`, it verifies strictly; signing added `Contents/_CodeSignature/CodeResources` alone, every
+     other file stayed byte-identical, and after `codesign --remove-signature` the two executables differed in two bytes,
+     `__LINKEDIT`'s `vmsize`, rounded from the signature's size — the field the rule zeroes (`scripts/dmg_sign.py`,
+     `compare`). The same held with the entitlements a team adds (`com.apple.application-identifier`, the team's,
+     `keychain-access-groups`) and a file standing in for `embedded.provisionprofile`. The signed copy, opened through
+     LaunchServices, showed its sign-in. **The stand-in** was a self-made code-signing certificate in a keychain of its
+     own, trusted nowhere: it proves the file rule and that `codesign` signs the unsigned build with its entitlements;
+     it does not prove Apple's chain, a secure timestamp, notarization (whose checks — hardened runtime, no
+     `get-task-allow` — the signature meets on paper), stapling, or that a real profile allows the team's entitlements
+     at launch. Those are the owner's first pass with a real Developer ID.
    - The APK and the DMG are listed in their family's signed manifest and get a `cosign sign-blob` bundle.
 
 5. **Each key in a GitHub environment only its own job names:** `android-signing` (the release key), `play-store` (the

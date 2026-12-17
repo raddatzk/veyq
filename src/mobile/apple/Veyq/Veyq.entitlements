@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Mac app's entitlements, which the release's Developer ID signature carries (scripts/dmg_sign.py, ADR 0164
+     decision 4). No app-sandbox: the Mac app runs outside the sandbox (ADR 0164 decision 1). The hardened runtime that
+     notarization asks for blocks the camera unless the app says it uses one: the QR scanner (an Emergency Kit, a device
+     link). The Keychain's access group and the provisioning profile it needs come with the owner's team (ADR 0164's
+     Consequences: the device trust). -->
 <plist version="1.0">
 <dict>
-	<key>com.apple.security.application-groups</key>
-	<array/>
+	<key>com.apple.security.device.camera</key>
+	<true/>
 </dict>
 </plist>
