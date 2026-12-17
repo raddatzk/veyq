@@ -143,6 +143,10 @@ af.newer("windows", "1.1", TAGS)
 refused("the same version again", lambda: af.newer("linux", "1.87", TAGS), "linux-v1.87")
 refused("an older one, by number and not by text", lambda: af.newer("linux", "1.10", TAGS), "linux-v1.87")
 
+expect("a build number", af.build_number("1.87"), 1_000_087)
+expect("a new major's build number is above the old one's", af.build_number("2.0") > af.build_number("1.999999"), True)
+refused("a minor of a million", lambda: af.build_number("1.1000000"), "next major")
+
 if failures:
     print("APP FAMILY SELF-TEST FAILED:")
     for f in failures:
