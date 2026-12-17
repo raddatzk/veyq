@@ -1,6 +1,6 @@
 package me.raddatz.veyq.core.blob
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import me.raddatz.veyq.core.blob.ChunkFrames.OVERHEAD
 import me.raddatz.veyq.core.blob.ChunkFrames.PLAINTEXT_BYTES
 import me.raddatz.veyq.core.blob.ChunkFrames.SEALED_BYTES

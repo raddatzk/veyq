@@ -24,7 +24,7 @@ import me.raddatz.veyq.core.testing.TestFixtures.newUser
 import me.raddatz.veyq.core.testing.TestFixtures.seedUser
 import me.raddatz.veyq.core.testing.raceRounds
 import me.raddatz.veyq.core.testing.whileUncommitted
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import io.quarkus.narayana.jta.QuarkusTransaction
 import io.quarkus.test.junit.QuarkusTest
 import io.restassured.RestAssured.given

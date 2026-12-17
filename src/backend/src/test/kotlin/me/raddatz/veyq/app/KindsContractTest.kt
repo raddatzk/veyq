@@ -1,7 +1,7 @@
 package me.raddatz.veyq.app
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import me.raddatz.veyq.core.node.NodeEntity
 import me.raddatz.veyq.core.node.NodeKindRules
 import me.raddatz.veyq.core.node.ParentSlot
@@ -56,7 +56,7 @@ class KindsContractTest {
         val files = dir.listFiles { f -> f.name.endsWith(".json") && !f.name.endsWith(".schema.json") }.orEmpty().sortedBy { it.name }
         files.flatMap { file ->
             val doc = ObjectMapper().readTree(file)
-            val owner = doc.path("owner").asText()
+            val owner = doc.path("owner").asString()
             assertEquals(file.name.removeSuffix(".json"), owner, "${file.name}: a file is named for its owner")
             doc.path("kinds").properties().map { (kind, facts) -> Kind(kind, owner, facts) }
         }
@@ -68,7 +68,7 @@ class KindsContractTest {
     private val probes: List<String> by lazy { kinds.map { it.kind } + "NOT_A_KIND" }
 
     private fun Kind.strings(vararg path: String): Set<String> =
-        path.fold(facts) { n, p -> n.path(p) }.map { it.asText() }.toSet()
+        path.fold(facts) { n, p -> n.path(p) }.values().map { it.asString() }.toSet()
 
     private fun Kind.flag(vararg path: String): Boolean = path.fold(facts) { n, p -> n.path(p) }.asBoolean()
 
@@ -111,7 +111,7 @@ class KindsContractTest {
                 assertEquals(parent in parents, NodeKindRules.parentAllows(kindRules, k.kind, ParentSlot.Node(parent)), "${k.kind} in a $parent")
             }
             assertEquals(k.flag("cover"), NodeKindRules.takesCover(kindRules, k.kind), "${k.kind} takes a cover")
-            val needs = k.facts.path("createNeeds").let { if (it.isNull) null else it.asText() }
+            val needs = k.facts.path("createNeeds").let { if (it.isNull) null else it.asString() }
             assertEquals(needs, NodeKindRules.capabilityToCreate(kindRules, k.kind), "what creating a ${k.kind} needs")
         }
     }

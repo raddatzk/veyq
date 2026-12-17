@@ -29,13 +29,13 @@ class StorageUsage(private val em: EntityManager) {
      * derivatives, covers, each object once — plus every open session there. Reclaim tombstones carry no scope, so they are not counted.
      */
     fun tenantUsage(tenantId: String): Long =
-        (em.createNativeQuery(tenantUsageSql("WHERE t.id = :key")).setParameter("key", tenantId).singleResult as Array<*>)
+        (em.createNativeQuery(tenantUsageSql("WHERE t.id = :key")).setParameter("key", tenantId).ofType(Array<Any?>::class.java).singleResult)
             .let { (it[1] as Number).toLong() }
 
     /** [tenantUsage] for every tenant at once, keyed by tenant id — one grouped query, for the Server Owner's list. */
     fun usageByTenant(): Map<String, Long> =
-        em.createNativeQuery(tenantUsageSql("")).resultList.associate { row ->
-            (row as Array<*>).let { it[0] as String to (it[1] as Number).toLong() }
+        em.createNativeQuery(tenantUsageSql("")).ofType(Array<Any?>::class.java).resultList.associate { row ->
+            row.let { it[0] as String to (it[1] as Number).toLong() }
         }
 
     /**

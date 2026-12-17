@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.crypto
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -43,12 +43,12 @@ class GrantSignatureTest {
         val key = b64(hex(c["recipient_identity_public_key"]))
         val grant = b64(hex(c["wrapped_grant"]))
         val other = "c0ffee00-0000-4000-8000-0000000000e0"
-        assertFalse(GrantSignature.verify(signer, GrantSignature.statement(other, "PERSONAL", 0, ctx["recipientUserId"].asText(), key, grant), sig))
-        assertFalse(GrantSignature.verify(signer, GrantSignature.statement(ctx["scopeId"].asText(), "GROUP", 0, ctx["recipientUserId"].asText(), key, grant), sig))
-        assertFalse(GrantSignature.verify(signer, GrantSignature.statement(ctx["scopeId"].asText(), "PERSONAL", 1, ctx["recipientUserId"].asText(), key, grant), sig))
-        assertFalse(GrantSignature.verify(signer, GrantSignature.statement(ctx["scopeId"].asText(), "PERSONAL", 0, other, key, grant), sig))
-        assertFalse(GrantSignature.verify(signer, GrantSignature.statement(ctx["scopeId"].asText(), "PERSONAL", 0, ctx["recipientUserId"].asText(), signer, grant), sig))
-        assertFalse(GrantSignature.verify(signer, GrantSignature.statement(ctx["scopeId"].asText(), "PERSONAL", 0, ctx["recipientUserId"].asText(), key, "AQ=="), sig))
+        assertFalse(GrantSignature.verify(signer, GrantSignature.statement(other, "PERSONAL", 0, ctx["recipientUserId"].asString(), key, grant), sig))
+        assertFalse(GrantSignature.verify(signer, GrantSignature.statement(ctx["scopeId"].asString(), "GROUP", 0, ctx["recipientUserId"].asString(), key, grant), sig))
+        assertFalse(GrantSignature.verify(signer, GrantSignature.statement(ctx["scopeId"].asString(), "PERSONAL", 1, ctx["recipientUserId"].asString(), key, grant), sig))
+        assertFalse(GrantSignature.verify(signer, GrantSignature.statement(ctx["scopeId"].asString(), "PERSONAL", 0, other, key, grant), sig))
+        assertFalse(GrantSignature.verify(signer, GrantSignature.statement(ctx["scopeId"].asString(), "PERSONAL", 0, ctx["recipientUserId"].asString(), signer, grant), sig))
+        assertFalse(GrantSignature.verify(signer, GrantSignature.statement(ctx["scopeId"].asString(), "PERSONAL", 0, ctx["recipientUserId"].asString(), key, "AQ=="), sig))
         assertTrue(GrantSignature.verify(signer, statement(c), sig), "control: the vector's own context")
     }
 
@@ -57,9 +57,9 @@ class GrantSignatureTest {
         val c = v["personal"]
         val ctx = c["context"]
         val key = b64(hex(c["recipient_identity_public_key"]))
-        assertNull(GrantSignature.statement("C0FFEE00-0000-4000-8000-000000000004", "PERSONAL", 0, ctx["recipientUserId"].asText(), key, "AQ=="), "a non-canonical id")
-        assertNull(GrantSignature.statement(ctx["scopeId"].asText(), "PERSONAL", -1, ctx["recipientUserId"].asText(), key, "AQ=="), "a negative epoch")
-        assertNull(GrantSignature.statement(ctx["scopeId"].asText(), "PERSONAL", 0, ctx["recipientUserId"].asText(), "not base64 !", "AQ=="), "a key that is no base64")
+        assertNull(GrantSignature.statement("C0FFEE00-0000-4000-8000-000000000004", "PERSONAL", 0, ctx["recipientUserId"].asString(), key, "AQ=="), "a non-canonical id")
+        assertNull(GrantSignature.statement(ctx["scopeId"].asString(), "PERSONAL", -1, ctx["recipientUserId"].asString(), key, "AQ=="), "a negative epoch")
+        assertNull(GrantSignature.statement(ctx["scopeId"].asString(), "PERSONAL", 0, ctx["recipientUserId"].asString(), "not base64 !", "AQ=="), "a key that is no base64")
         val stmt = statement(c)
         assertFalse(GrantSignature.verify(null, stmt, b64(hex(c["signature"]))))
         assertFalse(GrantSignature.verify(key, stmt, b64(hex(c["signature"]))), "a bundle without an Ed25519 half")
@@ -70,12 +70,12 @@ class GrantSignatureTest {
     private fun statement(c: JsonNode): ByteArray? {
         val ctx = c["context"]
         return GrantSignature.statement(
-            ctx["scopeId"].asText(), ctx["scopeKind"].asText(), ctx["epoch"].asLong(), ctx["recipientUserId"].asText(),
+            ctx["scopeId"].asString(), ctx["scopeKind"].asString(), ctx["epoch"].asLong(), ctx["recipientUserId"].asString(),
             b64(hex(c["recipient_identity_public_key"])), b64(hex(c["wrapped_grant"])),
         )
     }
 
     private fun lp(b: ByteArray) = ByteBuffer.allocate(4).putInt(b.size).array() + b
-    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asText())
+    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asString())
     private fun b64(b: ByteArray): String = Base64.getEncoder().encodeToString(b)
 }

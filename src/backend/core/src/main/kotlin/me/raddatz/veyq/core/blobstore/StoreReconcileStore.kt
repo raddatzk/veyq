@@ -261,8 +261,7 @@ class StoreReconcileStore {
         val sql = CLAIM_TABLES.joinToString(" UNION ALL ") { table ->
             "SELECT storage_key, chunk_count FROM $table WHERE storage_key IN (:keys)"
         }
-        @Suppress("UNCHECKED_CAST")
-        val rows = em.createNativeQuery(sql).setParameter("keys", storageKeys.distinct()).resultList as List<Array<Any?>>
+        val rows = em.createNativeQuery(sql).setParameter("keys", storageKeys.distinct()).ofType(Array<Any?>::class.java).resultList
         val claimed = HashMap<String, Int>()
         rows.forEach { row ->
             val key = row[0] as String
@@ -330,13 +329,13 @@ class StoreReconcileStore {
         grace: Duration,
         maxGap: Duration,
     ): PageWrite {
-        val won = em.createQuery(
+        val won = em.createStatement(
             "UPDATE StoreReconcileEntity r SET r.passPage = r.passPage + 1 " +
                 "WHERE r.id = :id AND r.storeDigest = :digest AND r.passNo = :no AND r.passPage = :page " +
                 "AND r.passStartedAt IS NOT NULL",
         ).setParameter("id", StoreReconcileEntity.ID).setParameter("digest", at.digest)
             .setParameter("no", at.passNo).setParameter("page", at.page)
-            .executeUpdate()
+            .execute()
         if (won == 0) return PageWrite.Lost
         val row = StoreReconcileEntity.findById(StoreReconcileEntity.ID)!!
 
@@ -487,11 +486,11 @@ class StoreReconcileStore {
             row.pausedAt != null -> StoreReconcileView.Verdict.PAUSED
             else -> StoreReconcileView.Verdict.ARMED
         }
-        @Suppress("UNCHECKED_CAST")
         val aggregate = em.createQuery(
             "SELECT count(o), coalesce(sum(o.objects), 0), coalesce(sum(o.bytes), 0), min(o.firstSeenAt), max(o.firstSeenAt) " +
                 "FROM StoreOrphanEntity o",
-        ).singleResult as Array<Any?>
+            Array<Any?>::class.java,
+        ).singleResult
         val oldest = aggregate[3] as Instant?
         val due = StoreOrphanEntity.count("firstSeenAt <= ?1", now.minus(grace))
         return StoreReconcileView(

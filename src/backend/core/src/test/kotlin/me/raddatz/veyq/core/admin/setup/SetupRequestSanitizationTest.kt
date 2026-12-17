@@ -1,6 +1,6 @@
 package me.raddatz.veyq.core.admin.setup
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import me.raddatz.veyq.core.generated.model.CreateServerOwnerRequest
 import io.quarkus.test.junit.QuarkusTest
 import jakarta.inject.Inject

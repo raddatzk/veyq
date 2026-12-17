@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.moderation.guestwrite
 
-import com.fasterxml.jackson.core.type.TypeReference
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.core.type.TypeReference
+import tools.jackson.databind.ObjectMapper
 import me.raddatz.veyq.core.http.ClientSeen
 import me.raddatz.veyq.core.instance.VeyqInstance
 import me.raddatz.veyq.core.moderation.hold.HoldRowEntity

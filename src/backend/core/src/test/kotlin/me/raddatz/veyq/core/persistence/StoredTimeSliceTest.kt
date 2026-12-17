@@ -130,15 +130,15 @@ class StoredTimeSliceTest {
         val at = Instant.parse("2031-05-06T07:08:09Z")
         val nonce = "stored-time-${UUID.randomUUID()}"
         QuarkusTransaction.requiringNew().run {
-            em.createNativeQuery("SET time_zone = '-07:00'").executeUpdate()
+            em.createNativeQuery("SET time_zone = '-07:00'").asStatement().execute()
             try {
                 LoginChallengeEntity().apply { this.nonce = nonce; email = "zone@example.com"; expiresAt = at }.persist()
                 em.flush()
                 val written = em.createNativeQuery("SELECT CAST(expires_at AS CHAR(32)) FROM veyq_login_challenge WHERE nonce = ?1")
-                    .setParameter(1, nonce).singleResult as String
+                    .setParameter(1, nonce).ofType(Any::class.java).singleResult as String
                 assertTrue(written.startsWith("2031-05-06 07:08:09"), "the column holds the UTC wall clock, not -07:00's: $written")
             } finally {
-                em.createNativeQuery("SET time_zone = DEFAULT").executeUpdate()
+                em.createNativeQuery("SET time_zone = DEFAULT").asStatement().execute()
             }
         }
         dataSource.connection.use { c ->
@@ -191,7 +191,7 @@ class StoredTimeSliceTest {
 
     /** A time column's stored text — the wall clock the row holds, in no zone. */
     private fun text(table: String, key: String, id: String, column: String): String = QuarkusTransaction.requiringNew().call {
-        em.createNativeQuery("SELECT CAST($column AS CHAR(32)) FROM $table WHERE $key = ?1").setParameter(1, id).singleResult as String
+        em.createNativeQuery("SELECT CAST($column AS CHAR(32)) FROM $table WHERE $key = ?1").setParameter(1, id).ofType(Any::class.java).singleResult as String
     }
 
     /** Hibernate's own binding of an `Instant` on MariaDB (`TimestampUtcAsJdbcTimestampJdbcType`): a UTC calendar. */

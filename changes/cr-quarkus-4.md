@@ -52,6 +52,46 @@ left to a library's default.
 | Guide items that do not reach us | OTel defaults (no `quarkus-opentelemetry`), gRPC, OIDC, Brotli (`compressors=gzip,deflate`), `quarkus.package.type` (gone from the Dockerfile already), native image, `import.sql`, Gradle ≥ 9.6 (9.9.2), Java ≥ 21 (25) | `application.properties`, the build scripts |
 | Mobile | `src/mobile/build.gradle.kts` removes server annotations by their `@field:` prefix, so a `tools.jackson` annotation is removed too. Its "survived the strip" check, though, looks only for `fasterxml`, `jakarta.` and `me.raddatz.veyq.` | lines 205–215 |
 
+### Measured in phase 1 (Quarkus 4.0.2.1, 2026-12-17)
+
+- **`JsonNode.map` is a member since Jackson 3.1** (`<R> R map(Function<JsonNode, R>)`, which applies the function to the
+  node itself). A Kotlin member wins over the `Iterable.map` extension, so `node.map { … }` now compiles to one call on
+  the node, not one per element. Where the result type happened to fit, it compiled silently: `KindsContractTest`'s
+  `.map { it.asText() }.toSet()` became a `Set<Char>` of one string's letters and was caught only by a declared
+  return type. Every site now reads `.values().map`. No compiled class of the backend calls `map(Function)` on any
+  `tools.jackson.databind` type: `javap -c` over all 4321 `build/classes/kotlin` classes, a pattern proven against a
+  class that calls `JsonNode.values`.
+- **`textValue()` is not Jackson 2's under its old name.** Jackson 3's `textValue()` is a deprecated alias of
+  `stringValue()`, which **throws** on a missing node or a non-string, where Jackson 2 returned `null`.
+  `stringValue(null)` is the exact old behaviour, and every former `textValue()` uses it. `asText()` → `asString()` is
+  the same for every scalar; only on an object or array does it now throw where it returned `""`. The sites that call
+  it read string fields.
+- **Jakarta Persistence 4 deprecates (for removal) running an untyped `Query`.** `executeUpdate()` becomes
+  `asStatement().execute()` (or `createStatement` for JPQL), and `singleResult` / `resultList` go through
+  `ofType(…)` or a typed `createQuery`. That is 10 sites in `:core` main and 11 in its tests, found by the
+  compiler's `-Werror`. The API jar Quarkus 4.0.2.1 resolves is **`jakarta.persistence-api` 4.0.0-M8, a milestone**,
+  beside ORM 8.0.0.CR2 (ADR 0166 decision 1).
+- REST Assured 6.3.0 deprecates HttpClient 4 parameters: `setParam("http.socket.timeout", …)` becomes
+  `readTimeout(Duration)`, which sets the same `SO_TIMEOUT`.
+- Quarkus' `ObjectMapperCustomizer` is gone. Core's four customizers (`StrictJsonTypes`, `UnknownFieldsRefused`,
+  `NullElementsRefused`, and the date-time and UUID modules inside the first) are `JsonMapperBuilderCustomizer`s on
+  the builder. Jackson 3 defaults `FAIL_ON_UNKNOWN_PROPERTIES` to `false`, as Quarkus already did, and
+  `FAIL_ON_NUMBERS_FOR_ENUMS` moved to `EnumFeature`.
+
+- **Blocker: Quarkus 4's Gradle plugin drops an application module's extensions** (`:apps:*` and the root; `:core`
+  boots). Since 4.0.0 (`getDirectDeploymentDepsProvider`: absent at tag 3.40.1, present at 4.0.0 and 4.0.2; upstream
+  commit `fcb5578db9`), `QuarkusComponentVariants.processDependency` computes the deployment classpath in one graph
+  walk. That walk marks nodes visited by `ModuleVersionIdentifier`. `project(":core")` and
+  `testFixtures(project(":core"))` are one module id (`me.raddatz.veyq:core:unspecified`), so the second is skipped
+  together with everything under it. `:apps:expenses`' `quarkusTestRuntimeClasspathConfigurationDeployment` holds
+  **16** `*-deployment:4…` modules, and **190** once its `testFixtures` edge is removed (measured with
+  `./gradlew -q :apps:expenses:dependencies --configuration …`; the build file was restored afterwards). Every test
+  boot of an application then fails with `UnsatisfiedResolutionException` (`EntityManager`, `ObjectMapper`, `Vertx`,
+  `SecurityIdentity`). The plugin's legacy path (`-PdisableQuarkusComponentVariants=true`) finds core's main
+  extensions but still loses the fixtures' `quarkus-jdbc-h2`. Upstream `main` carries the same code, and no issue
+  reports it (searched 2026-12-17). The verification metadata cannot be written before this is resolved: a write now
+  would record the 16-module deployment classpath, not the one a fixed build resolves.
+
 ### Remembered, to measure in the phase that needs it
 
 - Besides the six features the guide lists, Jackson 3 changes more defaults: alphabetical property order, a
@@ -97,7 +137,8 @@ by one: the version bump and the Jackson rename only compile together, so phase 
       boolean, and trailing bytes after the body, each answering `400 invalid_request`), so a later default change
       turns red. One test reads a hold, case and ledger payload that Jackson 2 wrote. Flyway 13 / Quarkus 4
       `validate-on-migrate` and `ignore-future-migrations` are re-read in the extension's config mapping, and the
-      styleguide line is updated. `python3 scripts/run_backend_races_on_mariadb.py` is green (ORM 8's flush order is
+      styleguide line is updated. The `JsonNode.map` scan becomes a permanent guard, because the next Kotlin
+      line that maps over a node compiles again (§ Promote one-shot proofs to permanent guards). `python3 scripts/run_backend_races_on_mariadb.py` is green (ORM 8's flush order is
       graph-based). · Done when: those three commands are green and pitest's threshold holds.
 - [ ] **3 image and stack** — the cold-home `help check quarkusBuild pitest` runs **without** the write flag (nothing
       pruned is still fetched), `quarkusDev` starts once against the metadata, and `ThirdPartyLicenses` passes (new

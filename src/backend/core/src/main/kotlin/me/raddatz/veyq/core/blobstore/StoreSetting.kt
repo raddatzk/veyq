@@ -259,7 +259,7 @@ class StoreSettingStore(
         (em.createNativeQuery(
             "SELECT CASE WHEN EXISTS (SELECT 1 FROM veyq_blob) OR EXISTS (SELECT 1 FROM veyq_upload_session) " +
                 "THEN 1 ELSE 0 END",
-        ).singleResult as Number).toInt() == 1
+        ).ofType(Any::class.java).singleResult as Number).toInt() == 1
 
     /** The store secrets' part of the instance-wide config-secret state (ADR 0089 decision 4) — the pending setting's
      *  included, since a restore carries it as well. */

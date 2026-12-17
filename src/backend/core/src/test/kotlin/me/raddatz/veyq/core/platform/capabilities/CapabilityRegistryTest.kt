@@ -1,6 +1,6 @@
 package me.raddatz.veyq.core.platform.capabilities
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import me.raddatz.veyq.core.platform.capabilities.CapabilityIds.DEVICE_LINKING
 import me.raddatz.veyq.core.platform.capabilities.CapabilityIds.GROUP_SPACE
 import me.raddatz.veyq.core.platform.capabilities.CapabilityIds.PUBLIC_SHARES
@@ -25,7 +25,7 @@ class CapabilityRegistryTest {
 
     private val catalog = ObjectMapper().readTree(File("../../contracts/platform/capabilities.json")).path("capabilities")
 
-    private val catalogIds: List<String> = catalog.fieldNames().asSequence().toList()
+    private val catalogIds: List<String> = catalog.propertyNames().asSequence().toList()
 
     private fun registry(vararg off: String) = CapabilityRegistry({ off.toSet() }, { emptySet() }, CapabilityRequirementValues.NONE, ExternalServiceAddresses.ALL)
 
@@ -42,8 +42,8 @@ class CapabilityRegistryTest {
         assertEquals(catalogIds.toSet(), CapabilityTexts.BY_ID.keys)
         catalogIds.forEach { id ->
             val texts = CapabilityTexts.BY_ID.getValue(id)
-            assertEquals(catalog.path(id).path("whenOff").path("de").asText(), texts.whenOff.de, "$id: whenOff.de")
-            assertEquals(catalog.path(id).path("title").path("en").asText(), texts.title.en, "$id: title.en")
+            assertEquals(catalog.path(id).path("whenOff").path("de").asString(), texts.whenOff.de, "$id: whenOff.de")
+            assertEquals(catalog.path(id).path("title").path("en").asString(), texts.title.en, "$id: title.en")
         }
     }
 
@@ -183,7 +183,7 @@ class CapabilityRegistryTest {
 
     @Test
     fun theTenantRegisterListsTheTenantSwitchableEntriesInCatalogOrder() {
-        val tenantLevel = catalogIds.filter { id -> catalog.path(id).path("levels").any { it.asText() == "tenant" } }
+        val tenantLevel = catalogIds.filter { id -> catalog.path(id).path("levels").any { it.asString() == "tenant" } }
         assertTrue(tenantLevel.isNotEmpty(), "the catalog names tenant-switchable entries")
         assertEquals(tenantLevel.toSet(), CapabilityIds.TENANT_SWITCHABLE, "the generator read the catalog's levels")
         val registry = tenantRegistry(emptySet(), PUBLIC_SHARES_CONTRIBUTE)
@@ -223,12 +223,12 @@ class CapabilityRegistryTest {
 
     @Test
     fun theGeneratorReadTheCatalogsRequirements() {
-        val fromCatalog = catalogIds.flatMap { id -> catalog.path(id).path("requirements").fieldNames().asSequence().map { it to id }.toList() }
+        val fromCatalog = catalogIds.flatMap { id -> catalog.path(id).path("requirements").propertyNames().asSequence().map { it to id }.toList() }
         assertTrue(fromCatalog.isNotEmpty(), "the catalog declares requirements")
         assertEquals(fromCatalog, CapabilityRequirements.ALL.map { it.name to it.capabilityId })
         CapabilityRequirements.ALL.forEach { r ->
-            assertEquals(catalog.path(r.capabilityId).path("requirements").path(r.name).path("whenSet").path("de").asText(), r.whenSet.de)
-            assertEquals(catalog.path(r.capabilityId).path("requirements").path(r.name).path("kind").asText().uppercase(), r.kind.name)
+            assertEquals(catalog.path(r.capabilityId).path("requirements").path(r.name).path("whenSet").path("de").asString(), r.whenSet.de)
+            assertEquals(catalog.path(r.capabilityId).path("requirements").path(r.name).path("kind").asString().uppercase(), r.kind.name)
         }
     }
 

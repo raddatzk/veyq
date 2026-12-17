@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.crypto
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -20,7 +20,7 @@ import java.util.HexFormat
 class KeyChainStepTest {
 
     private val v: JsonNode = ObjectMapper().readTree(File("../../contracts/crypto/vectors/v1.json"))["key_chain"]
-    private val userId = v["user_id"].asText()
+    private val userId = v["user_id"].asString()
     private val links = v["links"]
 
     @Test
@@ -98,6 +98,6 @@ class KeyChainStepTest {
         b64(step["identity_public_key"]), b64(step["secret_key_proof_public_key"]),
     )
 
-    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asText())
+    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asString())
     private fun b64(n: JsonNode): String = Base64.getEncoder().encodeToString(hex(n))
 }

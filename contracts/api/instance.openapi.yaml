@@ -2634,7 +2634,7 @@ components:
           description: The account's address.
           maxLength: 254
           example: member@example.com
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(max = 254)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(max = 254)'
         caseId:
           x-veyq-visibility: id
           type: [string, "null"]
@@ -3171,14 +3171,14 @@ components:
           minLength: 1
           maxLength: 512
           example: https://tile.openstreetmap.org/{z}/{x}/{y}.png
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:jakarta.validation.constraints.Size(max = 512)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:jakarta.validation.constraints.Size(max = 512)'
         attribution:
           x-veyq-visibility: public
           type: [string, "null"]
           description: The map tiles' attribution, plain text; refused for any other service.
           maxLength: 256
           example: © OpenStreetMap contributors
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 256)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 256)'
 
     InstanceCapabilityUpdate:
       type: object
@@ -3312,7 +3312,7 @@ components:
           description: An `http`/`https` URL of a mirror in the release layout; null (or omitted) = the published GitHub Releases.
           maxLength: 2048
           example: null
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 2048)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 2048)'
 
     InstanceMailSettings:
       type: object
@@ -3410,7 +3410,7 @@ components:
           description: SMTP server host (a bare hostname). Null = clear (no instance mail).
           maxLength: 253
           example: smtp.example.com
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 253) @field:jakarta.validation.constraints.Pattern(regexp = "^([a-z0-9](-?[a-z0-9])*\\.)+[a-z]{2,}$")'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 253) @field:jakarta.validation.constraints.Pattern(regexp = "^([a-z0-9](-?[a-z0-9])*\\.)+[a-z]{2,}$")'
         port:
           x-veyq-visibility: public
           type: [integer, "null"]
@@ -3427,14 +3427,14 @@ components:
           description: The From address; required with a host.
           maxLength: 254
           example: veyq@example.com
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(max = 254)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(max = 254)'
         username:
           x-veyq-visibility: public
           type: [string, "null"]
           description: SMTP auth username; null = an auth-less relay.
           maxLength: 254
           example: veyq
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 254)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 254)'
         password:
           x-veyq-visibility: token
           type: [string, "null"]
@@ -3465,7 +3465,7 @@ components:
           minLength: 1
           maxLength: 16
           example: "48213075"
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:jakarta.validation.constraints.Size(max = 16)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:jakarta.validation.constraints.Size(max = 16)'
 
     InstanceModeration:
       type: object
@@ -3597,7 +3597,7 @@ components:
           description: The account's address.
           maxLength: 254
           example: deputy@example.com
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(max = 254)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(max = 254)'
 
     MintModerationEpochRequest:
       type: object
@@ -3835,7 +3835,7 @@ components:
           minLength: 1
           maxLength: 200
           example: Example Hosting GmbH
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:jakarta.validation.constraints.Size(max = 200)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:jakarta.validation.constraints.Size(max = 200)'
         kind:
           $ref: "#/components/schemas/OperatorRecipientKind"
         description:
@@ -3846,7 +3846,7 @@ components:
             every other kind.
           maxLength: 120
           example: sends sign-in texts
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 120)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 120)'
         country:
           x-veyq-visibility: public
           type: [string, "null"]
@@ -3858,7 +3858,7 @@ components:
             notice shows as "not stated by this operator".
           pattern: '^[A-Z]{2}$'
           example: DE
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Pattern(regexp = "^[A-Z]{2}$")'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Pattern(regexp = "^[A-Z]{2}$")'
 
     OperatorRecipientKind:
       x-veyq-visibility: enum
@@ -3907,7 +3907,7 @@ components:
           maxLength: 254
           minLength: 1
           example: contact@example.org
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(min = 1, max = 254)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(min = 1, max = 254)'
         contactLanguages:
           x-veyq-visibility: public
           type: [array, "null"]
@@ -3931,7 +3931,7 @@ components:
           maxLength: 254
           minLength: 1
           example: moderation@example.org
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(min = 1, max = 254)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(min = 1, max = 254)'
         notificationEmail:
           x-veyq-visibility: pii
           x-veyq-rationale: >-
@@ -3942,7 +3942,7 @@ components:
           maxLength: 254
           minLength: 1
           example: alerts@example.org
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(min = 1, max = 254)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(min = 1, max = 254)'
         providerName:
           x-veyq-visibility: pii
           x-veyq-rationale: >-
@@ -3951,7 +3951,7 @@ components:
           description: The provider's name; null = none.
           maxLength: 200
           example: Example e. V.
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 200)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 200)'
         providerAddress:
           x-veyq-visibility: pii
           x-veyq-rationale: >-
@@ -3960,7 +3960,7 @@ components:
           description: The address for service; may span lines; null = none.
           maxLength: 500
           example: "Musterstraße 1\n12345 Musterstadt"
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 500)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 500)'
         providerEmail:
           x-veyq-visibility: pii
           x-veyq-rationale: >-
@@ -3971,7 +3971,7 @@ components:
           maxLength: 254
           minLength: 1
           example: info@example.org
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(min = 1, max = 254)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(min = 1, max = 254)'
         providerRepresentative:
           x-veyq-visibility: pii
           x-veyq-rationale: >-
@@ -3980,14 +3980,14 @@ components:
           description: For a legal person, who represents it; null = none.
           maxLength: 200
           example: Erika Mustermann (Vorstand)
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 200)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 200)'
         supervisoryAuthority:
           x-veyq-visibility: public
           type: [string, "null"]
           description: The competent data-protection supervisory authority; null = none.
           maxLength: 500
           example: "Landesbeauftragte für Datenschutz, Musterstadt"
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 500)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 500)'
         recipients:
           type: [array, "null"]
           description: The recipients the privacy notice names, in this order — the whole list; null or empty = none.
@@ -4002,7 +4002,7 @@ components:
           description: The data-protection officer's name and contact; null = none appointed.
           maxLength: 500
           example: "Datenschutz Beispiel GmbH, dsb@example.org"
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 500)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 500)'
 
     InstanceOperatorConfirmation:
       type: object
@@ -4016,7 +4016,7 @@ components:
           minLength: 1
           maxLength: 16
           example: "48213075"
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:jakarta.validation.constraints.Size(max = 16)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:jakarta.validation.constraints.Size(max = 16)'
 
     InstanceGuestWriteRecord:
       type: object
@@ -4354,7 +4354,7 @@ components:
           description: The account's address.
           maxLength: 254
           example: member@example.com
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(max = 254)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(max = 254)'
         confirmModerationKeyLoss:
           x-veyq-visibility: flag
           type: [boolean, "null"]
@@ -4379,7 +4379,7 @@ components:
           description: The account's address.
           maxLength: 254
           example: member@example.com
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(max = 254)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.NotBlank @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(max = 254)'
 
     AccountErasureRequester:
       x-veyq-visibility: enum

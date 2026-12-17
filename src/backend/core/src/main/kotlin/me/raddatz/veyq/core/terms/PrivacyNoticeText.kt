@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.terms
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 
 /**
  * When a passage of the privacy notice renders (the file's `note` says the rules): every condition set must hold.
@@ -46,18 +46,18 @@ data class PrivacyNoticeText(
         }
 
         fun parse(root: JsonNode): PrivacyNoticeText {
-            val passages = root.required("passages").map { p ->
+            val passages = root.required("passages").values().map { p ->
                 require(!p.has("part") && !p.has("about")) { "the notice has one form (ADR 0093 § 14): ${p.path("id")}" }
                 NoticePassage(
-                    id = p.required("id").textValue().also { require(ANCHOR.matches(it)) { "a passage id is an anchor: $it" } },
+                    id = p.required("id").stringValue(null).also { require(ANCHOR.matches(it)) { "a passage id is an anchor: $it" } },
                     separate = p.path("separate").asBoolean(false),
                     conditions = NoticeConditions(
-                        switch = p.path("switch").textValue(),
-                        ifValue = p.path("ifValue").textValue(),
-                        ifNoValue = p.path("ifNoValue").textValue(),
+                        switch = p.path("switch").stringValue(null),
+                        ifValue = p.path("ifValue").stringValue(null),
+                        ifNoValue = p.path("ifNoValue").stringValue(null),
                     ),
-                    lines = p.required("lines").map { l ->
-                        NoticeLine(SectionLine(SectionTexts.of(l), l.path("optional").asBoolean(false)), l.path("switch").textValue())
+                    lines = p.required("lines").values().map { l ->
+                        NoticeLine(SectionLine(SectionTexts.of(l), l.path("optional").asBoolean(false)), l.path("switch").stringValue(null))
                     },
                 )
             }
@@ -76,7 +76,7 @@ data class PrivacyNoticeText(
 
         /** One label per [RecipientKind], no more and no fewer; [DESCRIPTION] in OTHER's, in both languages, and only there. */
         private fun recipientKinds(node: JsonNode): Map<RecipientKind, SectionTexts> {
-            val named = node.fieldNames().asSequence().toSet()
+            val named = node.propertyNames().toSet()
             val kinds = RecipientKind.entries.map { it.name }.toSet()
             require(named == kinds) { "the notice names a label for each recipient kind $kinds, not $named" }
             return RecipientKind.entries.associateWith { kind ->

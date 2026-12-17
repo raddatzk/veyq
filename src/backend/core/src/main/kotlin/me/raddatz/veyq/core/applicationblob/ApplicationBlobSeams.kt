@@ -173,7 +173,7 @@ class ApplicationBlobUploadAdmission(private val em: EntityManager, private val 
                        JOIN veyq_share_identity i ON i.id = a.writer_identity_id
                       WHERE i.share_id = :key), 0)
                 """.trimIndent(),
-            ).setParameter("key", shareId).singleResult as Number
+            ).setParameter("key", shareId).ofType(Any::class.java).singleResult as Number
             ).toLong()
 }
 

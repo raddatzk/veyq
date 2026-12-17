@@ -12,8 +12,8 @@ import me.raddatz.veyq.core.generated.model.ServerOwnerStatementInputFactsForLog
 import me.raddatz.veyq.core.generated.model.TenantMailSettingsUpdate
 import me.raddatz.veyq.core.testing.TestFixtures.bearer
 import me.raddatz.veyq.core.testing.TestFixtures.seedUser
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.exc.MismatchedInputException
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.exc.MismatchedInputException
 import io.quarkus.test.junit.QuarkusTest
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType

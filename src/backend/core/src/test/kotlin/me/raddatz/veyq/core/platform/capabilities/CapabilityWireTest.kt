@@ -1,6 +1,6 @@
 package me.raddatz.veyq.core.platform.capabilities
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -20,10 +20,10 @@ class CapabilityWireTest {
         CapabilityRequirements.ALL.forEach { def ->
             val value = if (def.kind == RequirementKind.FLAG) 1 else 9
             val expected: Any = if (def.kind == RequirementKind.FLAG) true else 9
-            val own = json.valueToTree<com.fasterxml.jackson.databind.JsonNode>(capabilityWire(def.capabilityId, mapOf(def.name to value)))
-            assertEquals(json.valueToTree<com.fasterxml.jackson.databind.JsonNode>(expected), own.path(def.name), "${def.name} on ${def.capabilityId}")
+            val own = json.valueToTree<tools.jackson.databind.JsonNode>(capabilityWire(def.capabilityId, mapOf(def.name to value)))
+            assertEquals(json.valueToTree<tools.jackson.databind.JsonNode>(expected), own.path(def.name), "${def.name} on ${def.capabilityId}")
             CapabilityIds.ADVERTISED.filter { it != def.capabilityId }.forEach { other ->
-                val elsewhere = json.valueToTree<com.fasterxml.jackson.databind.JsonNode>(capabilityWire(other, mapOf(def.name to value)))
+                val elsewhere = json.valueToTree<tools.jackson.databind.JsonNode>(capabilityWire(other, mapOf(def.name to value)))
                 assertTrue(elsewhere.path(def.name).isNull || elsewhere.path(def.name).isMissingNode, "${def.name} leaked onto $other")
             }
         }

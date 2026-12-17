@@ -7,7 +7,7 @@ import me.raddatz.veyq.core.crypto.SecretKeyProof
 import me.raddatz.veyq.core.account.identitypins.toPinWrite
 import me.raddatz.veyq.core.generated.model.RotateAccountKeysRequest
 import me.raddatz.veyq.core.membership.TestGrants
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import io.restassured.RestAssured.given
 import io.restassured.http.ContentType
 import io.restassured.response.Response

@@ -1,6 +1,6 @@
 package me.raddatz.veyq.core.http
 
-import com.fasterxml.jackson.databind.exc.MismatchedInputException
+import tools.jackson.databind.exc.MismatchedInputException
 import jakarta.validation.ConstraintViolationException
 import jakarta.validation.ElementKind
 import jakarta.ws.rs.container.ContainerRequestContext

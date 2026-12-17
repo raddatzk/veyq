@@ -2,8 +2,8 @@ package me.raddatz.veyq.core.blobstore
 
 import me.raddatz.veyq.core.config.VeyqConfig.SigningMode
 import me.raddatz.veyq.core.config.VeyqConfig.StoreType
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.core.type.TypeReference
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.core.type.TypeReference
 import software.amazon.awssdk.core.exception.SdkClientException
 import software.amazon.awssdk.services.s3.S3Client
 import software.amazon.awssdk.services.s3.model.HeadBucketRequest

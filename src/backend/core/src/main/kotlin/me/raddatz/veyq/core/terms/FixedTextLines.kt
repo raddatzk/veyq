@@ -1,13 +1,13 @@
 package me.raddatz.veyq.core.terms
 
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 
 /** One text in each language a fixed text carries. */
 data class SectionTexts(val en: String, val de: String) {
     fun pick(en: Boolean): String = if (en) this.en else de
 
     companion object {
-        fun of(node: JsonNode) = SectionTexts(node.required("en").textValue(), node.required("de").textValue())
+        fun of(node: JsonNode) = SectionTexts(node.required("en").stringValue(null), node.required("de").stringValue(null))
     }
 }
 
@@ -20,8 +20,8 @@ data class RetentionUnit(val one: SectionTexts, val other: SectionTexts) {
 
     companion object {
         fun of(node: JsonNode) = RetentionUnit(
-            one = SectionTexts(node.required("en").required("one").textValue(), node.required("de").required("one").textValue()),
-            other = SectionTexts(node.required("en").required("other").textValue(), node.required("de").required("other").textValue()),
+            one = SectionTexts(node.required("en").required("one").stringValue(null), node.required("de").required("one").stringValue(null)),
+            other = SectionTexts(node.required("en").required("other").stringValue(null), node.required("de").required("other").stringValue(null)),
         )
     }
 }

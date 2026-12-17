@@ -1,6 +1,6 @@
 package me.raddatz.veyq.core.moderation.hold
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import jakarta.persistence.EntityManager
 import org.hibernate.Session
 import java.sql.Connection

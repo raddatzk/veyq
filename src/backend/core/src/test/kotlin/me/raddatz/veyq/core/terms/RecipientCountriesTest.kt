@@ -1,6 +1,6 @@
 package me.raddatz.veyq.core.terms
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -20,7 +20,7 @@ class RecipientCountriesTest {
     @Test
     fun theContractsListIsTheJdksList() {
         val file = ObjectMapper().readTree(File("../../contracts/terms/recipient-countries.json"))
-        val codes = file.required("codes").map { it.asText() }
+        val codes = file.required("codes").values().map { it.asString() }
         assertEquals(codes.sorted(), codes, "the contract's list is sorted")
         assertEquals(RecipientCountries.CODES.toList(), codes, "contracts/terms/recipient-countries.json differs from Locale.getISOCountries()")
         assertEquals(249, codes.size) // measured on Temurin 21.0.12 and 25.0.4: a JDK whose list moves says so here

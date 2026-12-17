@@ -370,7 +370,7 @@ components:
           description: Where the receipt goes, if the reporter left an address. Not stored.
           maxLength: 254
           example: reporter@example.com
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(max = 254)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:me.raddatz.veyq.core.validation.Mailbox @field:jakarta.validation.constraints.Size(max = 254)'
 
     ReportReceipt:
       type: object
@@ -423,7 +423,7 @@ components:
         Required (`statement_provision_required`); blank counts as none.
       maxLength: 200
       example: § 86a StGB
-      x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 200)'
+      x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 200)'
 
     SealedStepFacts:
       type: object
@@ -483,7 +483,7 @@ components:
           description: What the Server Owner found, in their own words; null without facts.
           maxLength: 4000
           example: The account posted the same unlawful image in three spaces after two warnings.
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 4000)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 4000)'
         factsForLog:
           oneOf:
             - $ref: "#/components/schemas/SealedStepFacts"
@@ -731,14 +731,14 @@ components:
           description: German terms markdown (neutral-first inclusive language, cc.inclusive-language).
           maxLength: 20000
           example: "## Nutzungsbedingungen\n…"
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 20000)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 20000)'
         en:
           x-veyq-visibility: public
           type: [string, "null"]
           description: English terms markdown.
           maxLength: 20000
           example: "## Terms of use\n…"
-          x-field-extra-annotation: '@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 20000)'
+          x-field-extra-annotation: '@field:tools.jackson.databind.annotation.JsonDeserialize(using = me.raddatz.veyq.core.validation.TrimmingStringDeserializer::class) @field:jakarta.validation.constraints.Size(max = 20000)'
 
     OperatorSection:
       # Shared by the tenants spec (the member gate), the sharing spec (the accountless share gate) and the operator

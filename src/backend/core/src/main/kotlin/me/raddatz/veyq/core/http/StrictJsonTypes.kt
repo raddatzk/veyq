@@ -1,23 +1,24 @@
 package me.raddatz.veyq.core.http
 
-import com.fasterxml.jackson.core.JsonParser
-import com.fasterxml.jackson.core.JsonToken
-import com.fasterxml.jackson.databind.BeanDescription
-import com.fasterxml.jackson.databind.DeserializationConfig
-import com.fasterxml.jackson.databind.DeserializationContext
-import com.fasterxml.jackson.databind.DeserializationFeature
-import com.fasterxml.jackson.databind.JsonDeserializer
-import com.fasterxml.jackson.databind.MapperFeature
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.cfg.CoercionAction
-import com.fasterxml.jackson.databind.cfg.CoercionInputShape
-import com.fasterxml.jackson.databind.deser.BeanDeserializerModifier
-import com.fasterxml.jackson.databind.deser.std.DelegatingDeserializer
-import com.fasterxml.jackson.databind.deser.std.StdScalarDeserializer
-import com.fasterxml.jackson.databind.exc.MismatchedInputException
-import com.fasterxml.jackson.databind.module.SimpleModule
-import com.fasterxml.jackson.databind.type.LogicalType
-import io.quarkus.jackson.ObjectMapperCustomizer
+import io.quarkus.jackson.JsonMapperBuilderCustomizer
+import tools.jackson.core.JsonParser
+import tools.jackson.core.JsonToken
+import tools.jackson.databind.BeanDescription
+import tools.jackson.databind.DeserializationConfig
+import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.DeserializationFeature
+import tools.jackson.databind.MapperFeature
+import tools.jackson.databind.ValueDeserializer
+import tools.jackson.databind.cfg.CoercionAction
+import tools.jackson.databind.cfg.CoercionInputShape
+import tools.jackson.databind.cfg.EnumFeature
+import tools.jackson.databind.deser.ValueDeserializerModifier
+import tools.jackson.databind.deser.std.DelegatingDeserializer
+import tools.jackson.databind.deser.std.StdScalarDeserializer
+import tools.jackson.databind.exc.MismatchedInputException
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.module.SimpleModule
+import tools.jackson.databind.type.LogicalType
 import jakarta.inject.Singleton
 import java.time.Instant
 import java.math.BigDecimal
@@ -43,45 +44,51 @@ import java.util.UUID
  * refused while binding — neither truncated (Jackson's `ACCEPT_FLOAT_AS_INT`) nor wrapped around.
  */
 @Singleton
-class StrictJsonTypes : ObjectMapperCustomizer {
-    @Suppress("DEPRECATION") // `configure(MapperFeature, …)` on a built mapper: the customizer receives it built
-    override fun customize(mapper: ObjectMapper) {
-        mapper.configure(MapperFeature.ALLOW_COERCION_OF_SCALARS, false)
-        mapper.enable(DeserializationFeature.FAIL_ON_NUMBERS_FOR_ENUMS)
-        mapper.disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+class StrictJsonTypes : JsonMapperBuilderCustomizer {
+    override fun customize(builder: JsonMapper.Builder) {
+        builder.disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+        builder.enable(EnumFeature.FAIL_ON_NUMBERS_FOR_ENUMS)
+        builder.disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
         val fail = CoercionAction.Fail
-        mapper.coercionConfigFor(LogicalType.Textual)
-            .setCoercion(CoercionInputShape.Integer, fail)
-            .setCoercion(CoercionInputShape.Float, fail)
-            .setCoercion(CoercionInputShape.Boolean, fail)
-        mapper.coercionConfigFor(LogicalType.Boolean)
-            .setCoercion(CoercionInputShape.Integer, fail)
-            .setCoercion(CoercionInputShape.Float, fail)
-            .setCoercion(CoercionInputShape.String, fail)
-        mapper.coercionConfigFor(LogicalType.Integer)
-            .setCoercion(CoercionInputShape.String, fail)
-            .setCoercion(CoercionInputShape.Float, fail)
-            .setCoercion(CoercionInputShape.Boolean, fail)
-        mapper.coercionConfigFor(LogicalType.Float)
-            .setCoercion(CoercionInputShape.String, fail)
-            .setCoercion(CoercionInputShape.Boolean, fail)
-        mapper.coercionConfigFor(LogicalType.Enum)
-            .setCoercion(CoercionInputShape.Integer, fail)
-        mapper.coercionConfigFor(LogicalType.DateTime)
-            .setCoercion(CoercionInputShape.Integer, fail)
-            .setCoercion(CoercionInputShape.Float, fail)
-            .setCoercion(CoercionInputShape.EmptyString, fail)
+        builder.withCoercionConfig(LogicalType.Textual) {
+            it.setCoercion(CoercionInputShape.Integer, fail)
+                .setCoercion(CoercionInputShape.Float, fail)
+                .setCoercion(CoercionInputShape.Boolean, fail)
+        }
+        builder.withCoercionConfig(LogicalType.Boolean) {
+            it.setCoercion(CoercionInputShape.Integer, fail)
+                .setCoercion(CoercionInputShape.Float, fail)
+                .setCoercion(CoercionInputShape.String, fail)
+        }
+        builder.withCoercionConfig(LogicalType.Integer) {
+            it.setCoercion(CoercionInputShape.String, fail)
+                .setCoercion(CoercionInputShape.Float, fail)
+                .setCoercion(CoercionInputShape.Boolean, fail)
+        }
+        builder.withCoercionConfig(LogicalType.Float) {
+            it.setCoercion(CoercionInputShape.String, fail)
+                .setCoercion(CoercionInputShape.Boolean, fail)
+        }
+        builder.withCoercionConfig(LogicalType.Enum) {
+            it.setCoercion(CoercionInputShape.Integer, fail)
+        }
+        builder.withCoercionConfig(LogicalType.DateTime) {
+            it.setCoercion(CoercionInputShape.Integer, fail)
+                .setCoercion(CoercionInputShape.Float, fail)
+                .setCoercion(CoercionInputShape.EmptyString, fail)
+        }
         // `""` for a UUID (or another scalar read from a string) bound as null — an absent id where the contract says
         // `format: uuid`.
-        mapper.coercionConfigFor(LogicalType.OtherScalar)
-            .setCoercion(CoercionInputShape.EmptyString, fail)
+        builder.withCoercionConfig(LogicalType.OtherScalar) {
+            it.setCoercion(CoercionInputShape.EmptyString, fail)
+        }
         // The date-times read a number as an epoch timestamp on a path of their own, past the coercion config and
         // their leniency (measured: `0` still bound as 1970 with both set): they take a string only.
-        mapper.registerModule(SimpleModule("veyq-date-times-are-strings").setDeserializerModifier(DateTimesAreStrings))
+        builder.addModule(SimpleModule("veyq-date-times-are-strings").setDeserializerModifier(DateTimesAreStrings))
         // An id is a canonical UUID the id columns can hold ([StorableUuid]) — not Jackson's lenient UUID, which also
         // reads a 24-character base64 form and every version the database refuses.
-        mapper.registerModule(SimpleModule("veyq-storable-uuids").addDeserializer(UUID::class.java, StorableUuid.Deserializer))
-        mapper.registerModule(
+        builder.addModule(SimpleModule("veyq-storable-uuids").addDeserializer(UUID::class.java, StorableUuid.Deserializer))
+        builder.addModule(
             SimpleModule("veyq-whole-numbers")
                 .addDeserializer(Int::class.javaObjectType, WholeNumber(Int::class.javaObjectType, Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()) { it.toInt() })
                 .addDeserializer(Int::class.javaPrimitiveType, WholeNumber(Int::class.javaPrimitiveType!!, Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()) { it.toInt() })
@@ -90,12 +97,13 @@ class StrictJsonTypes : ObjectMapperCustomizer {
         )
     }
 
-    private object DateTimesAreStrings : BeanDeserializerModifier() {
+    private object DateTimesAreStrings : ValueDeserializerModifier() {
+        private fun readResolve(): Any = DateTimesAreStrings
         private val dateTimes = setOf(OffsetDateTime::class.java, Instant::class.java)
 
         override fun modifyDeserializer(
-            config: DeserializationConfig, beanDesc: BeanDescription, deserializer: JsonDeserializer<*>,
-        ): JsonDeserializer<*> = if (beanDesc.beanClass in dateTimes) StringOnly(deserializer) else deserializer
+            config: DeserializationConfig, beanDescRef: BeanDescription.Supplier, deserializer: ValueDeserializer<*>,
+        ): ValueDeserializer<*> = if (beanDescRef.beanClass in dateTimes) StringOnly(deserializer) else deserializer
     }
 
     /**
@@ -138,12 +146,12 @@ class StrictJsonTypes : ObjectMapperCustomizer {
      * contract says so on each request date-time. Outside it is [DateTimeOutOfRange], the `422 date_time_out_of_range`
      * of a bound no date-time schema states — and so is an RFC 3339 offset past ±18:00, which `java.time` cannot read.
      */
-    private class StringOnly(delegate: JsonDeserializer<*>) : DelegatingDeserializer(delegate) {
-        override fun newDelegatingInstance(newDelegatee: JsonDeserializer<*>): JsonDeserializer<*> = StringOnly(newDelegatee)
+    private class StringOnly(delegate: ValueDeserializer<*>) : DelegatingDeserializer(delegate) {
+        override fun newDelegatingInstance(newDelegatee: ValueDeserializer<*>): ValueDeserializer<*> = StringOnly(newDelegatee)
 
         override fun deserialize(p: JsonParser, ctxt: DeserializationContext): Any? {
             if (p.currentToken().isNumeric) return ctxt.handleUnexpectedToken(handledType(), p)
-            val text = p.text
+            val text = p.string
             if (offsetPastJavaTime(text)) throw DateTimeOutOfRange(p, handledType())
             val value = _delegatee.deserialize(p, ctxt)
             val instant = when (value) {
