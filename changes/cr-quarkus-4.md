@@ -1,9 +1,9 @@
 ---
 id: cr-quarkus-4
 title: The backend moves to Quarkus 4 — Jackson 3, Hibernate ORM 8, Vert.x 5, Flyway 13
-status: planned
+status: in-progress
 satisfies: []
-adrs: ["0057", "0078", "0093", "0119", "0158"]
+adrs: ["0166", "0057", "0078", "0093", "0119", "0158"]
 invariants:
   - "operator-blind: the request strictness that answers 400 invalid_request with nothing of the request in it (core/http) holds under Jackson 3"
   - "a link guest's client address and source port, kept as evidence (ADR 0093 § 10), are still read off the PROXY header under Vert.x 5"
@@ -66,28 +66,22 @@ left to a library's default.
 
 ## Decisions
 
-Open, for the owner. The phases below assume the recommended answers.
+Settled by the owner on 2026-12-17 and recorded in [ADR 0166](../docs/decisions/0166-the-backend-moves-to-quarkus-4-and-jackson-3-merged-once-hibernate-orm-8-is-final.md):
 
-1. **When to land.** Quarkus 4.0.x runs the persistence layer on a Hibernate ORM *release candidate*. Every lock
-   order, read-committed race (ADR 0078) and evidence write goes through it.
-   *(a)* Migrate now and merge once everything is green, on CR2.
-   *(b, recommended)* Build the migration now on its own branch and PR, but merge only once a Quarkus 4.0.x ships
-   ORM 8.0 Final. Renovate moves the catalog; the branch takes the bump.
-   *(c)* Stay on the 3.40 LTS line (3.40.2 comes with #127) and park this CR with a date to look again.
-2. **Jackson 3's stricter defaults.** Adopt `fail-on-null-for-primitives=true` and `fail-on-trailing-tokens=true`.
-   Both refuse more and so answer the contract's 400 where Jackson 2 bound a `0` / `false` or ignored trailing bytes
-   (the styleguide's "a required integer is no presence check" trap gets smaller, though only for an explicit `null`).
-   Keep the Jackson 2 behaviour for the other four the guide lists, and keep the wire's property order: they change
-   output, not refusals. **Each one is set explicitly** in `application.properties`, so that no later default change
-   moves silently. *(recommended)*
-3. **An ADR** records 1 and 2 (`docs/decisions/0166-…`), written in phase 0, the moment the owner answers.
+1. **Build now, merge once a Quarkus 4.0.x ships Hibernate ORM 8.0 Final.** Until then the PR stays open and takes
+   Renovate's 4.0.x bumps.
+2. **Jackson 3 throughout, with its own defaults.** All six features the guide names are set explicitly to
+   Jackson 3's value, including `fail-on-empty-beans=false` and `write-durations-as-timestamps=false`, where Quarkus 4
+   keeps Jackson 2's.
+3. **Implemented in this session**, as the named exception in `docs/ai/README.md`. The gate is `./gradlew check`, the
+   MariaDB race runner and the PR's stack lanes.
 
 ## Phases
 
 All phases are commits on one branch (`claude/quarkus-4-…`), merged as one squashed PR. The phases cannot be green one
 by one: the version bump and the Jackson rename only compile together, so phase 1 is the first green state.
 
-- [ ] **0 decide** — the owner answers § Decisions; the ADR is written. · Done when: the ADR exists and
+- [x] **0 decide** — the owner answered § Decisions; ADR 0166 records it. · Done when: the ADR exists and
       `python3 scripts/validate_changes.py` is green.
 - [ ] **1 compile** — the catalog goes to Quarkus 4.0.x. `verification-metadata.xml` is written from a cold Gradle home
       on **Linux** (a `temurin:25` container; § A generated pin file is written from the substrate the release builds
@@ -99,8 +93,8 @@ by one: the version bump and the Jackson rename only compile together, so phase 
       mobile build's API generation is green, and `python3 scripts/validate_request_bounds.py` plus the trust-chain
       job are green.
 - [ ] **2 behaviour** — `./gradlew check` is green (about 2730 slice tests pin the request strictness, the 400 shapes
-      and the gates). The Jackson defaults from Decision 2 are set and each one is read once in a slice test that goes
-      red if it is flipped. One test reads a hold, case and ledger payload that Jackson 2 wrote. Flyway 13 / Quarkus 4
+      and the gates). The six Jackson 3 defaults from Decision 2 are set, and each one is read once in a slice test that
+      goes red if it is flipped. One test reads a hold, case and ledger payload that Jackson 2 wrote. Flyway 13 / Quarkus 4
       `validate-on-migrate` and `ignore-future-migrations` are re-read in the extension's config mapping, and the
       styleguide line is updated. `python3 scripts/run_backend_races_on_mariadb.py` is green (ORM 8's flush order is
       graph-based). · Done when: those three commands are green and pitest's threshold holds.
