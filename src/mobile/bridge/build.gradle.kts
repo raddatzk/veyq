@@ -109,5 +109,10 @@ tasks.named<Test>("jvmTest") {
     inputs.dir(rootDir.resolve("../web/src/features/account/emergencyKit/__fixtures__")).withPropertyName("kitFixtures")
     System.getenv("VEYQ_LIVE")?.let { environment("VEYQ_LIVE", it) }
     System.getenv("VEYQ_ENV_FILE")?.let { environment("VEYQ_ENV_FILE", it) }
-    testLogging { showStandardStreams = System.getenv("VEYQ_LIVE") != null }
+    testLogging {
+        showStandardStreams = System.getenv("VEYQ_LIVE") != null
+        // a failure's whole trace in the log: CI keeps no report, and Gradle's short form named only the exception's class
+        // and a frame outside the test (inbox #1451), never the wait that ran out
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }
