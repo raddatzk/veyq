@@ -7,10 +7,13 @@ published bytes. Three follow-ups need the bumped tree EXECUTED, which never hap
 holds the App's token (`gradleWrapper` stays out of `allowedUnsafeExecutions` for the same reason):
 
   1. **gradle** — a bump of a Gradle build input (a build file, the version catalog, the wrapper's properties) in one
-     of the two builds, src/backend/ and the root launcher, regenerates that build's `gradle/verification-metadata.xml`
-     by the cold-home recipe of src/backend/CLAUDE.md. What the run wrote is accepted only as an append: the
-     `<configuration>` unchanged, every committed component still there with exactly its committed checksums. Then only
-     the versions the bump replaced, and that the cold Gradle home no longer holds, are pruned.
+     of the three builds, src/backend/, the root launcher and src/mobile/, regenerates that build's
+     `gradle/verification-metadata.xml` by the cold-home recipe of src/backend/CLAUDE.md. src/mobile/'s is written on
+     two hosts, Linux and then macOS over what Linux wrote, since each fetches what the other never does: Kotlin/Native's
+     distribution is the host's, and so is the classifier of the Android build's aapt2. What the run wrote is accepted
+     only as an append: the `<configuration>` unchanged, every committed component still there with exactly its
+     committed checksums. Then only the versions the bump replaced, and that no cold Gradle home of the run still
+     holds, are pruned.
   2. **webp** — a bump of libwebp's tag (`src/web/webp-encoder/libwebp.pin`, Renovate's git-tags manager) or of the
      Emscripten image (the encoder's Dockerfile) rebuilds the encoder with `build.py --write` (ADR 0127). The tag's
      commit is resolved from upstream by `git ls-remote` on both sides; the pin written must name the tree's tag, that
@@ -42,8 +45,10 @@ a commit by anyone but Renovate's App is left alone (`gate` answers `follow=fals
 
 **Its limits — what a green run does NOT prove.** It trusts what Renovate wrote — the trust the pull request already
 asks the reviewer for. A new Gradle component's checksum is trusted on first write, as in the hand recipe; the recipe's
-`quarkusDev` pass after a Quarkus bump is not run; a dependency the bump drops without replacing it is not pruned. The
-encoder's bytes and the fuzzer's hashes are taken from the read-only run and proven by Checks after the push, not here.
+`quarkusDev` pass after a Quarkus bump is not run; a dependency the bump drops without replacing it is not pruned.
+src/mobile/'s Android app is built on macOS alone, so aapt2's Linux jar is never written; nothing of the app runs on a
+device or in an Xcode project, so a configuration only they resolve is not written either. The encoder's bytes and the
+fuzzer's hashes are taken from the read-only run and proven by Checks after the push, not here.
 
     python3 scripts/renovate_follow.py gate --repo OWNER/NAME --pr N --head-sha SHA
     python3 scripts/renovate_follow.py needs --tree DIR --base SHA
@@ -63,11 +68,19 @@ import sys
 import xml.etree.ElementTree as ET
 from typing import Callable, Iterable
 
-# The two Gradle builds: the directory that holds `gradlew`, and the inputs whose change can change what it resolves.
+# The three Gradle builds: the directory that holds `gradlew`, the inputs whose change can change what it resolves, and
+# the cold-home listings the derive run writes for it — one per host that wrote its metadata (src/mobile/'s two:
+# renovate-follow-derive.yml's `mobile-linux` and `mobile-macos` jobs). A build whose listing is missing is refused, so
+# a run whose second host never wrote is not taken for a whole one.
 GRADLE_BUILDS = {
     "backend": ("src/backend", re.compile(
-        r"^src/backend/(?:.+\.gradle\.kts|.+\.versions\.toml|gradle/wrapper/gradle-wrapper\.properties)$")),
-    "root": ("", re.compile(r"^(?:settings\.gradle\.kts|launcher/.+\.gradle\.kts|gradle/wrapper/gradle-wrapper\.properties)$")),
+        r"^src/backend/(?:.+\.gradle\.kts|.+\.versions\.toml|gradle/wrapper/gradle-wrapper\.properties)$"),
+        ("cold-cache.json",)),
+    "root": ("", re.compile(r"^(?:settings\.gradle\.kts|launcher/.+\.gradle\.kts|gradle/wrapper/gradle-wrapper\.properties)$"),
+             ("cold-cache.json",)),
+    "mobile": ("src/mobile", re.compile(
+        r"^src/mobile/(?:.+\.gradle\.kts|.+\.versions\.toml|gradle/wrapper/gradle-wrapper\.properties)$"),
+        ("cold-cache-linux.json", "cold-cache-macos.json")),
 }
 NS = "{https://schema.gradle.org/dependency-verification}"
 COORDINATE = re.compile(r"^[^:\s]+:[^:\s]+:[^:\s]+$")
@@ -304,7 +317,7 @@ def changed_files(tree: pathlib.Path, base: str) -> list[str]:
 def needs(changed: Iterable[str]) -> dict[str, str]:
     """Which follow-ups the change needs, as `key=true|false` for $GITHUB_OUTPUT."""
     changed = list(changed)
-    out = {f"gradle_{name}": any(rx.match(rel) for rel in changed) for name, (_, rx) in GRADLE_BUILDS.items()}
+    out = {f"gradle_{name}": any(rx.match(rel) for rel in changed) for name, (_, rx, _) in GRADLE_BUILDS.items()}
     out["webp"] = any(WEBP_INPUT.match(rel) for rel in changed)
     out["fuzz"] = FUZZ_LOCK in changed
     return {key: "true" if value else "false" for key, value in out.items()}
@@ -320,17 +333,20 @@ def follow(tree: pathlib.Path, base: str, derived: pathlib.Path | None,
     if "true" in wanted.values() and (derived is None or not derived.is_dir()):
         raise Refusal(f"this pull request needs {sorted(k for k, v in wanted.items() if v == 'true')}, and no derived "
                       f"artifact came with it")
-    for name, (directory, _) in GRADLE_BUILDS.items():
+    for name, (directory, _, listings) in GRADLE_BUILDS.items():
         if wanted[f"gradle_{name}"] != "true":
             continue
         rel = f"{directory}/gradle/verification-metadata.xml".lstrip("/")
         here = derived / "gradle" / name
-        if not (here / "verification-metadata.xml").is_file() or not (here / "cold-cache.json").is_file():
+        if not (here / "verification-metadata.xml").is_file() or not all((here / f).is_file() for f in listings):
             raise Refusal(f"the {name} build's inputs moved, and the read-only run's artifact lacks its written "
-                          f"metadata or its cold-cache listing")
-        listing = json.loads((here / "cold-cache.json").read_text())
-        if not isinstance(listing, list) or not all(isinstance(e, str) for e in listing):
-            raise Refusal(f"the {name} build's cold-cache listing is not a list of strings")
+                          f"metadata or one of its cold-cache listings ({', '.join(listings)})")
+        listing: list[str] = []
+        for file in listings:
+            entries = json.loads((here / file).read_text())
+            if not isinstance(entries, list) or not all(isinstance(e, str) for e in entries):
+                raise Refusal(f"the {name} build's cold-cache listing {file} is not a list of strings")
+            listing += entries
         committed = (tree / rel).read_text()
         accepted = accept_gradle(committed, (here / "verification-metadata.xml").read_text(), listing)
         if accepted != committed:
