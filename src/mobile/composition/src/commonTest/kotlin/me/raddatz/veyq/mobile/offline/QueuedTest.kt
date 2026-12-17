@@ -61,7 +61,11 @@ class QueuedTest {
         val s = t.scope("s1")
         val f = t.node(s, "f1", kind = "FOLDER", name = "Old")
         t.remember()
-        return Setup(t, t.resume(), s, f)
+        // An account opened online starts sending its outbox in the background, which looks at the outbox only once it runs:
+        // run after a test queued its writes, it sent some of them before the test's own `sendQueued` (a Report of 1 of 3,
+        // a null after the network error it met first): 3 of 160 linuxArm64 runs once the played server answered one
+        // request at a time (2026-12-17). Awaited, it finds none.
+        return Setup(t, t.resume().also { it.awaitSending() }, s, f)
     }
 
     private fun HttpRequestData.body(): String = (body as? OutgoingContent.ByteArrayContent)?.bytes()?.decodeToString().orEmpty()
