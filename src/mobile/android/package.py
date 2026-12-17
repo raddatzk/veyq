@@ -175,9 +175,17 @@ def start_emulator(avd: str | None) -> subprocess.Popen:
         image = f"system-images;android-{SMOKE_API};google_apis;{abi()}"
         manager = sdk() / "cmdline-tools" / "latest" / "bin"
         started = time.monotonic()
-        print(f"package: installing emulator, platform-tools and {image} with sdkmanager")
-        run(str(manager / "sdkmanager"), "--install", "emulator", "platform-tools", image, capture=True,
-            timeout=SDK_INSTALL_BUDGET_S)
+        free = shutil.disk_usage(sdk()).free
+        print(f"package: installing emulator, platform-tools and {image} with sdkmanager "
+              f"{run(str(manager / 'sdkmanager'), '--version', capture=True, timeout=60).strip()}, "
+              f"{free / 2**30:.1f} GiB free under {sdk()}")
+        installed = subprocess.run([str(manager / "sdkmanager"), "--install", "emulator", "platform-tools", image],
+                                   stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                   timeout=SDK_INSTALL_BUDGET_S)
+        if installed.returncode != 0:
+            sys.exit(f"package: sdkmanager exited {installed.returncode} with "
+                     f"{shutil.disk_usage(sdk()).free / 2**30:.1f} GiB free under {sdk()}: "
+                     f"{(installed.stderr + installed.stdout).strip()[-1500:]}")
         run(str(manager / "avdmanager"), "create", "avd", "--force", "--name", AVD, "--package", image, "--device",
             "medium_phone", capture=True, timeout=AVD_BUDGET_S)
         print(f"package: {image} installed and {AVD} made in {time.monotonic() - started:.0f} s")
