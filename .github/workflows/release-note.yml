@@ -5,7 +5,7 @@ name: Release note
 # cr-release-draft-from-publish). An updater's pull requests (Dependabot's, Renovate's) need none.
 #
 # Its own workflow, not a job in checks.yml: editing a body re-runs this one small job, never the pipeline. Advisory —
-# the ruleset requires no check. The body is read from the event file by the script, never through a `${{ }}`
+# `main`'s ruleset does not require it (it requires `Pipeline green` and the trust chain, ADR 0091 decision 2). The body is read from the event file by the script, never through a `${{ }}`
 # expression in a run line, where it would be shell. `pull_request`, never `pull_request_target`: a fork's pull request
 # runs its own copy of the script with no token and no secret.
 on:

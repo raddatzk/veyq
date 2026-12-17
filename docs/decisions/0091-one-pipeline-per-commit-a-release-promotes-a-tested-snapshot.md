@@ -75,7 +75,20 @@ Three structural costs sat on top of what a run took:
    together**; the build does not wait for the tests, because nothing is published until every stage is green — the
    gate job (`green`) needs every other job of the file, and a publish needs that run's gate. The stack lanes need the
    build. The surface checks run once. The guard gaps are not in it (decision 4), and `trust-chain.yml` stays
-   separate and unfiltered, because a docs-only commit is validated there and nowhere else.
+   separate and unfiltered, because a docs-only push is validated there and nowhere else.
+   - **Amended 2026-12-17 (owner): the gate is required, so a pull request runs the pipeline unfiltered.** `main`'s
+     ruleset requires two checks, both bound to GitHub Actions so that no other app or commit status can stand in for
+     them: `Pipeline green` (the `green` job, which needs every other job of the file, so it is the pipeline's one
+     required check) and `Trust-chain validation (the product guards)`. Nothing else is required: Release note is
+     advisory, and CodeQL, Mutation and Site start only for the paths they filter, and a required check whose workflow
+     never starts holds the pull request for good. For the same reason `checks.yml` keeps `paths-ignore` on a push
+     only — a docs-only pull request runs the whole pipeline, which costs wall time and no runner minutes on a public
+     repository; the push filter stays, because the publishable commit is read from it (decision 5's amendment of
+     2026-11-08). The branch need not be up to date before a merge (ADR 0158 relies on that), and the repository
+     admin role may bypass the ruleset. Rejected: a job that detects a docs-only change inside `checks.yml` and lets
+     `green` pass on the skips — faster, but every job and the gate's list held by `validate_release_identity.py`
+     would carry the condition; and a stub workflow that reports `Pipeline green` on the inverse filter, which a
+     mixed change runs beside the real one, so the stub's green could stand in for the real gate.
    - **Amended 2026-11-07 (owner, cr-workflows-split-pipeline-callers): the pipeline publishes nothing; Publish signs
      what a Checks run staged.** Until then the pipeline was `ci.yml`, which was also the weekly and the dispatched
      publish (and, for a few hours that day, `pipeline.yml`, a reusable workflow that Checks and Publish both called).
