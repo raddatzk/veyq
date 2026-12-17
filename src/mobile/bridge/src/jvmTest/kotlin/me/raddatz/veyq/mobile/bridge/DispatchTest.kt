@@ -2273,7 +2273,8 @@ class DispatchTest {
         assertEquals(Answer.Queued(1), b.ask(Call.UploadFiles("s", null, "Home", listOf(java.io.File(dir, "Fail.bin").path))))
         val failed = uploads.until { u -> (u as Update.Uploads).shown?.items()?.firstOrNull { it.name == "Fail.bin" && it.failed } }
         assertTrue(failed.canRetry && !failed.canCancel)
-        assertEquals(Msg.UPLOAD_FAILED_COUNT, uploads.until { u -> (u as Update.Uploads).shown?.summary?.takeIf { it.msg == Msg.UPLOAD_FAILED_COUNT } }.msg)
+        // a fresh watch: the update [failed] came from may already have carried the summary, and none follows it
+        assertEquals(Msg.UPLOAD_FAILED_COUNT, b.watching(Watched.Uploads).until { u -> (u as Update.Uploads).shown?.summary?.takeIf { it.msg == Msg.UPLOAD_FAILED_COUNT } }.msg)
         level.failing = false
         assertEquals(Answer.Done, b.ask(Call.UploadRetry(failed.id)))
         uploads.until { u -> (u as Update.Uploads).shown?.items()?.firstOrNull { it.id == failed.id && it.status == me.raddatz.veyq.mobile.blob.UploadQueue.Status.DONE } }
