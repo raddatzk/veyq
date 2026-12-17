@@ -19,7 +19,7 @@ passes, but under a key made for the one call. Its bytes are never staged.
 
 **smoke** needs a device `adb` sees (ANDROID_SERIAL picks one of several), or `--emulator` to start one: Android
 `SMOKE_API`'s Google APIs image for the host's architecture installed with sdkmanager and an AVD `veyq-smoke` made for
-it — or, with `--avd <name>`, an AVD that exists —, the emulator started headless on a port of its own, read-only (what
+it in `src/mobile/build/android/avd` (`ANDROID_AVD_HOME`, for avdmanager and the emulator alike) — or, with `--avd <name>`, an AVD that exists —, the emulator started headless on a port of its own, read-only (what
 it writes is thrown away, so a developer's AVD keeps its apps), and waited for until it has booted.
 It installs the signed copy, checks the installed versionCode is the APK's, starts the launcher activity, waits until
 the screen (`uiautomator dump`) shows the sign-in's Secret Key field (words.json's `signin_secret_key`) with no crash in
@@ -55,6 +55,7 @@ APP_ID = "app.veyq"
 # smoke to the sign-in does not reach.
 SMOKE_API = "36"
 AVD = "veyq-smoke"
+AVD_HOME = repo_layout.MOBILE / "build" / "android" / "avd"
 BOOT_BUDGET_S = 600
 SIGN_IN_BUDGET_S = 180
 # What one command may take before it is a hang, not a slow step: sdkmanager's download of a system image (~1.5 GB)
@@ -174,21 +175,34 @@ def start_emulator(avd: str | None) -> subprocess.Popen:
     if avd is None:
         image = f"system-images;android-{SMOKE_API};google_apis;{abi()}"
         manager = sdk() / "cmdline-tools" / "latest" / "bin"
+        # veyq-smoke lives in a directory of its own, named to avdmanager and the emulator alike: on GitHub's runner
+        # avdmanager wrote it where the emulator did not look ($HOME/.android/avd, measured 2026-12-17), and a
+        # developer's own AVDs stay untouched.
+        os.environ["ANDROID_AVD_HOME"] = str(AVD_HOME)
+        AVD_HOME.mkdir(parents=True, exist_ok=True)
         started = time.monotonic()
-        free = shutil.disk_usage(sdk()).free
         print(f"package: installing emulator, platform-tools and {image} with sdkmanager "
               f"{run(str(manager / 'sdkmanager'), '--version', capture=True, timeout=60).strip()}, "
-              f"{free / 2**30:.1f} GiB free under {sdk()}")
-        installed = subprocess.run([str(manager / "sdkmanager"), "--install", "emulator", "platform-tools", image],
-                                   stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                                   timeout=SDK_INSTALL_BUDGET_S)
-        if installed.returncode != 0:
-            sys.exit(f"package: sdkmanager exited {installed.returncode} with "
-                     f"{shutil.disk_usage(sdk()).free / 2**30:.1f} GiB free under {sdk()}: "
-                     f"{(installed.stderr + installed.stdout).strip()[-1500:]}")
+              f"{shutil.disk_usage(sdk()).free / 2**30:.1f} GiB free under {sdk()}")
+        for attempt in (1, 2):
+            installed = subprocess.run([str(manager / "sdkmanager"), "--install", "emulator", "platform-tools", image],
+                                       stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                       timeout=SDK_INSTALL_BUDGET_S)
+            if installed.returncode == 0:
+                break
+            said = (installed.stderr + installed.stdout).strip()[-1500:]
+            # Once on the runner the downloaded image would not read as a zip ("Error reading Zip content from a
+            # SeekableByteChannel", 2026-12-17), the next run's the same image did: a second download, not a third.
+            if attempt == 2:
+                sys.exit(f"package: sdkmanager exited {installed.returncode} twice, with "
+                         f"{shutil.disk_usage(sdk()).free / 2**30:.1f} GiB free under {sdk()}: {said}")
+            print(f"package: sdkmanager exited {installed.returncode}, trying once more: {said}")
         run(str(manager / "avdmanager"), "create", "avd", "--force", "--name", AVD, "--package", image, "--device",
             "medium_phone", capture=True, timeout=AVD_BUDGET_S)
-        print(f"package: {image} installed and {AVD} made in {time.monotonic() - started:.0f} s")
+        if not (AVD_HOME / f"{AVD}.ini").is_file():
+            sys.exit(f"package: avdmanager left no {AVD}.ini in {AVD_HOME}: {sorted(p.name for p in AVD_HOME.iterdir())}")
+        print(f"package: {image} installed and {AVD} made in {AVD_HOME.relative_to(ROOT)} "
+              f"in {time.monotonic() - started:.0f} s")
     serial = f"emulator-{SMOKE_PORT}"
     os.environ["ANDROID_SERIAL"] = serial
     emulator_log().parent.mkdir(parents=True, exist_ok=True)
