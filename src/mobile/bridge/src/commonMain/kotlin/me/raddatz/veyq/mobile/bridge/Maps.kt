@@ -80,7 +80,11 @@ internal class HeldMap(
         if (place != null && before != null && v.center != before.view.center) place.frame(v.center, user = true)
     }
 
-    /** The size a map waiting for its framing was given ([opening] null), none once it shows a view. */
+    /**
+     * The size a map waiting for its framing was given ([opening] null), none once it shows a view. Written by [view] on
+     * the host's thread and read by [retryOpening] on a watch's: volatile, so a retry sees the size [view] left.
+     */
+    @kotlin.concurrent.Volatile
     private var waiting: Pair<Double, Double>? = null
 
     /** What the map frames may have been read: a map still waiting for it opens now, once. */

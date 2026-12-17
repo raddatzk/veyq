@@ -154,11 +154,11 @@ class TrackList(
     init {
         scope.launch {
             reports = runCatching { door.reportOffered() }.getOrDefault(false)
-            refresh(gallery.current)
+            refresh()
         }
         scope.launch {
-            gallery.state.collect { g ->
-                refresh(g)
+            gallery.state.collect {
+                refresh()
                 pump()
             }
         }
@@ -170,11 +170,23 @@ class TrackList(
         return Rights(add = r.upload && online, edit = r.editMeta && online, download = r.download, report = reports && online)
     }
 
-    /** The entries in the list's order: by listed capture time, then id, so a track keeps its colour as others are read. */
-    private fun refresh(g: GalleryModel.State) {
+    /**
+     * The entries in the list's order: by listed capture time, then id, so a track keeps its colour as others are read.
+     *
+     * Built inside [MutableStateFlow.update] from the gallery and the reads as they are *then*: three coroutines refresh
+     * (the start's, the gallery's collector, the pump's after each read), and one built outside it could land after a
+     * newer one — a track read READY, then put back to LOADING by a refresh begun before it — and nothing refreshes again,
+     * so the Map view waited for its framing forever (`framed` null; CI's `MapDispatchTest` timed out on it). Measured
+     * 2026-12-17 beside 54 busy processes, the test JVM held to 4 processors: `MapDispatchTest`'s map case run 1000 times
+     * timed out 34 times before, none after. Every write to the gallery or the reads is followed by a refresh, and
+     * `update` retries one whose state moved meanwhile, so the last one standing has read the newest of both.
+     */
+    private fun refresh() = _state.update { s ->
+        val g = gallery.current
+        val readNow = reads.value
         val tracks = g.tracks.sortedWith(compareBy<MemoryMedia.Item> { it.meta?.effectiveCapturedAt ?: 0L }.thenBy { it.mediaId })
         val entries = tracks.mapIndexed { index, item ->
-            val read = reads.value[item.mediaId]
+            val read = readNow[item.mediaId]
             val fileTrackName = Gpx.trackName(read?.takeIf { it.status == Status.READY }?.name, item.name)
             val own = item.meta?.trackName
             val activity = TrackLabel.activityOf(item.meta?.trackActivity)
@@ -196,15 +208,13 @@ class TrackList(
             )
         }
         val ids = entries.map { it.mediaId }.toSet()
-        _state.update { s ->
-            s.copy(
-                entries = if (g.rows == null && g.tracks.isEmpty()) null else entries,
-                hidden = s.hidden intersect ids,
-                selected = s.selected?.takeIf { it in ids },
-                rights = rightsOf(g),
-                offline = g.offline != null,
-            )
-        }
+        s.copy(
+            entries = if (g.rows == null && g.tracks.isEmpty()) null else entries,
+            hidden = s.hidden intersect ids,
+            selected = s.selected?.takeIf { it in ids },
+            rights = rightsOf(g),
+            offline = g.offline != null,
+        )
     }
 
     /** Whether the Map view is on screen: nothing is read before it is. */
@@ -230,7 +240,7 @@ class TrackList(
                     Read(Status.FAILED)
                 }
                 reads.update { it + (next.mediaId to read) }
-                refresh(gallery.current)
+                refresh()
             }
         }
     }
