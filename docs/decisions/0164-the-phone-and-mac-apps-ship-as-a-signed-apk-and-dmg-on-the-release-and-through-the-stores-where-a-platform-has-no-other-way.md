@@ -1,7 +1,11 @@
 # ADR 0164 — The phone and Mac apps ship as a signed APK and DMG on the release, and through the stores where a platform has no other way
 
 - Status: Accepted
-- Built: partly (not built: everything but decision 7's permission, which `NOTICE` and `CONTRIBUTING.md` carry)
+- Built: partly (built: decision 7's permission, which `NOTICE` and `CONTRIBUTING.md` carry; for Android decisions 3 and
+  4 and the release key's half of 5 — the version from the tree, the APK built unsigned, checked and smoke-started in
+  Checks and staged, and `app-release.yml`'s `apk-sign`, written and never run: the key, its certificate and the
+  environment `android-signing` are the owner's; not built: Apple's half of decisions 3–5, the DMG, the stores' jobs
+  and environments (decisions 5 and 6), decision 8)
 - Date: 2026-12-16
 - Model: [native-apps](../crosscutting/native-apps.md)
 
@@ -128,6 +132,20 @@ the signer pinned in the tree. What differs:
   (inbox #883).
 - **Order of building:** the version from the tree and release builds in Checks; the APK; the DMG; TestFlight; Play; the
   App Store. Each is usable without the next.
+- **As built for Android** (2026-12-17): the release variant's `versionName` and `versionCode` are read from
+  `scripts/app_family.py` (`version`, `build-number`) when a release task runs, so a debug build says `dev` and a
+  shallow checkout fails only a release build. Checks' `apk` job (`src/mobile/android/package.py all --smoke`) builds
+  the unsigned APK, signs a copy with a key made for that run through the release's own path (`scripts/apk_sign.py`:
+  apksigner of the pinned build tools, v2 and v3 alone, `apksigner verify`, `zipalign -c`, every entry the staged one's)
+  and starts it on an emulator until it shows its sign-in. Signing with v2 and v3 adds zeros after the entries up to the
+  next 4 KiB, then the signing block, and moves the central directory's offset; nothing else changes (measured on a
+  release APK and its copy, apksigner 36.0.0). The signer is pinned as `src/mobile/android/release-signer.der`; until
+  the owner commits it, `app-release.yml` refuses an Android release at `check`, and the manifest holds the signed APK to
+  the staged bytes and that certificate once more, outside the job that held the key. The APK is about 83 MB: no
+  shrinking (R8) runs, which a later step may weigh against what it changes in the bytes Checks tests.
+- **What the docs site says.** [Verify it yourself](../../site/src/content/docs/security/verify-it-yourself.md) gives how
+  an APK's file and its signer are checked. Install the app offers no APK yet: that waits for the first Android release
+  and for inbox #1441 (above).
 
 ## Alternatives considered
 

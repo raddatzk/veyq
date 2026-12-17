@@ -105,7 +105,7 @@ UNDER_THE_HOOD, NEEDS_A_NOTE = "Under the hood", "Needs a note"
 FOOTER = ("As every release, it is signed by `release.yml`; [Verify a release](https://veyq.app/run/verify-a-release/) "
           "says how to check that yourself.")
 APP_FOOTER = ("Signed by `app-release.yml`; [Verify it yourself](https://veyq.app/security/verify-it-yourself/"
-              "#the-desktop-apps-packages) says how to check a file before you install it.")
+              "#the-apps-packages) says how to check a file before you install it.")
 MARKER = re.compile(r"\n*<!-- veyq-release-draft sha256:([0-9a-f]{64}) -->\s*$")
 RELEASE_TAG = re.compile(r"^v([0-9]+)\.([0-9]+)$")
 VERSION = re.compile(r"^([0-9]+)\.([0-9]+)$")
