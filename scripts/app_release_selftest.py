@@ -25,7 +25,7 @@ import snapshot  # noqa: E402
 REG, REPO, COMMIT, OTHER = "ghcr.io/o", "o/veyq", "c" * 40, "d" * 40
 AT = f"{REG}/{snapshot.APP_PACKAGE}"
 FILES = {"linux": {"flatpak-x86_64": "veyq-1.87-x86_64.flatpak", "flatpak-aarch64": "veyq-1.87-aarch64.flatpak"},
-         "windows": {"msix-x64": "veyq-1.87-x64.msix"}, "apple": {}}
+         "windows": {"msix-x64": "veyq-1.87-x64.msix"}, "android": {"apk": "veyq-1.87.apk"}, "apple": {}}
 failures: list[str] = []
 
 
@@ -38,16 +38,20 @@ def artifact(title: str, layer: str, commit: str = COMMIT, kind: str = snapshot.
 class World:
     """Linux and Windows 1.87 at COMMIT on main, each with its draft beside the server's; a test forges one thing."""
 
-    def __init__(self):
+    def __init__(self, family_under_test: str = "linux"):
         self.releases = [
             {"id": 1, "draft": True, "tag_name": "snapshot-1.900", "target_commitish": COMMIT, "body": "The server's."},
             {"id": 2, "draft": True, "tag_name": "linux-v1.87", "target_commitish": COMMIT, "body": "Notes."},
             {"id": 3, "draft": True, "tag_name": "windows-v1.87", "target_commitish": COMMIT, "body": "Notes."},
             {"id": 4, "draft": True, "tag_name": "apple-v1.87", "target_commitish": COMMIT, "body": "Notes."},
+            {"id": 6, "draft": True, "tag_name": "android-v1.87", "target_commitish": COMMIT, "body": "Notes."},
             {"id": 5, "draft": False, "tag_name": "linux-v1.80", "target_commitish": OTHER, "body": ""}]
         self.major, self.ancestor, self.counted = 1, True, "1.87"
         self.tag_list = ["v1.900", "linux-v1.80", "android-v1.300"]
         self.signer_refusal = ""
+        self.apk_signer_refusal = ""
+        if family_under_test == "android":  # Linux's world holds a newer Android release, which is none of its business
+            self.tag_list = ["v1.900", "android-v1.80"]
         self.registry: dict[str, str] = {}
         self.signed: set[str] = set()
         for files in FILES.values():
@@ -76,6 +80,10 @@ class World:
         if self.signer_refusal:
             raise promote.Refused(self.signer_refusal)
 
+    def apk_signer(self):
+        if self.apk_signer_refusal:
+            raise promote.Refused(self.apk_signer_refusal)
+
 
 def run(world: World, family: str = "linux", ref: str = "main") -> ar.Plan:
     return ar.check(world, family=family, releases=world.releases, ref=ref, repository=REPO, registry=REG)
@@ -102,6 +110,10 @@ w = World(); w.signer_refusal = "no certificate"
 run(w)  # another family's signer is none of Linux's business
 if set(run(World(), "windows").files) != {"veyq-1.87-x64.msix"}:
     failures.append("the Windows plan does not carry the MSIX alone")
+if set(run(World("android"), "android").files) != {"veyq-1.87.apk"}:
+    failures.append("the Android plan does not carry the APK alone")
+w = World(); w.apk_signer_refusal = "no certificate"
+run(w, "windows")  # Android's signer is none of Windows' business
 w = World(); w.major = 2; w.releases[1]["tag_name"] = "linux-v1.87"
 run(w, ref="release/1.x")
 w = World(); w.registry[f"{AT}:1.87-flatpak-x86_64"] = w.registry[f"{AT}:sha-{COMMIT}-flatpak-x86_64"]
@@ -147,6 +159,8 @@ refuses("a release name taken", w, "never replaced")
 # 6. the signer
 w = World(); w.signer_refusal = "veyq.cer is not committed"
 refuses("Windows without its certificate", w, "not committed", family="windows", drafts=(3,))
+w = World("android"); w.apk_signer_refusal = "release-signer.der does not exist"
+refuses("Android without its certificate", w, "does not exist", family="android", drafts=(6,))
 
 # the identity: an app release's signature is nobody else's, and nobody else's is an app release's
 app = re.compile(ar.identity("raddatzk/veyq"))
@@ -171,13 +185,16 @@ for wrong in (at.format("app-release.yml", "feature"), "https://evil.example/" +
 
 
 # the manifest
-def manifest(family: str, files: dict[str, bytes]) -> dict | str:
+def manifest(family: str, files: dict[str, bytes], staged: dict[str, bytes] | None = None) -> dict | str:
     with tempfile.TemporaryDirectory() as tmp:
-        d = pathlib.Path(tmp)
+        d, s = pathlib.Path(tmp) / "files", pathlib.Path(tmp) / "staged"
+        d.mkdir(), s.mkdir()
         for name, body in files.items():
             (d / name).write_bytes(body)
+        for name, body in (staged or {}).items():
+            (s / name).write_bytes(body)
         try:
-            return ar.manifest(d, ar.dataclasses.asdict(run(World(), family)))
+            return ar.manifest(d, ar.dataclasses.asdict(run(World(family), family)), s if staged is not None else None)
         except promote.Refused as e:
             return str(e)
 
@@ -198,6 +215,37 @@ for what, got, says in (
 ):
     if not isinstance(got, str) or says not in got:
         failures.append(f"{what}: {got!r}, expected a refusal that says {says!r}")
+
+# the signed APK: held once more to the staged bytes and the committed signer, outside the job that held the key
+import apk_sign  # noqa: E402
+compared: list[tuple[str, str, bytes]] = []
+
+
+def fake_compare(staged_apk, signed_apk, cert):
+    compared.append((staged_apk.read_bytes().decode(), signed_apk.read_bytes().decode(), cert))
+    if signed_apk.read_bytes() != b"signed by us":
+        raise apk_sign.Refused("not by the committed certificate")
+    return "entries"
+
+
+saved = apk_sign.compare, apk_sign.certificate
+apk_sign.compare, apk_sign.certificate = fake_compare, lambda path=None: b"our certificate"
+try:
+    staged_apk = {"veyq-1.87.apk": b"veyq-1.87.apk"}  # the fake registry's layer digest is the sha256 of the file's name
+    got = manifest("android", {"veyq-1.87.apk": b"signed by us"}, staged_apk)
+    if not isinstance(got, dict) or set(got["files"]) != {"veyq-1.87.apk"} \
+            or compared != [("veyq-1.87.apk", "signed by us", b"our certificate")]:
+        failures.append(f"the signed APK is not held to the staged one and the certificate: {got}, {compared}")
+    for what, got, says in (
+        ("another key's APK", manifest("android", {"veyq-1.87.apk": b"signed by someone"}, staged_apk), "not by the committed"),
+        ("an APK without its staged bytes", manifest("android", {"veyq-1.87.apk": b"signed by us"}), "the staged veyq-1.87.apk"),
+        ("an APK held to other staged bytes", manifest("android", {"veyq-1.87.apk": b"signed by us"},
+                                                       {"veyq-1.87.apk": b"rebuilt"}), "not the snapshot's"),
+    ):
+        if not isinstance(got, str) or says not in got:
+            failures.append(f"{what}: {got!r}, expected a refusal that says {says!r}")
+finally:
+    apk_sign.compare, apk_sign.certificate = saved
 
 if not app_family.TAG.match("linux-v1.87") or app_family.TAG.match("v1.87") or app_family.TAG.match("snapshot-1.87"):
     failures.append("an app family's tag is told apart from the server's wrongly")

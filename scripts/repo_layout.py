@@ -54,6 +54,9 @@ DESKTOP_IDENTITY = MOBILE / "desktop-identity.json"
 # The public half of the certificate that signs a released MSIX (ADR 0139 decisions 7 and 12): the tree's pin of the
 # signer, committed by its owner when the certificate is made — never its key. scripts/msix_sign.py signs only as it.
 MSIX_CERTIFICATE = MOBILE_WINDOWS / "veyq.cer"
+# The public half of the release key that signs a released APK (ADR 0164 decisions 2 and 5): the tree's pin of the
+# signer, committed by its owner when the key is made — never the key. scripts/apk_sign.py signs only as it.
+APK_CERTIFICATE = MOBILE_ANDROID / "release-signer.der"
 # The Windows build's central NuGet pins: Microsoft.Windows.SDK.BuildTools, whose signtool signs the release's MSIX.
 WINDOWS_PACKAGES_PROPS = MOBILE_WINDOWS / "Directory.Packages.props"
 # The web client's WebP encoder (ADR 0127): libwebp built by us, in a directory of its own inside the surface that ships it.

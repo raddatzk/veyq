@@ -660,7 +660,7 @@ does ([ADR 0139](https://github.com/raddatzk/veyq/blob/main/docs/decisions/0139-
     every computer that trusts the certificate keeps trusting it until someone removes it from that computer's store.
   - **The step is only as good as the file you trust.** The release lists `veyq.cer` in its signed manifest and gives
     it a signature bundle like a package, so you can check it before you trust it
-    ([Verify it yourself](/security/verify-it-yourself/#the-desktop-apps-packages)) — the release's signing job is
+    ([Verify it yourself](/security/verify-it-yourself/#the-apps-packages)) — the release's signing job is
     built and has not run, and the certificate is not made yet: no release carries any of them.
   - **A package installs while the certificate is valid.** The release's signature carries no timestamp (no
     timestamp authority in the release's path, decision 7), so once the certificate expires Windows refuses to
