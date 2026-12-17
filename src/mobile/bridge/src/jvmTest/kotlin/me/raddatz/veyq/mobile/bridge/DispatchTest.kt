@@ -212,11 +212,14 @@ class DispatchTest {
     private val pictures = MutableStateFlow<Map<String, ByteArray>>(emptyMap())
     private val picturesLoaded = java.util.concurrent.atomic.AtomicInteger()
 
+    /** Completed by the first read of [pictures]: the bridge launches it as the tenant opens, so a test waits for it. */
+    private val picturesRead = kotlinx.coroutines.CompletableDeferred<Unit>()
+
     /** A bridge whose session opens a tenant: no shell, no Pot, the member "u1" and [pictures]. */
     private fun bridgeWithTenant() = Bridge {
         val hidden = Hidden({}, emptySet())
         Composition(SessionModel(Door(), hidden), hidden) { _ ->
-            Tenant(shell = null, pot = null, me = "u1", pictures = pictures, loadPictures = { picturesLoaded.incrementAndGet() })
+            Tenant(shell = null, pot = null, me = "u1", pictures = pictures, loadPictures = { picturesLoaded.incrementAndGet(); picturesRead.complete(Unit) })
         }
     }
 
@@ -262,7 +265,8 @@ class DispatchTest {
     fun aMembersPictureIsAnsweredAsBytesBesideTheJsonAndTheLetterIsRefused() = runBlocking {
         val b = bridgeWithTenant()
         b.signedIn()
-        kotlinx.coroutines.delay(100.milliseconds)
+        // launched as the tenant opens (`Bridge.opened`): awaited, never a fixed wait a slow runner outlasts
+        kotlinx.coroutines.withTimeout(10.seconds) { picturesRead.await() }
         assertEquals(1, picturesLoaded.get(), "the tenant's pictures were not read as it opened")
         assertEquals(Answer.Refused(Answer.Why.NO_PICTURE), b.ask(Call.AvatarPicture("u1")), "a picture before the core held one")
         val gif = "GIF89a".encodeToByteArray() + ByteArray(30) { it.toByte() }
@@ -945,7 +949,15 @@ class DispatchTest {
 
     private fun trashed(id: String, name: String) = me.raddatz.veyq.mobile.session.NodeTrash.Trashed("s", id, null, "FOLDER", name, 1, 1, 1, "2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z", false)
 
-    /** A bridge whose tenant's header, trash and new folder are played over [played]. */
+    /**
+     * The headers' clock: their models run unconfined on it, so the trash's undo window (`TRASH_UNDO_MS`, a `delay` in the
+     * model's scope) is virtual and never closes unless a test advances it. On `Dispatchers.Default` it was 6 s of real
+     * time, which a CI runner's four threads, shared with every earlier test's coroutines, could outlast between the
+     * trash's answer and the undo's call: the undo then restored nothing.
+     */
+    private val headerClock = kotlinx.coroutines.test.TestCoroutineScheduler()
+
+    /** A bridge whose tenant's header, trash and new folder are played over [played]; each header on [headerClock]. */
     private fun bridgeWithHeader(played: Played) = Bridge {
         val hidden = Hidden({}, emptySet())
         Composition(SessionModel(Door(), hidden), hidden) { _ ->
@@ -955,7 +967,7 @@ class DispatchTest {
                     me.raddatz.veyq.mobile.navigation.NodeHeaderModel(node, facts, object : me.raddatz.veyq.mobile.navigation.NodeHeaderModel.Door by played {
                         // the bridge's own closeOpen is what the header calls: the played door records it too
                         override fun closeOpen(ref: NodeAt) { closeOpen(ref); played.closeOpen(ref) }
-                    })
+                    }, kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.test.UnconfinedTestDispatcher(headerClock)))
                 },
                 trash = { _ -> me.raddatz.veyq.mobile.navigation.TrashSheet(played) {} },
                 createFolder = { name, top -> played.folders += if (top) "top:$name" else name; if (name.isBlank()) me.raddatz.veyq.mobile.navigation.NameAnswer.problem(me.raddatz.veyq.mobile.words.Notice(Msg.FOLDER_NAME_EMPTY)) else me.raddatz.veyq.mobile.navigation.NameAnswer.DONE },
@@ -1036,8 +1048,11 @@ class DispatchTest {
         assertTrue(offered.gone)
         assertEquals(listOf(folder), played.closed)
         assertEquals(Answer.Said(null), b.ask(Call.HeaderUndo(id)))
-        val undone = w.until { u -> (u as Update.Header).shown?.takeIf { it.undo == null } }
-        assertTrue(!undone.gone)
+        // read as it stands once answered (a fresh watch delivers the present state first): the model drops the offer
+        // before it restores, so [w]'s first update without it may still say gone
+        val undone = (b.watching(Watched.Header(id)).next() as Update.Header).shown!!
+        assertNull(undone.undo)
+        assertTrue(!undone.gone, "the undone node still gone")
         assertEquals(listOf("f1"), played.restored)
         // nothing to undo any more
         assertEquals(Answer.Said(null), b.ask(Call.HeaderUndo(id)))
