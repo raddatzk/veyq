@@ -57,7 +57,7 @@ the recipe:
   7. **browser** — `tests/e2e/`'s Playwright suite, whole, in the Playwright image the overlay pins, started with
      `docker compose run --rm browser` on the run's own `edge` and `admin` networks — never on the host, so a laptop
      runs what CI runs. The container first trusts the run's Pebble root (and nothing more) in Chromium's NSS db
-     (`tests/e2e/stack/nss_trust_root.py`); the suite reaches the domain through Traefik and the admin console through an
+     (`tests/e2e/stack/nss_trust_root.mjs`); the suite reaches the domain through Traefik and the admin console through an
      in-container loopback tunnel to `admin:8080` (`tests/e2e/src/tunnel.ts`), and everything it may reach is named in
      `stack.json`, which this stage writes. Its exit code is the verdict; the JUnit report's tests and times are
      printed. Preflight refuses a run whose installed `@playwright/test` is not exactly the image's version (the

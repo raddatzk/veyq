@@ -200,7 +200,7 @@ services:
     entrypoint:
       - /bin/sh
       - -c
-      - python3 /repo/tests/e2e/stack/nss_trust_root.py /out/pebble-root.pem "$$HOME/.pki/nssdb" && exec node /repo/tests/e2e/node_modules/@playwright/test/cli.js test "$$@"
+      - node --disable-warning=ExperimentalWarning /repo/tests/e2e/stack/nss_trust_root.mjs /out/pebble-root.pem "$$HOME/.pki/nssdb" && exec node /repo/tests/e2e/node_modules/@playwright/test/cli.js test "$$@"
       - browser
 
   # The release mirror an operator may point the release check at (ADR 0097 decision 1, uc.admin.learn-of-new-releases)
@@ -212,16 +212,17 @@ services:
   # reads — it verifies no signature (a forged list can at worst produce a false notice, ADR 0097 decision 2), so the
   # unsigned files are what a mirror serves it. Plain HTTP on `admin`, the network the app and the mail relay share:
   # the source accepts an `http` address (`ReleaseNoticesHandler`), and the mirror's TLS is not what is under test. A
-  # static file server from the Playwright image this file already pins (`python3 -m http.server`), with the recipe's
-  # x-hardened triple and a non-root uid; it writes nothing.
+  # static file server in the Playwright image this file already pins (`release_mirror.mjs`, in Node: the image carries
+  # no Python from v1.66 on), with the recipe's x-hardened triple and a non-root uid; it writes nothing.
   release-mirror:
     image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     read_only: true
     user: "65532:65532"
-    entrypoint: ["python3", "-u", "-m", "http.server", "8080", "--bind", "0.0.0.0", "--directory", "/srv/mirror"]
+    entrypoint: ["node", "/opt/release_mirror.mjs", "/srv/mirror", "8080"]
     volumes:
+      - ${VEYQ_E2E_REPO:?set by scripts/run_stack_e2e.py}/tests/e2e/stack/release_mirror.mjs:/opt/release_mirror.mjs:ro
       - ${VEYQ_E2E_RELEASE_MIRROR:?set by scripts/run_stack_e2e.py}:/srv/mirror:ro
     networks:
       admin:

@@ -69,9 +69,10 @@ What a green run proves today stops short of what a Server Owner runs:
 
    Rejected: the admin port the recipe publishes on the host's loopback — a container reaches the host's 127.0.0.1
    on Docker Desktop and not on a Linux runner, so a laptop would run another path than CI. **The trust store
-   without `certutil`**: the image carries NSS (Chromium links it) and Python, not NSS's tools, and installing them
+   without `certutil`**: the image carries NSS (Chromium links it) and Node, not NSS's tools, and installing them
    would need the network at run time; so the root is added by calling the NSS functions `certutil -A` calls, through
-   `ctypes`. A Chrome `CACertificates` policy file is not read by Playwright's Chromium.
+   `node:ffi` (`tests/e2e/stack/nss_trust_root.mjs`). It was Python's `ctypes` until the v1.66 image, which carries no
+   Python (2026-12-17). A Chrome `CACertificates` policy file is not read by Playwright's Chromium.
 
 4. **The driver is Playwright, in a workspace package `tests/e2e/`.** TypeScript like both surfaces, Apache-2.0, actively
    maintained, its own `pnpm run check`. It sees src/web/ and src/admin-web/ only as a browser does and imports neither; it
