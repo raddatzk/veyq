@@ -1,0 +1,51 @@
+name: Rerun what got no runner
+
+# When a `Checks` run fails only because GitHub never gave some of its jobs a runner (its hosted macOS arm64 pool,
+# "The job was not acquired by Runner of type hosted even after multiple attempts"), this reruns those jobs, which is
+# what a person did by hand. Anything else red leaves the run alone. scripts/rerun_unacquired.py's docstring says what
+# it decides and why; ADR 0091's amendment of 2026-12-18 says why it exists.
+#
+# Why `workflow_run`: it runs this file and the script as they are on the DEFAULT branch, never a pull request's, so
+# the code that holds the token is what was merged. Nothing of the pull request is checked out or executed here. The
+# script reads the run, its jobs and their annotations from the API, and its only write is GitHub's *re-run failed
+# jobs* on that run.
+#
+# The token is GITHUB_TOKEN with `actions: write` (the rerun), `checks: read` (the annotations) and `contents: read`
+# (where the branch points). A fork's run is never rerun: its head must be a branch of this repository.
+on:
+  workflow_run:
+    workflows:
+      - "Checks"
+    types:
+      - completed
+
+concurrency:
+  group: rerun-unacquired-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  rerun:
+    name: Rerun the jobs GitHub gave no runner
+    if: >-
+      github.event.workflow_run.conclusion == 'failure'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write # re-run the run's failed jobs
+      checks: read # read each job's annotations
+      contents: read # check out the script; read where the run's branch points
+    steps:
+      - name: Check out the script (the default branch, never the pull request)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rerun what got no runner, if that is all that is red
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: python3 scripts/rerun_unacquired.py --repo "$REPO" --run-id "$RUN_ID"
