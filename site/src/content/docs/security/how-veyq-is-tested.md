@@ -224,9 +224,10 @@ Per commit in CI, the longest path — the surface checks, or the image build an
 CodeQL's static analysis (`codeql.yml`), the docs site's build (`site.yml`) and the backend's resolved dependency
 graph, submitted on every push to `main` so Dependabot's alerts reach the transitive Gradle dependencies
 (`dependency-submission.yml`), and that every pull request carries a release note, from which the weekly release
-draft is gathered (`release-note.yml`). Two more are no stage either.
+draft is gathered (`release-note.yml`). Three more are no stage either.
 `flatpak-runtime.yml` keeps a copy of the runtimes the Linux app's Flatpak is built on, which Flathub deletes after
-about ten days. And the pins' updater: a self-hosted Renovate (`renovate.yml`) proposes
+about ten days. `linux-images.yml` keeps the Linux app's two build containers built, so a run pulls them instead of
+installing their packages from Fedora's mirrors each time. And the pins' updater: a self-hosted Renovate (`renovate.yml`) proposes
 every pin's bump on Saturday, and the Renovate follow (`renovate-follow-derive.yml`, `renovate-follow.yml`) writes onto
 its pull request what only the bumped build can write; each such pull request then runs every stage above, like any
 other.

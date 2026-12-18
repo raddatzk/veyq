@@ -2181,7 +2181,8 @@ jobs:
   # The core's Linux tests (inbox #1102), each architecture on its own runner, natively: the binaries
   # `core-test-binaries` linked, run by `run.py test --prebuilt` in the Fedora 44 container a developer runs them in — the
   # wall clock in Europe/Berlin, the DeviceKeys contract over a real Secret Service (gnome-keyring-daemon on a session bus of its
-  # own), the Secret Service probe without a bus and without libsecret. Docker is the runner's. The budget is an
+  # own), the Secret Service probe without a bus and without libsecret. Docker is the runner's; the container's image is
+  # our registry's (linux-images.yml), built here only while there is none for its Containerfile. The budget is an
   # estimate until the first run replaces it (the same binaries' run on Windows took 2.7 min locally).
   kotlin-core-linux:
     name: Kotlin core tests on Linux (${{ matrix.arch }})
@@ -2193,6 +2194,7 @@ jobs:
       - core-test-binaries
     permissions:
       contents: read
+      packages: read # our build of the container's image
     strategy:
       fail-fast: false
       matrix:
@@ -2211,7 +2213,17 @@ jobs:
           name: core-tests-linux-${{ matrix.arch }}
           path: src/mobile
 
+      # Our build images are private (linux-images.yml). A fork's run that may not read them builds from Fedora's mirrors.
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Run the core's Linux tests
+        env:
+          VEYQ_LINUX_IMAGES: ghcr.io/${{ github.repository_owner }}
         run: python3 src/mobile/linux/run.py test --prebuilt
 
   # The core's Windows tests (inbox #1102) on x64 Windows, the binaries `core-test-binaries` linked, run by `run.py test
@@ -2260,7 +2272,7 @@ jobs:
       - app-inputs
     permissions:
       contents: read
-      packages: read # our copy of the runtimes
+      packages: read # our copy of the runtimes, our build of the two images
     strategy:
       fail-fast: false
       matrix:
@@ -2294,7 +2306,8 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
           df -h /
 
-      # Our copy of the runtimes is private (flatpak-runtime.yml). A fork's run that may not read it builds from Flathub.
+      # Our copy of the runtimes is private (flatpak-runtime.yml), as are our build images (linux-images.yml). A fork's run
+      # that may not read them builds from Flathub and from Fedora's mirrors.
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -2310,6 +2323,7 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
           VEYQ_RUNTIME_COPY: ghcr.io/${{ github.repository_owner }}/veyq-flatpak-runtime
+          VEYQ_LINUX_IMAGES: ghcr.io/${{ github.repository_owner }}
         run: python3 src/mobile/linux/run.py flatpak --arch "$ARCH" --prebuilt --smoke
 
       - name: Keep the bundle

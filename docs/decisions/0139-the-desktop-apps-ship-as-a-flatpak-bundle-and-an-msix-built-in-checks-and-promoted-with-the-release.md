@@ -184,6 +184,23 @@ What constrains the choice:
     SDK by commit, the container by digest, crates by `Cargo.lock`, NuGet by its lock files, Gradle by its verification
     metadata — not bytes identical across two builds (an OSTree commit and a ZIP carry times); that is why a release
     carries the tested bytes and never rebuilds (decision 10).
+    - **Amended 2026-12-18: the two Linux containers come built from our registry.** Checks built both images on every
+      run — the development image (`src/mobile/linux/Containerfile`, which `kotlin-core-linux` runs the core's tests in
+      and `flatpak` vendors the crates in) and the builder — from Fedora's mirrors, about 440 packages, and a mirror
+      serving rust at 80 KiB/s timed `kotlin-core-linux` out at its 20 minutes (run 50239004776). Now each image is
+      built from its Containerfile alone (an empty context, so it can read nothing its name does not hash) and kept in
+      our registry as `ghcr.io/<owner>/<local name>:<hash>-<arch>`, `<hash>` the Containerfile's SHA-256:
+      `linux-images.yml` writes a missing one on a push to `main` that touches a Containerfile or `run.py` (and weekly,
+      to make a failed run good), and every `run.py` verb that runs a container pulls its image first, with the jobs'
+      read-only login. Whoever cannot read it — a fork, a developer without a login, `VEYQ_LINUX_IMAGES` set empty —
+      builds it as before, and so does the pull request that changes a Containerfile, whose image is written once it
+      reaches `main`: a pull request writes to no registry (`validate_release_identity.py`). The packages are private
+      for decision 2's reason, now Fedora's binaries. Not the Actions cache (`type=gha`): it was over its 10 GB and
+      evicting, and a Fedora layer of several GB there would evict the Gradle caches sooner. What it gives up: the tag
+      names the recipe, not the bits — `dnf install` takes what the mirrors serve that day, so CI keeps the packages of
+      the day the image was written until its Containerfile changes, where a developer's local build takes today's.
+      Both are test and build environments, never shipped; a Containerfile edit (the `FROM` digest's bump included)
+      renews them.
 
 12. **The desktop packages' identity is defined once, in `src/mobile/desktop-identity.json`**: the Flatpak's application
     id (which is also the Linux app's GApplication id, its D-Bus name and its resource path — a sandbox lets an app own

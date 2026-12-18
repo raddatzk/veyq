@@ -84,6 +84,13 @@ Verbs:
                              `ghcr.io/raddatzk/veyq-flatpak-runtime:<id>-<arch>-<commit>` (VEYQ_RUNTIME_COPY names
                              another repository). Without `--push` the images stay local. CI's `flatpak-runtime.yml`
                              runs it; the package is private, so a pull needs a `docker login` that may read it.
+  images [--arch aarch64|x86_64] [--push]
+                             our build of the two Linux build images (ADR 0139 decision 11, amended 2026-12-18): for
+                             `Containerfile` and `flatpak/Containerfile`, if our registry has none, the image built as
+                             `<registry>/<local name>:<hash>-<arch>` (`ghcr.io/raddatzk/veyq-linux-dev:…`,
+                             `…/veyq-flatpak-builder:…`; VEYQ_LINUX_IMAGES names another registry), `<hash>` the
+                             Containerfile's own. Without `--push` the images stay local. CI's `linux-images.yml` runs
+                             it; the packages are private, as the runtime copy's.
   inputs [--arch aarch64|x86_64]...
                              what `flatpak` builds outside the sandbox, alone (ADR 0139 decision 4): the bridge's release
                              library for each architecture named (default both), the bridge's Rust and the samples its
@@ -102,7 +109,10 @@ and every tenant of the account (each a `*.localhost` name on that port) arrives
 down (a cover, a receipt) goes to the object store's public endpoint, a dev instance's Vite origin: VEYQ_LIVE_STORE
 (e.g. http://veyq.localhost:8081) forwards its port the same way.
 
-Docker must answer `docker build` / `docker run`; the image is `veyq-linux-dev`, rebuilt from its layer cache each run.
+Docker must answer `docker build` / `docker run`; the image is `veyq-linux-dev` (and the Flatpak's builder
+`veyq-flatpak-builder`), each taken from our registry where its Containerfile's image is there and readable (`images`
+above: a `docker login ghcr.io` that may read the package), else rebuilt here from its layer cache, as without a login.
+VEYQ_LINUX_IMAGES= (empty) never asks the registry.
 """
 from __future__ import annotations
 
@@ -157,8 +167,53 @@ def run(*args: str, cwd: Path | None = None) -> None:
     subprocess.run(args, cwd=cwd, check=True)
 
 
+# The two Linux build images (ADR 0139 decision 11, amended 2026-12-18): this directory's, the app's build and run
+# environment, and the Flatpak's builder. Each is built from its Containerfile alone — an empty context, so a COPY or an
+# ADD fails the build instead of reaching files its tag does not hash — which makes the Containerfile's SHA-256 the name
+# of the recipe: our registry keeps one image per recipe and architecture, `<registry>/<local name>:<hash>-<arch>`,
+# written by `images --push` (CI's linux-images.yml) and pulled by every verb that runs one. A pull saves the ~440 packages
+# from Fedora's mirrors each CI run downloaded (a mirror at 80 KiB/s timed a job out, run 50239004776). The packages are
+# private, as the runtime copy's; whoever cannot read them — a fork, a machine with no login, VEYQ_LINUX_IMAGES set
+# empty — builds the image here, as before. The tag names the recipe, not the bits: `dnf install` takes what the mirrors
+# serve that day, so a registry image keeps the packages of the day it was written until its Containerfile changes,
+# where a local build takes today's.
+LINUX_IMAGES = os.environ.get("VEYQ_LINUX_IMAGES", "ghcr.io/raddatzk")
+DOCKER_ARCHES = {"linux/amd64": "x86_64", "linux/arm64": "aarch64"}
+
+
+def prebuilt_ref(containerfile: Path, local: str, docker_platform: str) -> str | None:
+    """Our registry's name for [containerfile]'s image on [docker_platform], tagged [local] here; None with no registry."""
+    if not LINUX_IMAGES:
+        return None
+    recipe = hashlib.sha256(containerfile.read_bytes()).hexdigest()[:16]
+    return f"{LINUX_IMAGES}/{local}:{recipe}-{DOCKER_ARCHES[docker_platform]}"
+
+
+def build_from(containerfile: Path, tags: list[str], docker_platform: str, labels: dict[str, str] | None = None) -> None:
+    """Builds [containerfile] over an empty context; with [labels], as an image for the registry: one platform's
+    manifest, no provenance attestation beside it (as runtime_copy's)."""
+    with tempfile.TemporaryDirectory() as empty:
+        run("docker", "build", "--platform", docker_platform, *(["--provenance=false"] if labels else []),
+            *(a for t in tags for a in ("-t", t)), *(a for k, v in (labels or {}).items() for a in ("--label", f"{k}={v}")),
+            "-f", str(containerfile), empty)
+
+
+def ready_image(containerfile: Path, local: str, docker_platform: str) -> None:
+    """[containerfile]'s image tagged [local]: ours from the registry where there is one to read, else built here."""
+    remote = prebuilt_ref(containerfile, local, docker_platform)
+    if remote:
+        held = subprocess.run(["docker", "image", "inspect", remote], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode == 0
+        if held or subprocess.run(["docker", "pull", "--quiet", "--platform", docker_platform, remote]).returncode == 0:
+            run("docker", "tag", remote, local)
+            print(f"veyq: {local} is {remote}{' (held here)' if held else ''}", flush=True)
+            return
+        print(f"veyq: no {remote} to read: {local} is built here", flush=True)
+    build_from(containerfile, [local], docker_platform)
+
+
 def build_image(docker_platform: str) -> None:
-    run("docker", "build", "--platform", docker_platform, "-t", IMAGE, "-f", str(HERE / "Containerfile"), str(HERE))
+    ready_image(HERE / "Containerfile", IMAGE, docker_platform)
 
 
 def test_modules() -> list[tuple[str, Path]]:
@@ -690,8 +745,33 @@ def in_builder(flatpak_arch: str, script: str, docker_args: list[str], capture: 
 
 
 def build_builder(flatpak_arch: str) -> None:
-    run("docker", "build", "--platform", FLATPAK_ARCHES[flatpak_arch][0], "-t", FLATPAK_BUILDER_TAG, "-f",
-        str(FLATPAK / "Containerfile"), str(FLATPAK))
+    ready_image(FLATPAK / "Containerfile", FLATPAK_BUILDER_TAG, FLATPAK_ARCHES[flatpak_arch][0])
+
+
+def images(flatpak_arch: str, push: bool) -> int:
+    """Writes the build images our registry still lacks for [flatpak_arch] (LINUX_IMAGES above). A tag names its
+    Containerfile, so one that is there is never written again."""
+    docker_platform = FLATPAK_ARCHES[flatpak_arch][0]
+    for containerfile, local in ((HERE / "Containerfile", IMAGE), (FLATPAK / "Containerfile", FLATPAK_BUILDER_TAG)):
+        remote = prebuilt_ref(containerfile, local, docker_platform)
+        if remote is None:
+            sys.exit("VEYQ_LINUX_IMAGES is empty: there is no registry to write")
+        # as runtime_copy asks: `docker manifest inspect` answers "no such manifest" for a registry without TLS
+        seen = subprocess.run(["docker", "buildx", "imagetools", "inspect", remote],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        if not seen.returncode:
+            print(f"veyq: {remote} is there", flush=True)
+            continue
+        why = (seen.stderr.strip().splitlines() or ["no answer"])[-1]
+        print(f"veyq: no {remote} ({why})", flush=True)
+        build_from(containerfile, [remote, local], docker_platform, {
+            "org.opencontainers.image.source": "https://github.com/raddatzk/veyq",
+            "org.opencontainers.image.description":
+                f"{containerfile.relative_to(ROOT)} ({DOCKER_ARCHES[docker_platform]}), veyq's Linux build image"})
+        if push:
+            run("docker", "push", remote)
+        print(f"veyq: {'pushed' if push else 'made'} {remote}", flush=True)
+    return 0
 
 
 def copy_image(flatpak_arch: str, ref: str, commit: str) -> str:
@@ -828,6 +908,9 @@ def main() -> None:
     c = verbs.add_parser("runtime-copy", help="write our copy of the runtimes runtime.pins names, where one is missing")
     c.add_argument("--arch", choices=sorted(FLATPAK_ARCHES), help="default: this host's architecture")
     c.add_argument("--push", action="store_true", help="push the images (a `docker login` that may write)")
+    im = verbs.add_parser("images", help="build the Linux build images our registry lacks (and push them)")
+    im.add_argument("--arch", choices=sorted(FLATPAK_ARCHES), help="default: this host's architecture")
+    im.add_argument("--push", action="store_true", help="push the images (a `docker login` that may write)")
     i = verbs.add_parser("inputs", help="the release libraries and the generated sources, alone (CI's app-inputs)")
     i.add_argument("--arch", choices=sorted(FLATPAK_ARCHES), action="append", help="repeatable; default: both")
     args = parser.parse_args()
@@ -848,6 +931,8 @@ def main() -> None:
                          args.smoke))
     if args.verb == "runtime-copy":
         sys.exit(runtime_copy(args.arch or {"linux/arm64": "aarch64", "linux/amd64": "x86_64"}[arch()[0]], args.push))
+    if args.verb == "images":
+        sys.exit(images(args.arch or DOCKER_ARCHES[arch()[0]], args.push))
     if args.verb == "test":
         sys.exit(test(args.tests, args.prebuilt))
     if args.verb == "test-inputs":
