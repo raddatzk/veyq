@@ -84,6 +84,13 @@ Verbs:
                              `ghcr.io/raddatzk/veyq-flatpak-runtime:<id>-<arch>-<commit>` (VEYQ_RUNTIME_COPY names
                              another repository). Without `--push` the images stay local. CI's `flatpak-runtime.yml`
                              runs it; the package is private, so a pull needs a `docker login` that may read it.
+  runtime-heads --out FILE [--pins FILE]
+                             Flathub's current commit of every ref `runtime.pins` (or `--pins`) names, both
+                             architectures, written to FILE as `<id>/<arch>/<branch> <commit>` lines: `flatpak
+                             remote-info --show-commit` in the image of `flatpak/Containerfile`, unprivileged and without
+                             the volume (it installs nothing). A ref Flathub does not answer for, or a Flathub it cannot
+                             reach, fails it with FILE unwritten. `scripts/flatpak_pin_follow.py follow` runs it and
+                             moves the pins to what it read (ADR 0158 decision 1).
   images [--arch aarch64|x86_64] [--push]
                              our build of the two Linux build images (ADR 0139 decision 11, amended 2026-12-18): for
                              `Containerfile` and `flatpak/Containerfile`, if our registry has none, the image built as
@@ -874,6 +881,52 @@ def runtime_copy(flatpak_arch: str, push: bool) -> int:
     return 0
 
 
+PIN_REF = re.compile(r"[A-Za-z0-9_.-]+/[a-z0-9_]+/[A-Za-z0-9_.-]+")
+
+
+def runtime_heads(pins: Path, out: Path) -> int:
+    """Writes to [out] Flathub's current commit of every ref [pins] names (`<id>/<arch>/<branch> <commit>`, one line
+    each, in the file's order). The answer is `flatpak remote-info --show-commit` over the remote that
+    `flathub.flatpakrepo` adds, whose key verifies the summary the commit is read from. Every ref is asked, both
+    architectures, from one container of this host's: remote-info reads the summary and installs nothing (measured
+    2026-12-17: about two seconds for four refs; `--network none` and an unknown ref each exit 1). Anything short of
+    one 64-hex answer per ref exits 1 with [out] unwritten, so a Flathub that did not answer never reads as "no move"."""
+    refs = []
+    for line in pins.read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            ref = line.split()[0]
+            if not PIN_REF.fullmatch(ref):
+                sys.exit(f"{pins}: `{line}` does not start with `<id>/<arch>/<branch>`")
+            refs.append(ref)
+    if not refs:
+        sys.exit(f"{pins} names no ref")
+    if len(set(refs)) != len(refs):
+        sys.exit(f"{pins} names a ref twice")
+    asks = []
+    for ref in refs:
+        ident, ref_arch, branch = ref.split("/")
+        # `c=$(…)` and not `echo … "$(…)"`: an assignment's failure stops `set -e`, a substitution inside an argument does not
+        asks.append(f"c=$(flatpak remote-info --user --show-commit --arch={ref_arch} flathub {ident}//{branch}); echo {ref} \"$c\"")
+    script = f"set -e; flatpak remote-add --user --if-not-exists flathub {FLATHUB}; " + "; ".join(asks)
+    build_builder({"linux/arm64": "aarch64", "linux/amd64": "x86_64"}[arch()[0]])
+    answer = subprocess.run(["docker", "run", "--rm", "--platform", arch()[0], FLATPAK_BUILDER_TAG, "bash", "-c", script],
+                            stdout=subprocess.PIPE, text=True)
+    if answer.returncode:
+        sys.exit(f"Flathub did not answer for every ref of {pins} (exit {answer.returncode}, above): nothing written")
+    heads = {}
+    for line in answer.stdout.splitlines():
+        ref, _, commit = line.partition(" ")
+        if ref in heads or not re.fullmatch(r"[0-9a-f]{64}", commit):
+            sys.exit(f"Flathub's answer `{line}` is no one 64-hex commit for one ref: nothing written")
+        heads[ref] = commit
+    if list(heads) != refs:
+        sys.exit(f"Flathub answered for {sorted(heads)}, not for {refs}: nothing written")
+    out.write_text("".join(f"{ref} {commit}\n" for ref, commit in heads.items()))
+    for ref, commit in heads.items():
+        print(f"veyq: {ref} is at {commit} on Flathub", flush=True)
+    return 0
+
+
 def arch() -> tuple[str, str]:
     try:
         return ARCHES[platform.machine()]
@@ -908,6 +961,9 @@ def main() -> None:
     c = verbs.add_parser("runtime-copy", help="write our copy of the runtimes runtime.pins names, where one is missing")
     c.add_argument("--arch", choices=sorted(FLATPAK_ARCHES), help="default: this host's architecture")
     c.add_argument("--push", action="store_true", help="push the images (a `docker login` that may write)")
+    h = verbs.add_parser("runtime-heads", help="write Flathub's current commit of every ref runtime.pins names")
+    h.add_argument("--out", type=Path, required=True, help="the file the `<ref> <commit>` lines go to")
+    h.add_argument("--pins", type=Path, default=FLATPAK / "runtime.pins", help="default: flatpak/runtime.pins")
     im = verbs.add_parser("images", help="build the Linux build images our registry lacks (and push them)")
     im.add_argument("--arch", choices=sorted(FLATPAK_ARCHES), help="default: this host's architecture")
     im.add_argument("--push", action="store_true", help="push the images (a `docker login` that may write)")
@@ -931,6 +987,8 @@ def main() -> None:
                          args.smoke))
     if args.verb == "runtime-copy":
         sys.exit(runtime_copy(args.arch or {"linux/arm64": "aarch64", "linux/amd64": "x86_64"}[arch()[0]], args.push))
+    if args.verb == "runtime-heads":
+        sys.exit(runtime_heads(args.pins, args.out))
     if args.verb == "images":
         sys.exit(images(args.arch or DOCKER_ARCHES[arch()[0]], args.push))
     if args.verb == "test":

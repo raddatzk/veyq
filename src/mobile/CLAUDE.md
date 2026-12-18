@@ -757,7 +757,9 @@ A Gradle build of its own, run through its own wrapper.
     against the runtime `linux/flatpak/runtime.pins` names, `appstreamcli validate` and `flatpak-builder-lint` (red on
     anything `lint-exceptions.json` does not name). The runtime, SDK and Rust extension live in the volume
     `veyq-flatpak-<arch>` (about 6 GB), each brought to its pin from our private copy or from Flathub, which keeps a
-    commit for about ten days (`runtime-copy`; a `docker login ghcr.io` that may read the package, for an older pin), flatpak-builder's cache in `veyq-flatpak-state-<arch>-<checkout>` (state and cargo target one per checkout: two worktrees building at once mixed their crates, 2026-11-18); the first run downloads
+    commit for about ten days (`runtime-copy`; a `docker login ghcr.io` that may read the package, for an older pin;
+    `runtime-heads` reads Flathub's current commit of each pinned ref, which `scripts/flatpak_pin_follow.py` moves the
+    pins to every Saturday, ADR 0139 decision 2), flatpak-builder's cache in `veyq-flatpak-state-<arch>-<checkout>` (state and cargo target one per checkout: two worktrees building at once mixed their crates, 2026-11-18); the first run downloads
     them. The app id is `desktop-identity.json`'s, never spelled elsewhere. `--smoke` installs the bundle in that
     container, starts it headless in its sandbox (the runtime's `dbus-run-session` and `gtk4-broadwayd`) until it logs
     `session SignIn`, and uninstalls it with its data; `--prebuilt` takes what `inputs` left in the tree instead of

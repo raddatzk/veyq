@@ -48,8 +48,16 @@ What constrains the choice:
    refused a bundle forged under its true commit (measured 2026-12-16), so the copy carries no signature. The package is
    **private**: public, we would be handing out GNOME's binaries, with what their licences ask of a distributor. So
    whoever cannot read it, a fork or a self-builder, builds a commit older than about ten days only with the pins moved.
-   Rejected: moving the pins every week, which leaves every older commit of ours unbuildable too. A person's machine runs whatever commit of branch 51 Flathub serves — the runtime's
-   ABI is stable within a branch; moving to 52 is a pin bump, done when 51 nears its end of life.
+   Rejected: moving the pins every week *instead of* a copy, which leaves every older commit of ours unbuildable too.
+   **The pins have an updater** (amended 2026-12-17, inbox #1448; ADR 0158 decision 1): every Saturday
+   `flatpak-runtime-follow.yml` reads Flathub's current commit of each pinned ref (`run.py runtime-heads`: `flatpak
+   remote-info --show-commit` in the builder image, from the summary Flathub's key signs), and
+   `scripts/flatpak_pin_follow.py` moves each stale pin and nothing else. What moved is **copied first** — the follow
+   calls `flatpak-runtime.yml` with the pins it read — and then proposed as one pull request by the Renovate App, which a
+   person merges. So a proposed commit is in the copy before Flathub can drop it, however long the merge takes; an
+   unmerged proposal's copies stay, as every copy does. A read that fails or falls short is red and writes nothing.
+   Only the commit moves: a person's machine runs whatever commit of branch 51 Flathub serves — the runtime's
+   ABI is stable within a branch; moving to 52 is a pin bump, done by a person when 51 nears its end of life.
 
 3. **The sandbox gets the least that works.** `--share=network` (the API and the store's URLs); `--socket=wayland`,
    `--socket=fallback-x11`, `--share=ipc`, `--device=dri` (GTK's drawing); `--socket=pulseaudio` (a medium's sound

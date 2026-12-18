@@ -4,7 +4,9 @@
 # pin last: .github/workflows/flatpak-runtime.yml writes it when this file changes on main.
 # validate_build_input_pins.py (check 7) holds the Platform's and the Sdk's branch to the manifest's `runtime-version`
 # and every commit to 64 hex, for both architectures.
-# Read with `flatpak remote-info flathub <id>//<branch> --arch=<arch>` on 2026-12-16; a bump is a new read of the same.
+# Read with `flatpak remote-info --show-commit` (`run.py runtime-heads`) on 2026-12-16. Its updater (ADR 0158 decision 1):
+# scripts/flatpak_pin_follow.py moves each commit to Flathub's current one every Saturday and proposes it
+# (.github/workflows/flatpak-runtime-follow.yml), its copy written first; a new branch is a person's bump.
 # org.flatpak.Builder is not built from: it carries flatpak-builder-lint, the manifest's and the repo's lint, and runs
 # on org.freedesktop.Sdk, which no build uses either.
 org.freedesktop.Sdk/aarch64/26.08 c97f9dacf1dfe6576799ce041ea23d3346a5230338885b0e57f885054582d9c7
