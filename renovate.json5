@@ -385,5 +385,11 @@
       matchPackageNames: ["python"],
       allowedVersions: "/^3\\.13(\\.|-|$)/",
     },
+    {
+      description: "The backend's Kotlin below 2.4.30, the newest CodeQL extracts: on PR #127 (Kotlin 2.5.0) CodeQL's java-kotlin analysis (codeql.yml, codeql-action v4.39.6) failed with 'Kotlin version 2.5.0 is too recent. CodeQL currently supports versions below 2.4.30' (measured 2026-12-17). A bump past it would end the backend's code scanning, so it waits. src/mobile is no CodeQL input and keeps moving. Lifted when a codeql-action release supports the next Kotlin line.",
+      matchFileNames: ["src/backend/**"],
+      matchPackageNames: ["/^org\\.jetbrains\\.kotlin[.:]/"],
+      allowedVersions: "/^2\\.4\\.([0-9]|[12][0-9])(\\.|-|$)/",
+    },
   ],
 }
