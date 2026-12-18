@@ -47,13 +47,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Helm for the `chart` job: the official release tarball, checked against this SHA-256 before it runs — the shape ADR
-# 0057 §6 uses for the OpenAPI generator JAR, and no setup action. Measured 2026-11-22: get.helm.sh's
-# helm-v4.3.2-linux-amd64.tar.gz.sha256sum, the tarball's own hash and the checksum in the GitHub release notes of
-# helm/helm v4.3.2 all agree. publish.yml and release.yml carry the same two lines for their chart packaging;
+# 0057 §6 uses for the OpenAPI generator JAR, and no setup action. Measured 2026-12-18: get.helm.sh's
+# helm-v4.3.3-linux-amd64.tar.gz.sha256sum, the tarball's own hash and the checksum in the GitHub release notes of
+# helm/helm v4.3.3 all agree. publish.yml and release.yml carry the same two lines for their chart packaging;
 # validate_release_identity.py holds every copy equal. Bumping it is part of cutting a release.
 env:
-  HELM_VERSION: v4.3.2
-  HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+  HELM_VERSION: v4.3.3
+  HELM_SHA256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
   # oras for lane L3's `stack-restore`, which reads the backup archive, and for `apps-stage`, which stages the apps'
   # packages: the pin archive.yml writes the archive with (validate_release_identity.py holds every copy equal —
   # archive.yml, this file, publish.yml, release.yml; `pin_follow.py oras` rewrites them all, and the sentence in
