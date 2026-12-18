@@ -462,7 +462,7 @@ class SessionModel<A : Connection, T : Any>(
             val (held, tenant) = connections.current!!
             openTenant(held, tenant)
         } catch (e: Exception) {
-            show(Gate.SignIn(error = words(reasonOf(e)), adding = adding, server = server, email = email, kit = kit, keepsNothing = keepsNothing))
+            show(Gate.SignIn(error = said(e), adding = adding, server = server, email = email, kit = kit, keepsNothing = keepsNothing))
             null
         } finally {
             key?.fill(0)
@@ -651,7 +651,7 @@ class SessionModel<A : Connection, T : Any>(
                 SignInFailure.Reason.DEVICE_NOT_TRUSTED, SignInFailure.Reason.SESSION_ENDED ->
                     Gate.SignIn(error = words(reason), server = record.server, email = record.email)
                 SignInFailure.Reason.DEVICE_AUTH_CANCELLED -> state.copy(working = false, error = null)
-                else -> state.copy(working = false, error = words(reason))
+                else -> state.copy(working = false, error = said(e))
             })
             null
         }
@@ -713,7 +713,7 @@ class SessionModel<A : Connection, T : Any>(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            show(state.copy(working = false, error = words(reasonOf(e)), notice = null))
+            show(state.copy(working = false, error = said(e), notice = null))
         }
     }
 
@@ -896,7 +896,7 @@ class SessionModel<A : Connection, T : Any>(
         } catch (e: Exception) {
             when (val reason = reasonOf(e)) {
                 SignInFailure.Reason.DEVICE_NOT_TRUSTED, SignInFailure.Reason.SESSION_ENDED -> picker(Msg.TV_PIN_GONE)
-                else -> picker(words(reason))
+                else -> picker(said(e))
             }
         }
     }
@@ -929,7 +929,7 @@ class SessionModel<A : Connection, T : Any>(
             val reason = reasonOf(e)
             when (reason) {
                 SignInFailure.Reason.DEVICE_NOT_TRUSTED, SignInFailure.Reason.SESSION_ENDED -> picker(Msg.TV_PIN_GONE)
-                else -> { show(state.copy(working = false, error = words(reason))); null }
+                else -> { show(state.copy(working = false, error = said(e))); null }
             }
         }
     }
@@ -1258,7 +1258,7 @@ class SessionModel<A : Connection, T : Any>(
         openTenant(account, tenant)
     } catch (e: Exception) {
         connections.remove(account)
-        locked(error = words(reasonOf(e)))
+        locked(error = said(e))
     }
 
     /** The unlock for [preferred], else the most recent account this device trusts, else the sign-in. */
@@ -1284,7 +1284,21 @@ class SessionModel<A : Connection, T : Any>(
             return if (host == "localhost" || host.endsWith(".localhost")) "http://$t" else "https://$t"
         }
 
-        /** What a failed sign-in or unlock says. */
+        /**
+         * What a failed sign-in or unlock says: [words] of its reason, or — where the platform kept the app off the local
+         * network the server is on ([SignInFailure.localNetwork]) — that, which the person can change.
+         */
+        fun said(e: Exception): Msg =
+            if ((e as? SignInFailure)?.localNetwork == true) Msg.SIGNIN_ERROR_LOCAL_NETWORK else words(reasonOf(e))
+
+        /**
+         * Whether a sign-in's or an unlock's [error] is the local network the platform withheld: a platform that asks the
+         * person for it (Android 17's `ACCESS_LOCAL_NETWORK`) asks now, and sends the same sign-in or unlock again once it
+         * is allowed. A refusal leaves the error standing.
+         */
+        fun asksLocalNetwork(error: Msg?): Boolean = error == Msg.SIGNIN_ERROR_LOCAL_NETWORK
+
+        /** What a failed sign-in or unlock says, by its reason alone. */
         fun words(reason: SignInFailure.Reason): Msg = when (reason) {
             SignInFailure.Reason.UNREACHABLE -> Msg.SIGNIN_ERROR_UNREACHABLE
             SignInFailure.Reason.INCOMPATIBLE -> Msg.SIGNIN_ERROR_INCOMPATIBLE

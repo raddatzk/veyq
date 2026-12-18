@@ -93,7 +93,15 @@ import kotlinx.serialization.builtins.ListSerializer
 /** A wrong PIN on a TV (ADR 0160 decision 3): the server counted it; [attemptsLeft] remain before the account leaves this TV. */
 class PinRefused(val attemptsLeft: Int) : Exception("PIN refused, $attemptsLeft left")
 
-class SignInFailure(val reason: Reason, detail: String? = null) : Exception(detail ?: reason.name) {
+class SignInFailure(
+    val reason: Reason,
+    detail: String? = null,
+    /**
+     * [Reason.UNREACHABLE] because the platform keeps the app off the local network the server is on (Android 17's
+     * `ACCESS_LOCAL_NETWORK`, [LocalNetwork]): nothing was sent, and the person can allow it.
+     */
+    val localNetwork: Boolean = false,
+) : Exception(detail ?: reason.name) {
     enum class Reason {
         UNREACHABLE, INCOMPATIBLE, CREDENTIALS, SECRET_KEY, NO_TENANT, PROTOCOL,
         /** This device's trust in the account is gone (its wrap not served, its key lost): sign in with the Secret Key. */
@@ -111,6 +119,10 @@ class SignInFailure(val reason: Reason, detail: String? = null) : Exception(deta
 
     companion object {
         internal const val TOO_MANY_REQUESTS = 429
+
+        /** A request that never reached the server: [Reason.UNREACHABLE], marked where the local network was withheld. */
+        internal fun unreachable(e: Throwable): SignInFailure =
+            SignInFailure(Reason.UNREACHABLE, e.message, localNetwork = LocalNetwork.withheld(e))
 
         /** A login step's refusal that is not the password's: [Reason.RATE_LIMITED] on a `429`, else [Reason.PROTOCOL]. */
         internal fun refused(step: String, status: Int): SignInFailure =
@@ -1522,7 +1534,7 @@ class VeyqAccount private constructor(
                 val setup = try {
                     SetupApi(c.base, c.http).getSetupStatus()
                 } catch (e: Exception) {
-                    throw SignInFailure(SignInFailure.Reason.UNREACHABLE, e.message)
+                    throw SignInFailure.unreachable(e)
                 }
                 if (!setup.success) throw SignInFailure(SignInFailure.Reason.UNREACHABLE, "setup ${setup.status}")
                 val status = setup.body()
@@ -1786,7 +1798,9 @@ class VeyqAccount private constructor(
         ): VeyqAccount = try {
             unlockOnDeviceOnline(primitives, record, password, device, client)
         } catch (e: SignInFailure) {
-            if (e.reason != SignInFailure.Reason.UNREACHABLE) throw e
+            // a local network the platform withholds is no missing network: the person can allow it now, so it is said
+            // and asked for, never covered by the kept content (inbox #1441)
+            if (e.reason != SignInFailure.Reason.UNREACHABLE || e.localNetwork) throw e
             unlockOnDeviceOffline(primitives, record, password, device, client) ?: throw e
         }
 
@@ -1898,7 +1912,7 @@ class VeyqAccount private constructor(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        throw SignInFailure(SignInFailure.Reason.UNREACHABLE, e.message)
+                        throw SignInFailure.unreachable(e)
                     }
                     if (r.status in 400..499) throw SignInFailure(SignInFailure.Reason.SESSION_ENDED, "handed token ${r.status}")
                     if (r.status !in 200..299) throw SignInFailure(SignInFailure.Reason.PROTOCOL, "refresh ${r.status}")
@@ -2042,7 +2056,7 @@ class VeyqAccount private constructor(
             val r = try {
                 AccountWrapsApi(base, http).unlockAccountWrapWithPin(wrapId, PinUnlockRequest(b64(verifier)))
             } catch (e: Exception) {
-                throw SignInFailure(SignInFailure.Reason.UNREACHABLE, e.message)
+                throw SignInFailure.unreachable(e)
             }
             return when {
                 r.success -> ShareAnswer.Released(unb64(r.body().pinShare))
@@ -2089,7 +2103,7 @@ class VeyqAccount private constructor(
                 val r = try {
                     TokenApi(c.base, c.http).refreshSession(RefreshRequest(token))
                 } catch (e: Exception) {
-                    throw SignInFailure(SignInFailure.Reason.UNREACHABLE, e.message)
+                    throw SignInFailure.unreachable(e)
                 }
                 if (r.status == SignInFailure.TOO_MANY_REQUESTS) throw SignInFailure.refused("refresh", r.status)
                 if (r.status in 400..499) {
@@ -2145,7 +2159,7 @@ class VeyqAccount private constructor(
         ): VeyqAccount = try {
             resumeOnline(primitives, record, device, client)
         } catch (e: SignInFailure) {
-            if (e.reason != SignInFailure.Reason.UNREACHABLE) throw e
+            if (e.reason != SignInFailure.Reason.UNREACHABLE || e.localNetwork) throw e // as the unlock's
             resumeOffline(primitives, record, device, client) ?: throw e
         }
 
@@ -2171,7 +2185,7 @@ class VeyqAccount private constructor(
                 val r = try {
                     TokenApi(c.base, c.http).refreshSession(RefreshRequest(token))
                 } catch (e: Exception) {
-                    throw SignInFailure(SignInFailure.Reason.UNREACHABLE, e.message)
+                    throw SignInFailure.unreachable(e)
                 }
                 // the rate limit refuses no session: the token, the record and the store stay (inbox #1190)
                 if (r.status == SignInFailure.TOO_MANY_REQUESTS) throw SignInFailure.refused("refresh", r.status)

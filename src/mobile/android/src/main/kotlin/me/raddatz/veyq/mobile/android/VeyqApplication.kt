@@ -11,6 +11,8 @@ class VeyqApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         AppComposition.install()
+        // before any client is made: whether the app may reach the local network is asked of the process's context
+        me.raddatz.veyq.mobile.android.core.LocalNetworkGate.install(this)
         // this install's appearance handed to the system again, so its kept copy and the system's never part (ADR 0162)
         me.raddatz.veyq.mobile.android.core.Appearance.restore(this)
     }
