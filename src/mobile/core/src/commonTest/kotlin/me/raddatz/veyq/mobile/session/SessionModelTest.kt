@@ -43,6 +43,7 @@ class SessionModelTest {
         val records = mutableListOf<TrustedDevice>()
         val accounts = HashMap<String, Acc>() // by server
         val refuse = HashMap<String, SignInFailure.Reason>() // by server, or by record key
+        val fails = HashMap<String, Exception>() // the failure itself, by server, or by record key
         var trustedWith: String? = null
         var offered = setOf(StaySignedIn.PRESENCE, StaySignedIn.LOGIN)
         val declined = HashSet<String>()
@@ -63,6 +64,7 @@ class SessionModelTest {
         override fun trusted() = records.toList()
         private fun by(server: String): Acc {
             servers += server
+            fails[server]?.let { throw it }
             refuse[server]?.let { throw SignInFailure(it) }
             return accounts.getValue(server)
         }
@@ -80,6 +82,7 @@ class SessionModelTest {
         val unlocked = mutableListOf<TrustedDevice>()
         override suspend fun unlockOnDevice(record: TrustedDevice, password: String): Acc {
             unlocked += record
+            fails[record.key]?.let { throw it }
             return refuse[record.key]?.let { throw SignInFailure(it) } ?: by(record.server)
         }
         override suspend fun resume(record: TrustedDevice) = refuse[record.key]?.let { throw SignInFailure(it) } ?: by(record.server)
@@ -226,6 +229,48 @@ class SessionModelTest {
         d.accounts["https://none.example"] = Acc("none.example#u9", emptyList())
         assertNull(m.signIn("none.example", "e", "pw", "sk"))
         assertEquals(Msg.SIGNIN_ERROR_NO_TENANT, (m.current as Gate.SignIn).error)
+    }
+
+    @Test
+    fun a_server_on_the_local_network_the_platform_withholds_says_so_and_asks_for_it_while_unreachable_does_not() = runTest {
+        val d = door()
+        d.accounts["http://veyq.localhost:8080"] = a
+        val m = model(d)
+        m.start()
+        // the platform's client refused the request before sending it: its transport failure carries the core's Withheld
+        val withheld = SignInFailure.unreachable(RuntimeException("io", LocalNetwork.Withheld("veyq.localhost")))
+        assertTrue(withheld.localNetwork)
+        assertEquals(SignInFailure.Reason.UNREACHABLE, withheld.reason)
+        d.fails["http://veyq.localhost:8080"] = withheld
+        assertNull(m.signIn("veyq.localhost:8080", "e", "pw", "sk"))
+        val refused = m.current as Gate.SignIn
+        assertEquals(Gate.SignIn(error = Msg.SIGNIN_ERROR_LOCAL_NETWORK, server = "veyq.localhost:8080", email = "e"), refused)
+        assertTrue(SessionModel.asksLocalNetwork(refused.error))
+        // allowed: the same sign-in sent again goes through
+        d.fails.clear()
+        assertNotNull(m.signIn("veyq.localhost:8080", "e", "pw", "sk"))
+
+        // a server that answers nothing is still said so, and asks nothing
+        m.addServer()
+        d.fails["https://b.example"] = SignInFailure.unreachable(RuntimeException("timeout"))
+        assertNull(m.signIn("b.example", "e", "pw", "sk"))
+        val unreachable = (m.current as Gate.SignIn).error
+        assertEquals(Msg.SIGNIN_ERROR_UNREACHABLE, unreachable)
+        assertFalse(SessionModel.asksLocalNetwork(unreachable))
+    }
+
+    @Test
+    fun an_unlock_of_a_server_on_the_withheld_local_network_says_so() = runTest {
+        val d = door()
+        val r = record("https://a.example", "u1", TrustedDevice.Method.DEVICE)
+        d.records += r
+        val m = model(d)
+        m.start()
+        d.fails[r.key] = SignInFailure.unreachable(LocalNetwork.Withheld("a.example"))
+        assertNull(m.unlock("pw"))
+        assertEquals(Gate.Unlock(r, error = Msg.SIGNIN_ERROR_LOCAL_NETWORK), m.current)
+        d.fails.clear()
+        assertNotNull(m.unlock("pw"))
     }
 
     @Test
