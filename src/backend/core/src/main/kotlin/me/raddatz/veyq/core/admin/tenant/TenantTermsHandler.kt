@@ -1,6 +1,6 @@
 package me.raddatz.veyq.core.admin.tenant
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import me.raddatz.veyq.core.http.FailureStatus
 import me.raddatz.veyq.core.http.Failures
 import me.raddatz.veyq.core.http.HttpFailure
@@ -151,6 +151,6 @@ class TenantTermsHandler(
     }
 
     private companion object {
-        private val MAP_TYPE = object : com.fasterxml.jackson.core.type.TypeReference<Map<String, String>>() {}
+        private val MAP_TYPE = object : tools.jackson.core.type.TypeReference<Map<String, String>>() {}
     }
 }

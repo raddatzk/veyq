@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.crypto
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -22,9 +22,9 @@ class JoinEndorsementTest {
 
     private val vectors: JsonNode = ObjectMapper().readTree(File("../../contracts/crypto/vectors/v1.json"))
     private val e = vectors["join_endorsement"]
-    private val tenantId = e["context"]["tenantId"].asText()
-    private val userId = e["context"]["userId"].asText()
-    private val signerUserId = e["context"]["signerUserId"].asText()
+    private val tenantId = e["context"]["tenantId"].asString()
+    private val userId = e["context"]["userId"].asString()
+    private val signerUserId = e["context"]["signerUserId"].asString()
     private val digest = b64(e["record_digest"])
     private val owner = b64(vectors["invite_key"]["owner"]["bundle"])
     private val signature = b64(e["signature"])
@@ -58,6 +58,6 @@ class JoinEndorsementTest {
         assertFalse(JoinEndorsement.verifies(owner, tenantId, userId, signerUserId, digest, "AAAA"))
     }
 
-    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asText())
+    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asString())
     private fun b64(n: JsonNode): String = Base64.getEncoder().encodeToString(hex(n))
 }

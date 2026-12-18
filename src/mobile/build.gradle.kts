@@ -210,7 +210,7 @@ subprojects {
                         // (sharing's `JsonInclude` is the server's serializer's choice, as a getter annotation)
                         val serverOnly = listOf("@field:", "@jakarta.", "@me.raddatz.veyq.", "@get:com.fasterxml.jackson.annotation.JsonInclude(")
                         val kept = f.readLines().filterNot { line -> serverOnly.any { line.trimStart().startsWith(it) } }
-                        kept.firstOrNull { "jakarta." in it || "fasterxml" in it || Regex("""me\.raddatz\.veyq\.(?!mobile\b)""").containsMatchIn(it) }?.let {
+                        kept.firstOrNull { "jakarta." in it || "fasterxml" in it || "tools.jackson" in it || Regex("""me\.raddatz\.veyq\.(?!mobile\b)""").containsMatchIn(it) }?.let {
                             throw GradleException("${f.name}: a server-side annotation survived the strip: ${it.trim().take(120)}")
                         }
                         f.writeText(kept.joinToString("\n", postfix = "\n"))

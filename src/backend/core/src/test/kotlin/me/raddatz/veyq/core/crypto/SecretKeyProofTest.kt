@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.crypto
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -50,7 +50,7 @@ class SecretKeyProofTest {
         r: JsonNode,
         step: ByteArray = hex(r["key_chain_step_statement"]),
         digest: ByteArray = hex(r["staged_grants_digest"]),
-        stageId: String = r["stage_id"].asText(),
+        stageId: String = r["stage_id"].asString(),
         auth: String = b64(r["auth_public_key"]),
     ) = SecretKeyProof.rotationStatement(
         currentIdentityPublicKey = b64(r["current_identity_public_key"]),
@@ -81,7 +81,7 @@ class SecretKeyProofTest {
     fun theRecoveryStatementIsTheVectorsAndItsSignatureVerifies() {
         val r = v["recovery"]
         val stmt = SecretKeyProof.recoveryStatement(
-            token = r["token_utf8"].asText(),
+            token = r["token_utf8"].asString(),
             authPublicKey = b64(r["auth_public_key"]),
             passwordWrap = wrap(r["password_wrap"]),
         )
@@ -95,7 +95,7 @@ class SecretKeyProofTest {
         val stmt = SecretKeyProof.emailChangeStatement(
             currentAuthPublicKey = b64(c["current_auth_public_key"]),
             authPublicKey = b64(c["auth_public_key"]),
-            email = c["email_utf8"].asText(),
+            email = c["email_utf8"].asString(),
         )
         assertStatementAndSignature(c, stmt)
     }
@@ -114,7 +114,7 @@ class SecretKeyProofTest {
     @Test
     fun everyMissingOrMalformedInputIsARefusalNeverAnException() {
         val r = v["recovery"]
-        val stmt = SecretKeyProof.recoveryStatement(r["token_utf8"].asText(), b64(r["auth_public_key"]), wrap(r["password_wrap"]))
+        val stmt = SecretKeyProof.recoveryStatement(r["token_utf8"].asString(), b64(r["auth_public_key"]), wrap(r["password_wrap"]))
         val sig = b64(r["signature"])
         assertFalse(SecretKeyProof.verify(null, stmt, sig), "an account born before the proof key existed")
         assertFalse(SecretKeyProof.verify(publicKey, null, sig), "a statement that could not be built")
@@ -132,7 +132,7 @@ class SecretKeyProofTest {
 
     private fun wrap(w: JsonNode) = SecretKeyProof.Wrap(b64(w["wrapped_key"]), b64(w["kdf_params"]))
 
-    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asText())
+    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asString())
 
     private fun b64(n: JsonNode): String = Base64.getEncoder().encodeToString(hex(n))
 }

@@ -470,7 +470,7 @@ class SharingStore(
             )
             SELECT CAST(sub.id AS CHAR(36)) FROM sub
             """.trimIndent(),
-        ).setParameter("root", rootNodeId).setParameter("scope", scopeId).resultList.map { it.toString() }
+        ).setParameter("root", rootNodeId).setParameter("scope", scopeId).ofType(Any::class.java).resultList.map { it.toString() }
 
     /** A share row under its lock, refreshed — a copy this transaction already loaded would carry its state from
      *  before the lock. A tombstone included. */

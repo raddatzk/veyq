@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.crypto
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -18,8 +18,8 @@ import java.util.HexFormat
 class RotationStageDigestTest {
 
     private val v: JsonNode = ObjectMapper().readTree(File("../../contracts/crypto/vectors/v1.json"))["rotation_stage"]
-    private val entries = v["entries"].map {
-        RotationStageDigest.Entry(it["scopeId"].asText(), it["epoch"].asLong(), b64(hex(it["wrapped_grant"])))
+    private val entries = v["entries"].values().map {
+        RotationStageDigest.Entry(it["scopeId"].asString(), it["epoch"].asLong(), b64(hex(it["wrapped_grant"])))
     }
 
     @Test
@@ -46,6 +46,6 @@ class RotationStageDigestTest {
         assertNull(RotationStageDigest.of(listOf(entries[0].copy(wrappedGrant = "not base64 !"))), "a ciphertext that is no base64")
     }
 
-    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asText())
+    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asString())
     private fun b64(b: ByteArray): String = Base64.getEncoder().encodeToString(b)
 }

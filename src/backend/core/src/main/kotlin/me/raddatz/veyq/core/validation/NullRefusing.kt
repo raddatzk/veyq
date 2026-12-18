@@ -1,13 +1,12 @@
 package me.raddatz.veyq.core.validation
 
-import com.fasterxml.jackson.core.JsonParser
-import com.fasterxml.jackson.databind.BeanProperty
-import com.fasterxml.jackson.databind.DeserializationContext
-import com.fasterxml.jackson.databind.JavaType
-import com.fasterxml.jackson.databind.JsonDeserializer
-import com.fasterxml.jackson.databind.PropertyName
-import com.fasterxml.jackson.databind.deser.ContextualDeserializer
-import com.fasterxml.jackson.databind.exc.InvalidNullException
+import tools.jackson.core.JsonParser
+import tools.jackson.databind.BeanProperty
+import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.JavaType
+import tools.jackson.databind.PropertyName
+import tools.jackson.databind.ValueDeserializer
+import tools.jackson.databind.exc.InvalidNullException
 
 /**
  * Refuses an explicit JSON `null` for a property whose contract allows none, and leaves an ABSENT one absent. The build
@@ -21,12 +20,12 @@ import com.fasterxml.jackson.databind.exc.InvalidNullException
  * contract's `400 invalid_request` (ADR 0091 decision 9).
  */
 class NullRefusing(
-    private val delegate: JsonDeserializer<Any>? = null,
+    private val delegate: ValueDeserializer<Any>? = null,
     private val name: PropertyName? = null,
     private val type: JavaType? = null,
-) : JsonDeserializer<Any?>(), ContextualDeserializer {
+) : ValueDeserializer<Any?>() {
 
-    override fun createContextual(ctxt: DeserializationContext, property: BeanProperty?): JsonDeserializer<*> {
+    override fun createContextual(ctxt: DeserializationContext, property: BeanProperty?): ValueDeserializer<*> {
         val type = property?.type ?: ctxt.contextualType
         return NullRefusing(ctxt.findContextualValueDeserializer(type, property), property?.fullName, type)
     }

@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.blobstore
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.jboss.logging.Logger
 import java.net.URI
 import java.net.http.HttpClient
@@ -69,7 +69,7 @@ class GarageStoreProvisioner(
         val layout = get("/v2/GetClusterLayout")
         if (layout["roles"]?.isEmpty == false) return
 
-        val nodeId = get("/v2/GetClusterStatus")["nodes"]?.firstOrNull()?.get("id")?.asText()
+        val nodeId = get("/v2/GetClusterStatus")["nodes"]?.firstOrNull()?.get("id")?.asString()
             ?: error("Garage reports no nodes, so there is nothing to assign a layout role to")
         log.infof("provisioning store: assigning a layout role to node %s", nodeId)
         post(
@@ -142,7 +142,7 @@ class GarageStoreProvisioner(
     private fun existingBucketId(): String? {
         val res = send("GET", "/v2/GetBucketInfo?globalAlias=$bucket", null)
         if (res.statusCode() == NOT_FOUND) return null
-        return parse(res, "/v2/GetBucketInfo")["id"]?.asText()
+        return parse(res, "/v2/GetBucketInfo")["id"]?.asString()
     }
 
     /** `1G` / `500M` / a bare byte count — the same spelling `garage layout assign -c` took. */
@@ -189,7 +189,7 @@ class GarageStoreProvisioner(
 
     /** Garage's error `code` (`NoSuchBucket`, `InternalError`), when the body carries one of [ERROR_CODE]'s shape. */
     private fun errorCode(body: String): String? =
-        runCatching { mapper.readTree(body)?.get("code")?.takeIf { it.isTextual }?.asText() }.getOrNull()
+        runCatching { mapper.readTree(body)?.get("code")?.takeIf { it.isString }?.asString() }.getOrNull()
             ?.takeIf { ERROR_CODE.matches(it) }
 
     companion object {

@@ -20,7 +20,7 @@ import me.raddatz.veyq.core.testing.TestFixtures.seedNode
 import me.raddatz.veyq.depot.DepotNodeKinds
 import me.raddatz.veyq.depot.content.DepotBlobRoles
 import io.quarkus.narayana.jta.QuarkusTransaction
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import io.quarkus.test.junit.QuarkusTest
 import io.quarkus.test.junit.TestProfile
 import io.restassured.RestAssured.given
@@ -215,7 +215,7 @@ class ShareFilesSliceTest {
         assertFalse(raw.contains("uploader"), "the guest's listing carries no uploader field: $raw")
         assertFalse(raw.contains(identity), "nor the identity id")
         assertFalse(raw.contains(sealedName), "nor the guest's sealed name: $raw")
-        assertEquals(setOf("nodeId", "fileBlob"), ObjectMapper().readTree(raw)["items"][0].fieldNames().asSequence().toSet())
+        assertEquals(setOf("nodeId", "fileBlob"), ObjectMapper().readTree(raw)["items"][0].propertyNames().asSequence().toSet())
 
         // A member's replace moves it back to the member, whose id never reaches the guest either.
         given().header("Authorization", bearer(t.userId)).contentType(ContentType.JSON)

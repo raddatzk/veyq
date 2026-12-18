@@ -81,6 +81,6 @@ class ScopeKeyReplacedProbeSliceTest {
     private fun tables(name: String): Long = QuarkusTransaction.requiringNew().call {
         (ScopeSuccessionEntity.getEntityManager()
             .createNativeQuery("select count(*) from information_schema.tables where lower(table_name) = :name")
-            .setParameter("name", name).singleResult as Number).toLong()
+            .setParameter("name", name).ofType(Any::class.java).singleResult as Number).toLong()
     }
 }

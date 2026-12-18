@@ -90,6 +90,6 @@ class AppShellStoreOriginSliceTest {
     private companion object {
         /** Long enough for a loaded machine, short of the minutes a hung response would hold the suite. */
         val SHORT: RestAssuredConfig = RestAssuredConfig.config()
-            .httpClient(HttpClientConfig.httpClientConfig().setParam("http.socket.timeout", 15_000))
+            .httpClient(HttpClientConfig.httpClientConfig().readTimeout(java.time.Duration.ofSeconds(15)))
     }
 }

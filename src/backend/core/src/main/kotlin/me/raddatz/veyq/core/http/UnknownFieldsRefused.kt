@@ -1,13 +1,13 @@
 package me.raddatz.veyq.core.http
 
-import com.fasterxml.jackson.core.JsonParser
-import com.fasterxml.jackson.databind.DeserializationContext
-import com.fasterxml.jackson.databind.JsonDeserializer
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.deser.DeserializationProblemHandler
-import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException
-import io.quarkus.jackson.ObjectMapperCustomizer
+import io.quarkus.jackson.JsonMapperBuilderCustomizer
 import jakarta.inject.Singleton
+import tools.jackson.core.JsonParser
+import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.ValueDeserializer
+import tools.jackson.databind.deser.DeserializationProblemHandler
+import tools.jackson.databind.exc.UnrecognizedPropertyException
+import tools.jackson.databind.json.JsonMapper
 
 /**
  * **A request body whose schema says `additionalProperties: false` refuses a field it does not name** — a malformed
@@ -24,14 +24,16 @@ annotation class UnknownFieldsRefused
 
 /** Installs [UnknownFieldsRefused]: Jackson asks a problem handler about every unknown field before it drops one. */
 @Singleton
-class UnknownFieldsRefusedCustomizer : ObjectMapperCustomizer {
-    override fun customize(mapper: ObjectMapper) {
-        mapper.addHandler(Refusal)
+class UnknownFieldsRefusedCustomizer : JsonMapperBuilderCustomizer {
+    override fun customize(builder: JsonMapper.Builder) {
+        builder.addHandler(Refusal)
     }
 
     private object Refusal : DeserializationProblemHandler() {
+        private fun readResolve(): Any = Refusal
+
         override fun handleUnknownProperty(
-            ctxt: DeserializationContext, p: JsonParser, deserializer: JsonDeserializer<*>, beanOrClass: Any?, propertyName: String,
+            ctxt: DeserializationContext, p: JsonParser, deserializer: ValueDeserializer<*>, beanOrClass: Any?, propertyName: String,
         ): Boolean {
             // A bean read through its constructor (every generated model) names its class; one read by setters, itself.
             val type = beanOrClass as? Class<*> ?: beanOrClass?.javaClass ?: return false

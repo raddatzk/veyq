@@ -21,7 +21,7 @@ import java.io.File
  */
 internal object NullRefused {
     private const val PACKAGE = "me.raddatz.veyq.core.validation"
-    const val ANNOTATION = "@field:com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = $PACKAGE.NullRefusing::class)"
+    const val ANNOTATION = "@field:tools.jackson.databind.annotation.JsonDeserialize(using = $PACKAGE.NullRefusing::class)"
     private const val TRIMMING = "$PACKAGE.TrimmingStringDeserializer::class"
     private const val TRIMMING_REFUSING = "$PACKAGE.NullRefusingTrimmingStringDeserializer::class"
 

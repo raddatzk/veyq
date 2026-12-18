@@ -155,7 +155,7 @@ class IdentityPinsStore(private val accounts: AccountStore) {
                 query.setParameter(3 * i + 2, e.pinId)
                 query.setParameter(3 * i + 3, e.entry)
             }
-            query.executeUpdate()
+            query.asStatement().execute()
         }
     }
 

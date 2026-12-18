@@ -122,5 +122,5 @@ class StorageQuota(
     )
 
     private fun sum(sql: String, key: String): Long =
-        (em.createNativeQuery(sql.trimIndent()).setParameter("key", key).singleResult as Number).toLong()
+        (em.createNativeQuery(sql.trimIndent()).setParameter("key", key).ofType(Any::class.java).singleResult as Number).toLong()
 }

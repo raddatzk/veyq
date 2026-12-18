@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.crypto
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -22,13 +22,13 @@ class InviteAcceptProofTest {
     private val k = vectors["invite_key"]
     private val j = vectors["join_record"]
     private val ctx = k["context"]
-    private val tenantId = ctx["tenantId"].asText()
-    private val inviteId = ctx["inviteId"].asText()
+    private val tenantId = ctx["tenantId"].asString()
+    private val inviteId = ctx["inviteId"].asString()
     private val expiresAt = ctx["expiresAt"].asLong()
     private val inviteBundle = b64(k["bundle"])
     private val ownerBundle = b64(k["owner"]["bundle"])
     private val joinerBundle = b64(j["joiner_bundle"])
-    private val userId = j["context"]["userId"].asText()
+    private val userId = j["context"]["userId"].asString()
 
     @Test
     fun theInviteKeyStatementIsTheVectorsAndTheOwnersSignatureVerifies() {
@@ -67,6 +67,6 @@ class InviteAcceptProofTest {
         assertFalse(InviteAcceptProof.digestMatches(ownerBundle, digest))
     }
 
-    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asText())
+    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asString())
     private fun b64(n: JsonNode): String = Base64.getEncoder().encodeToString(hex(n))
 }

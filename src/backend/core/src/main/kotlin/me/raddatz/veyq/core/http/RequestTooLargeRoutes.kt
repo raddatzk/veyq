@@ -1,6 +1,6 @@
 package me.raddatz.veyq.core.http
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import io.quarkus.runtime.configuration.MemorySize
 import io.quarkus.vertx.http.runtime.RouteConstants
 import io.vertx.core.http.HttpHeaders

@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.moderation.statement
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -18,16 +18,16 @@ class StatementTemplateConformanceTest {
 
     private val file: JsonNode = ObjectMapper().readTree(File("../../contracts/moderation/statement-of-reasons.json"))
 
-    private fun texts(n: JsonNode) = Texts(n.path("en").asText(), n.path("de").asText())
+    private fun texts(n: JsonNode) = Texts(n.path("en").asString(), n.path("de").asString())
 
     @Test
     fun everyTextEqualsTheContract() {
-        assertEquals(file.path("measures").fieldNames().asSequence().toList(), StatementTemplate.MEASURES.keys.toList())
+        assertEquals(file.path("measures").propertyNames().asSequence().toList(), StatementTemplate.MEASURES.keys.toList())
         fun measureEquals(v: JsonNode, pinned: MeasureTexts, at: String) {
-            assertEquals(Texts(v.path("en").path("measure").asText(), v.path("de").path("measure").asText()), pinned.measure, at)
-            assertEquals(Texts(v.path("en").path("reach").asText(), v.path("de").path("reach").asText()), pinned.reach, at)
+            assertEquals(Texts(v.path("en").path("measure").asString(), v.path("de").path("measure").asString()), pinned.measure, at)
+            assertEquals(Texts(v.path("en").path("reach").asString(), v.path("de").path("reach").asString()), pinned.reach, at)
             // A measure's words per relation (inbox #821): the same roles in the same order, each worded as the file words it.
-            assertEquals(v.path("byRole").fieldNames().asSequence().toList(), pinned.byRole.keys.toList(), "$at.byRole")
+            assertEquals(v.path("byRole").propertyNames().asSequence().toList(), pinned.byRole.keys.toList(), "$at.byRole")
             v.path("byRole").properties().forEach { (role, w) ->
                 assertTrue(role in StatementTemplate.ROLES, "$at.byRole.$role names a role the template knows")
                 measureEquals(w, pinned.byRole.getValue(role), "$at.byRole.$role")
@@ -35,14 +35,14 @@ class StatementTemplateConformanceTest {
         }
         file.path("measures").properties().forEach { (k, v) -> measureEquals(v, StatementTemplate.MEASURES.getValue(k), k) }
         for ((key, pinned) in listOf("roles" to StatementTemplate.ROLES, "basis" to StatementTemplate.BASIS, "grounds" to StatementTemplate.GROUNDS)) {
-            assertEquals(file.path(key).fieldNames().asSequence().toList(), pinned.keys.toList(), key)
+            assertEquals(file.path(key).propertyNames().asSequence().toList(), pinned.keys.toList(), key)
             file.path(key).properties().forEach { (k, v) -> assertEquals(texts(v), pinned.getValue(k), "$key.$k") }
         }
         assertEquals(texts(file.path("rolesJoiner")), StatementTemplate.ROLES_JOINER)
         assertEquals(texts(file.path("gap")), StatementTemplate.GAP)
-        fun passages(n: JsonNode) = n.map {
+        fun passages(n: JsonNode) = n.values().map {
             assertFalse(it.has("full"), "one form: no passage is marked full (${it.path("id")})")
-            Passage(it.path("id").asText(), it.path("when").takeIf { w -> !w.isMissingNode }?.asText(), texts(it))
+            Passage(it.path("id").asString(), it.path("when").takeIf { w -> !w.isMissingNode }?.asString(), texts(it))
         }
         assertEquals(passages(file.path("passages")), StatementTemplate.PASSAGES)
         assertEquals(passages(file.path("reporterDecision").path("passages")), StatementTemplate.REPORTER_DECISION)

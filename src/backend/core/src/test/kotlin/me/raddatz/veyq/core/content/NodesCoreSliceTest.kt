@@ -90,7 +90,7 @@ class NodesCoreSliceTest {
                 "INSERT INTO veyq_node (id, scope_id, parent_id, kind, encrypted_name, slug_token, order_index, created_at, " +
                     "name_editor_user_id$keyColumn) " +
                     "VALUES ('$id', '$scopeId', '$scopeId', 'FOLDER', 'bg==', '$id', 0, CURRENT_TIMESTAMP, '${FIXTURE_EDITOR.userId}'$keyValue)",
-            ).executeUpdate()
+            ).asStatement().execute()
         }
         assertThrows(Exception::class.java) { insert(withKey = false) }
         insert(withKey = true)

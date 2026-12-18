@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.crypto
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -32,8 +32,8 @@ class ModerationProofTest {
     fun theProofAnswersForNoOtherChallengeOperationCaseOrKey() {
         val c = v["with_case"]
         val sig = hex(c["signature"])
-        val op = c["operationId"].asText()
-        val case = c["caseId"].asText()
+        val op = c["operationId"].asString()
+        val case = c["caseId"].asString()
         val otherChallenge = challenge.copyOf().also { it[31] = (it[31].toInt() xor 1).toByte() }
         assertFalse(ModerationProof.verify(signPublic, ModerationProof.statement(otherChallenge, op, case), sig))
         assertFalse(ModerationProof.verify(signPublic, ModerationProof.statement(challenge, op + "X", case), sig))
@@ -55,11 +55,11 @@ class ModerationProofTest {
     }
 
     private fun assertCase(c: JsonNode) {
-        val caseId = c["caseId"].takeUnless { it.isNull }?.asText()
-        val stmt = ModerationProof.statement(challenge, c["operationId"].asText(), caseId)
+        val caseId = c["caseId"].takeUnless { it.isNull }?.asString()
+        val stmt = ModerationProof.statement(challenge, c["operationId"].asString(), caseId)
         assertArrayEquals(hex(c["statement"]), stmt)
         assertTrue(ModerationProof.verify(signPublic, stmt, hex(c["signature"])))
     }
 
-    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asText())
+    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asString())
 }

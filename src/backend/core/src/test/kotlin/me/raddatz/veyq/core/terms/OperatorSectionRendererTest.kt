@@ -1,6 +1,6 @@
 package me.raddatz.veyq.core.terms
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -62,8 +62,8 @@ class OperatorSectionRendererTest {
         }
         assertTrue(t.en.contains("The statement also names the facts found"), "the statement's further content")
         // A file that brings a variant marker back is refused at load, so no second form can creep in unrendered.
-        val withPart = ObjectMapper().readTree(file).deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>()
-        (withPart.get("passages").get(0) as com.fasterxml.jackson.databind.node.ObjectNode).put("part", "full")
+        val withPart = (ObjectMapper().readTree(file).deepCopy() as tools.jackson.databind.node.ObjectNode)
+        (withPart.get("passages").get(0) as tools.jackson.databind.node.ObjectNode).put("part", "full")
         assertThrows<IllegalArgumentException> { OperatorSectionText.parse(withPart) }
     }
 
@@ -99,8 +99,8 @@ class OperatorSectionRendererTest {
     fun theSectionCarriesNoRightToObjectOfItsOwnAnyMore() {
         // A `separate` passage was the record's right to object; it moved with the record (Q27). A file that brings one
         // back is refused at load, so the section cannot carry a second, drifting copy of the notice's.
-        val withSeparate = ObjectMapper().readTree(file).deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>()
-        (withSeparate.get("passages").get(0) as com.fasterxml.jackson.databind.node.ObjectNode).put("separate", true)
+        val withSeparate = (ObjectMapper().readTree(file).deepCopy() as tools.jackson.databind.node.ObjectNode)
+        (withSeparate.get("passages").get(0) as tools.jackson.databind.node.ObjectNode).put("separate", true)
         assertThrows<IllegalArgumentException> { OperatorSectionText.parse(withSeparate) }
         assertEquals(1, text.revision, "the first release ships the section at revision 1; a release that changes its text moves it")
     }

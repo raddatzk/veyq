@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.moderation.hold
 
-import com.fasterxml.jackson.core.type.TypeReference
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.core.type.TypeReference
+import tools.jackson.databind.ObjectMapper
 import io.quarkus.arc.All
 import jakarta.enterprise.context.ApplicationScoped
 import java.time.Instant

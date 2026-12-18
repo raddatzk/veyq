@@ -1,6 +1,6 @@
 package me.raddatz.veyq.core.tasks
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.yaml.snakeyaml.Yaml
@@ -17,7 +17,7 @@ class CapabilityTagRegistryTest {
     fun grantDeliveryTagMatchesTheRegistry() {
         val registry = File("../../contracts/tasks/tags/v1.json")
         val root = ObjectMapper().readTree(registry)
-        val fromRegistry = root.path("tags").path("grant-delivery").path("tag").asText()
+        val fromRegistry = root.path("tags").path("grant-delivery").path("tag").asString()
         assertEquals(fromRegistry, CapabilityTags.GRANT_DELIVERY, "shipped tag drifted from the registry")
     }
 
@@ -25,7 +25,7 @@ class CapabilityTagRegistryTest {
     fun scopeRotationTagMatchesTheRegistry() {
         val registry = File("../../contracts/tasks/tags/v1.json")
         val root = ObjectMapper().readTree(registry)
-        val fromRegistry = root.path("tags").path("scope-rotation").path("tag").asText()
+        val fromRegistry = root.path("tags").path("scope-rotation").path("tag").asString()
         assertEquals(fromRegistry, CapabilityTags.SCOPE_ROTATION, "shipped tag drifted from the registry")
     }
 
@@ -39,8 +39,8 @@ class CapabilityTagRegistryTest {
     fun theServerOriginatedTagsAreTheContractsAndTheFrontDoorsAlike() {
         val registry = ObjectMapper().readTree(File("../../contracts/tasks/tags/v1.json")).path("tags")
         val fromRegistry = registry.properties().asSequence()
-            .filter { (_, tag) -> tag.path("originator").asText().startsWith("server-") }
-            .map { (_, tag) -> tag.path("tag").asText() }
+            .filter { (_, tag) -> tag.path("originator").asString().startsWith("server-") }
+            .map { (_, tag) -> tag.path("tag").asString() }
             .toSet()
         @Suppress("UNCHECKED_CAST")
         val schemas = (Yaml().load<Map<String, Any?>>(File("../../contracts/api/tasks.openapi.yaml").readText())["components"] as Map<String, Any?>)["schemas"] as Map<String, Any?>

@@ -1,9 +1,9 @@
 package me.raddatz.veyq.core.http
 
-import com.fasterxml.jackson.core.JsonParser
-import com.fasterxml.jackson.core.JsonToken
-import com.fasterxml.jackson.databind.DeserializationContext
-import com.fasterxml.jackson.databind.deser.std.StdScalarDeserializer
+import tools.jackson.core.JsonParser
+import tools.jackson.core.JsonToken
+import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.deser.std.StdScalarDeserializer
 import java.util.UUID
 
 /**
@@ -31,8 +31,8 @@ object StorableUuid {
         private fun readResolve(): Any = Deserializer
 
         override fun deserialize(p: JsonParser, ctxt: DeserializationContext): UUID {
-            if (p.currentToken != JsonToken.VALUE_STRING) return ctxt.handleUnexpectedToken(UUID::class.java, p) as UUID
-            val text = p.text
+            if (p.currentToken() != JsonToken.VALUE_STRING) return ctxt.handleUnexpectedToken(UUID::class.java, p) as UUID
+            val text = p.string
             return parse(text) ?: ctxt.handleWeirdStringValue(UUID::class.java, text, "not a UUID an id column can hold") as UUID
         }
     }

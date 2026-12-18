@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.crypto
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -21,7 +21,7 @@ class AuthAttestationTest {
     private val a: JsonNode =
         ObjectMapper().readTree(File("../../contracts/crypto/vectors/v1.json"))["auth_attestation"]["change_email"]
 
-    private fun build(userId: String = a["user_id"].asText(), email: String = a["email_utf8"].asText()) =
+    private fun build(userId: String = a["user_id"].asString(), email: String = a["email_utf8"].asString()) =
         AuthAttestation.emailChangeStatement(userId, email, b64(a["auth_public_key"]))
 
     @Test
@@ -36,7 +36,7 @@ class AuthAttestationTest {
         val pub = b64(a["current_auth_public_key"])
         assertFalse(AuthAttestation.verify(pub, build(userId = "c0ffee00-0000-4000-8000-0000000000ab"), sig))
         assertFalse(AuthAttestation.verify(pub, build(email = "other@example.com"), sig))
-        val otherKey = AuthAttestation.emailChangeStatement(a["user_id"].asText(), a["email_utf8"].asText(), "QUFB")
+        val otherKey = AuthAttestation.emailChangeStatement(a["user_id"].asString(), a["email_utf8"].asString(), "QUFB")
         assertFalse(AuthAttestation.verify(pub, otherKey, sig))
         // Not the password change's attestation (the new key's raw bytes alone).
         assertFalse(AuthAttestation.verify(pub, hex(a["auth_public_key"]), sig))
@@ -56,18 +56,18 @@ class AuthAttestationTest {
 
     @Test
     fun theErasureStatementIsTheVectorsAndBindsTheAccountAndTheChallenge() {
-        val statement = AuthAttestation.eraseAccountStatement(e["user_id"].asText(), e["nonce_b64"].asText())
+        val statement = AuthAttestation.eraseAccountStatement(e["user_id"].asString(), e["nonce_b64"].asString())
         assertArrayEquals(hex(e["statement"]), statement)
         val sig = b64(e["signature"])
         val pub = b64(e["auth_public_key"])
         assertTrue(AuthAttestation.verify(pub, statement, sig))
         // Control: another account, or another challenge, is no proof.
-        assertFalse(AuthAttestation.verify(pub, AuthAttestation.eraseAccountStatement("c0ffee00-0000-4000-8000-0000000000ab", e["nonce_b64"].asText()), sig))
-        assertFalse(AuthAttestation.verify(pub, AuthAttestation.eraseAccountStatement(e["user_id"].asText(), "AAAA"), sig))
-        assertNull(AuthAttestation.eraseAccountStatement(e["user_id"].asText(), "not base64 !"))
+        assertFalse(AuthAttestation.verify(pub, AuthAttestation.eraseAccountStatement("c0ffee00-0000-4000-8000-0000000000ab", e["nonce_b64"].asString()), sig))
+        assertFalse(AuthAttestation.verify(pub, AuthAttestation.eraseAccountStatement(e["user_id"].asString(), "AAAA"), sig))
+        assertNull(AuthAttestation.eraseAccountStatement(e["user_id"].asString(), "not base64 !"))
     }
 
-    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asText())
+    private fun hex(n: JsonNode): ByteArray = HexFormat.of().parseHex(n.asString())
 
     private fun b64(n: JsonNode): String = Base64.getEncoder().encodeToString(hex(n))
 }

@@ -1,7 +1,7 @@
 package me.raddatz.veyq.core.admin.instance
 
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import org.jboss.logging.Logger
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -54,7 +54,7 @@ sealed class ReleaseFeed(protected val http: BoundedGet) {
         val doc = http.json(body, "manifest of $tag")
         if (!doc.isObject) throw ReleaseSourceException("the manifest of $tag is not an object")
         val release = doc.get("release")
-        if (release == null || !release.isTextual || "v${release.asText()}" != tag) {
+        if (release == null || !release.isString || "v${release.asString()}" != tag) {
             throw ReleaseSourceException("the manifest of $tag names another release")
         }
         val unscheduled = doc.get("unscheduled")
@@ -126,7 +126,7 @@ sealed class ReleaseFeed(protected val http: BoundedGet) {
             val draft = entry.get("draft")?.takeIf { it.isBoolean }?.booleanValue() ?: false
             val prerelease = entry.get("prerelease")?.takeIf { it.isBoolean }?.booleanValue()
                 ?: throw ReleaseSourceException("the GitHub release $tag has no boolean `prerelease`")
-            val published = entry.get("published_at")?.takeIf { it.isTextual }?.asText()
+            val published = entry.get("published_at")?.takeIf { it.isString }?.asString()
             if (draft || published == null) return null
             val date = try {
                 Instant.parse(published).atZone(ZoneOffset.UTC).toLocalDate()
@@ -160,7 +160,7 @@ sealed class ReleaseFeed(protected val http: BoundedGet) {
     }
 
     protected fun JsonNode.text(field: String): String =
-        get(field)?.takeIf { it.isTextual }?.asText() ?: throw ReleaseSourceException("a listed release has no string `$field`")
+        get(field)?.takeIf { it.isString }?.asString() ?: throw ReleaseSourceException("a listed release has no string `$field`")
 
     protected fun day(text: String, tag: String): LocalDate = try {
         LocalDate.parse(text)

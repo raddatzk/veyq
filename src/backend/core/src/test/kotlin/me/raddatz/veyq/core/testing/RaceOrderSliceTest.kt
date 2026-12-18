@@ -33,7 +33,7 @@ class RaceOrderSliceTest {
             em.createNativeQuery(
                 "CREATE TABLE IF NOT EXISTS race_order_probe (id VARCHAR(36) NOT NULL PRIMARY KEY, " +
                     "k VARCHAR(64) NOT NULL, v INT NOT NULL, CONSTRAINT uq_race_order_probe_k UNIQUE (k))",
-            ).executeUpdate()
+            ).asStatement().execute()
         }
     }
 
@@ -117,21 +117,21 @@ class RaceOrderSliceTest {
 
     private fun insertHere(id: String, key: String) {
         em.createNativeQuery("INSERT INTO race_order_probe (id, k, v) VALUES (?1, ?2, 0)")
-            .setParameter(1, id).setParameter(2, key).executeUpdate()
+            .setParameter(1, id).setParameter(2, key).asStatement().execute()
     }
 
     private fun bumpHere(id: String) {
-        em.createNativeQuery("UPDATE race_order_probe SET v = v + 1 WHERE id = ?1").setParameter(1, id).executeUpdate()
+        em.createNativeQuery("UPDATE race_order_probe SET v = v + 1 WHERE id = ?1").setParameter(1, id).asStatement().execute()
     }
 
     private fun bump(id: String) = QuarkusTransaction.requiringNew().run { bumpHere(id) }
 
     private fun value(id: String): Int = QuarkusTransaction.requiringNew().call {
-        (em.createNativeQuery("SELECT v FROM race_order_probe WHERE id = ?1").setParameter(1, id).singleResult as Number).toInt()
+        (em.createNativeQuery("SELECT v FROM race_order_probe WHERE id = ?1").setParameter(1, id).ofType(Any::class.java).singleResult as Number).toInt()
     }
 
     private fun count(key: String): Int = QuarkusTransaction.requiringNew().call {
-        (em.createNativeQuery("SELECT COUNT(*) FROM race_order_probe WHERE k = ?1").setParameter(1, key).singleResult as Number).toInt()
+        (em.createNativeQuery("SELECT COUNT(*) FROM race_order_probe WHERE k = ?1").setParameter(1, key).ofType(Any::class.java).singleResult as Number).toInt()
     }
 
     /** Wait until the held change is committed — a fresh transaction sees it — so what follows overlaps nothing. */

@@ -1,6 +1,6 @@
 package me.raddatz.veyq.core.terms
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 import me.raddatz.veyq.core.account.email.EmailChangeMailer
 import me.raddatz.veyq.core.account.email.EmailConfirmationMailer
 import me.raddatz.veyq.core.account.erasure.AccountErasureMail
@@ -274,19 +274,19 @@ class PrivacyNoticeRendererTest {
 
     @Test
     fun theFileIsRefusedWithoutALabelPerKindOrWithTheDescriptionOutsideOther() {
-        fun root() = ObjectMapper().readTree(file).deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>()
-        fun kinds(r: com.fasterxml.jackson.databind.node.ObjectNode) = r.get("recipientKinds") as com.fasterxml.jackson.databind.node.ObjectNode
+        fun root() = (ObjectMapper().readTree(file).deepCopy() as tools.jackson.databind.node.ObjectNode)
+        fun kinds(r: tools.jackson.databind.node.ObjectNode) = r.get("recipientKinds") as tools.jackson.databind.node.ObjectNode
         PrivacyNoticeText.parse(root()) // control: the shipped file parses
 
         assertThrows<IllegalArgumentException> { PrivacyNoticeText.parse(root().also { kinds(it).remove("BACKUP") }) }
         assertThrows<IllegalArgumentException> {
-            PrivacyNoticeText.parse(root().also { kinds(it).set<com.fasterxml.jackson.databind.JsonNode>("FAX", kinds(it).get("HOSTING")) })
+            PrivacyNoticeText.parse(root().also { kinds(it).set("FAX", kinds(it).get("HOSTING")) })
         }
         assertThrows<IllegalArgumentException> {
-            PrivacyNoticeText.parse(root().also { (kinds(it).get("HOSTING") as com.fasterxml.jackson.databind.node.ObjectNode).put("de", "{description}") })
+            PrivacyNoticeText.parse(root().also { (kinds(it).get("HOSTING") as tools.jackson.databind.node.ObjectNode).put("de", "{description}") })
         }
         assertThrows<IllegalArgumentException> {
-            PrivacyNoticeText.parse(root().also { (kinds(it).get("OTHER") as com.fasterxml.jackson.databind.node.ObjectNode).put("en", "other") })
+            PrivacyNoticeText.parse(root().also { (kinds(it).get("OTHER") as tools.jackson.databind.node.ObjectNode).put("en", "other") })
         }
     }
 
@@ -339,10 +339,10 @@ class PrivacyNoticeRendererTest {
 
     @Test
     fun theFileIsRefusedWithAPassageIdThatIsNoAnchorOrTwiceTheSame() {
-        val root = ObjectMapper().readTree(file).deepCopy<com.fasterxml.jackson.databind.node.ObjectNode>()
-        (root.get("passages").get(1) as com.fasterxml.jackson.databind.node.ObjectNode).put("id", "about-this-notice")
+        val root = (ObjectMapper().readTree(file).deepCopy() as tools.jackson.databind.node.ObjectNode)
+        (root.get("passages").get(1) as tools.jackson.databind.node.ObjectNode).put("id", "about-this-notice")
         assertThrows<IllegalArgumentException> { PrivacyNoticeText.parse(root) }
-        (root.get("passages").get(1) as com.fasterxml.jackson.databind.node.ObjectNode).put("id", "Not An Anchor")
+        (root.get("passages").get(1) as tools.jackson.databind.node.ObjectNode).put("id", "Not An Anchor")
         assertThrows<IllegalArgumentException> { PrivacyNoticeText.parse(root) }
     }
 }

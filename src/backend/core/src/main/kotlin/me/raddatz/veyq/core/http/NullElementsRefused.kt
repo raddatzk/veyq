@@ -2,9 +2,9 @@ package me.raddatz.veyq.core.http
 
 import com.fasterxml.jackson.annotation.JsonSetter
 import com.fasterxml.jackson.annotation.Nulls
-import com.fasterxml.jackson.databind.ObjectMapper
-import io.quarkus.jackson.ObjectMapperCustomizer
+import io.quarkus.jackson.JsonMapperBuilderCustomizer
 import jakarta.inject.Singleton
+import tools.jackson.databind.json.JsonMapper
 
 /**
  * **A `null` element in a list is a malformed request** — refused while Jackson binds it, as
@@ -21,8 +21,8 @@ import jakarta.inject.Singleton
  * too — which is the same rule: none of them declares a null element either.
  */
 @Singleton
-class NullElementsRefused : ObjectMapperCustomizer {
-    override fun customize(mapper: ObjectMapper) {
-        mapper.setDefaultSetterInfo(JsonSetter.Value.forContentNulls(Nulls.FAIL))
+class NullElementsRefused : JsonMapperBuilderCustomizer {
+    override fun customize(builder: JsonMapper.Builder) {
+        builder.changeDefaultNullHandling { JsonSetter.Value.forContentNulls(Nulls.FAIL) }
     }
 }
