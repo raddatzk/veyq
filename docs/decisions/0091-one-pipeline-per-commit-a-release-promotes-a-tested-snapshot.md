@@ -76,6 +76,28 @@ Three structural costs sat on top of what a run took:
    gate job (`green`) needs every other job of the file, and a publish needs that run's gate. The stack lanes need the
    build. The surface checks run once. The guard gaps are not in it (decision 4), and `trust-chain.yml` stays
    separate and unfiltered, because a docs-only push is validated there and nowhere else.
+   - **Amended 2026-12-18 (owner): a pull request runs the native apps' jobs only when its change reaches them, and a
+     newer push cancels its run.** Measured 2026-12-16/17: 91 Checks runs of pull requests in two days, each holding
+     three macOS arm64 runners, a Windows one and an Android emulator, while GitHub announced a macOS arm64 shortage —
+     jobs waited up to three hours and were dropped unrun ("not acquired by Runner … after multiple attempts"), so
+     `Pipeline green` failed on pull requests that changed none of what those jobs test. Two changes, a pull request's
+     run alone, since it stages nothing:
+     - `changes` (`scripts/pr_scope.py`) reads the merge commit's diff and says whether a path can reach the apps. The
+       native apps' jobs need it and run on `apps == 'true'`; on a push it answers `true` without reading anything.
+       The rule is a **deny-list**: a path reaches the apps unless it lies in a place the script names as unread by
+       them (the backend, the admin console, the operator tools, the deployment, the docs, the site, the workspace's
+       lockfile, Renovate's config, …), so an unknown path runs them. `green` accepts each such job by lane L3's two
+       terms — `success` unless the event is a pull request, `success` or `skipped` — so a push, which a snapshot is
+       made from, still requires every one of them; `validate_release_identity.py` accepts those terms for any stage.
+       The cost: a place the list names as unread that `src/mobile` starts to read lets a pull request through
+       untested on the apps, and `main`'s push run, which skips nothing, shows it after the merge.
+     - `concurrency.cancel-in-progress` is `${{ github.event_name == 'pull_request' }}`: a run superseded by a newer
+       push to the branch is cancelled (a Renovate branch is pushed twice, by Renovate and then by its follow). A push
+       run is still never cancelled.
+
+     This reverses the 2026-12-17 rejection of a skip inside `checks.yml` below for the apps alone: the scarce runners
+     are where the cost is, so the condition lives on their jobs only; the backend, web and stack stages still run on
+     every pull request.
    - **Amended 2026-12-17 (owner): the gate is required, so a pull request runs the pipeline unfiltered.** `main`'s
      ruleset requires two checks, both bound to GitHub Actions so that no other app or commit status can stand in for
      them: `Pipeline green` (the `green` job, which needs every other job of the file, so it is the pipeline's one
