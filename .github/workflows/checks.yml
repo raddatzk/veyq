@@ -4,7 +4,8 @@ name: Checks
 # run, the API fuzzing and the image build start together, the stack lanes wait for the build, and `green` waits for
 # every stage. Every pull request and every push to `main` or `release/<major>.x` runs it, and it publishes nothing:
 #   - a pull request (an updater's included) builds and tests the images and keeps them in the runner — no job of a
-#     pull request's run holds a write permission (`build-local` builds there, `build` only on a push);
+#     pull request's run holds a write permission (`build-local` builds there, `build` only on a push). It runs the
+#     native apps' jobs only when its change can reach them (`changes`, ADR 0091 decision 2 amended 2026-12-18);
 #   - a push to `main` or `release/<major>.x` also STAGES them: the `version` job's `kind` is `stage`, `build` pushes the
 #     per-arch `build-<sha>-<arch>` staging tags (unsigned, no published name), lane L1 pulls exactly those by digest,
 #     and each green leg records what it ran. That run's digests and records, kept as its artifacts, are what
@@ -36,11 +37,14 @@ on:
       - main
       - "release/**"
 
-# One group per ref, never cancelled in progress: GitHub keeps one pending run per group, so a push superseded while it
-# waited goes untested, and one already running finishes — its staging is what a Publish of that commit reads.
+# One group per ref. A push run is never cancelled in progress: GitHub keeps one pending run per group, so a push
+# superseded while it waited goes untested, and one already running finishes — its staging is what a Publish of that
+# commit reads. A pull request's run stages nothing, so a newer push to its branch cancels it: a superseded run holds
+# the scarce runners (macOS, Windows, the Android emulator) for a result nobody merges on, and a Renovate branch is
+# pushed twice, by Renovate and then by its follow (ADR 0091 decision 2, amended 2026-12-18).
 concurrency:
   group: veyq-checks-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Helm for the `chart` job: the official release tarball, checked against this SHA-256 before it runs — the shape ADR
 # 0057 §6 uses for the OpenAPI generator JAR, and no setup action. Measured 2026-11-22: get.helm.sh's
@@ -67,6 +71,36 @@ permissions:
   contents: read
 
 jobs:
+  # What a pull request's change can reach (ADR 0091 decision 2, amended 2026-12-18): the native apps' jobs run on a
+  # pull request only when a changed path can reach them (scripts/pr_scope.py holds the rule, a deny-list: an unknown
+  # path runs them). On a push they always run, and `green` accepts them skipped on a pull request alone.
+  changes:
+    name: What the change reaches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      apps: ${{ steps.scope.outputs.apps }}
+    steps:
+      - name: Check out repository
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request's merge commit and its first parent, the base: their diff is the change.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Which groups run
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            python3 scripts/pr_scope.py >> "$GITHUB_OUTPUT"
+          else
+            echo "apps=true" >> "$GITHUB_OUTPUT"
+          fi
+
   guards:
     name: Trust-chain guards (the product guards)
     # The pipeline's own run of the guards, so `green` — and with it a publish of this run — waits on them (ADR 0091 decision 2). trust-chain.yml runs
@@ -430,6 +464,9 @@ jobs:
 
   kotlin-core:
     name: Kotlin core tests on the JVM (src/mobile)
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     # The Kotlin core's own tests (inbox #1085): every module's `jvmTest` — the platform's, each application's, the
     # composition's, the test support's — selected by task name so a module added to the build is in without an edit
     # here. They hold the core to the contracts the web and the backend change too — the crypto vectors, the plans' and
@@ -1921,6 +1958,9 @@ jobs:
   # run replaces them.
   app-inputs:
     name: Desktop app inputs
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     # Kotlin/Native cross-compiles both targets from x86-64 Linux, the C libraries by its own clang (no Xcode, no Apple
     # target in the graph). On macOS until 2026-12-16, when GitHub had no Mac for this job in two runs of three and none
     # of the packages was built (ADR 0156 decision log 80).
@@ -1980,6 +2020,9 @@ jobs:
   # Look renders them (src/mobile/theme/generate_theme.py).
   app-icons:
     name: Windows app icons (macOS)
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     runs-on: macos-latest
     timeout-minutes: 10
     permissions:
@@ -2006,6 +2049,9 @@ jobs:
   # that can; `--continue`: one module's red hides no other's.
   core-apple:
     name: Kotlin core tests on macOS and iOS
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     runs-on: macos-latest
     timeout-minutes: 90 # an estimate until the first run replaces it
     permissions:
@@ -2051,6 +2097,9 @@ jobs:
   # hosts: Kotlin/Native cross-compiles them from x86-64 Linux, and no Linux arm64 or Windows host links Kotlin.
   core-test-binaries:
     name: Kotlin core test binaries
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90 # an estimate until the first run replaces it
     permissions:
@@ -2136,6 +2185,8 @@ jobs:
   # estimate until the first run replaces it (the same binaries' run on Windows took 2.7 min locally).
   kotlin-core-linux:
     name: Kotlin core tests on Linux (${{ matrix.arch }})
+    if: >-
+      !cancelled() && needs.core-test-binaries.result == 'success'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     needs:
@@ -2170,6 +2221,8 @@ jobs:
   # replaces it.
   kotlin-core-windows:
     name: Kotlin core tests on Windows (x64)
+    if: >-
+      !cancelled() && needs.core-test-binaries.result == 'success'
     runs-on: windows-latest
     timeout-minutes: 20
     needs:
@@ -2199,6 +2252,8 @@ jobs:
 
   flatpak:
     name: Flatpak (${{ matrix.arch }})
+    if: >-
+      !cancelled() && needs.app-inputs.result == 'success'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     needs:
@@ -2267,6 +2322,8 @@ jobs:
 
   msix:
     name: MSIX (x64)
+    if: >-
+      !cancelled() && needs.app-inputs.result == 'success' && needs.app-icons.result == 'success'
     runs-on: windows-latest
     timeout-minutes: 45
     needs:
@@ -2327,6 +2384,9 @@ jobs:
   # iPad and Apple TV have no release file (decision 1). The budget is an estimate until the first run replaces it.
   dmg:
     name: macOS DMG
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     runs-on: macos-latest
     timeout-minutes: 90
     permissions:
@@ -2395,6 +2455,9 @@ jobs:
   # what `apps-stage` stages and app-release.yml signs with the project's key; the copy's bytes go nowhere.
   apk:
     name: Android APK
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45 # an estimate until the first run replaces it
     permissions:
@@ -2456,7 +2519,10 @@ jobs:
   # `digest-*` name, which are the images' that publish.yml and the lanes read).
   apps-stage:
     name: Stage the app packages
-    if: github.event_name == 'push'
+    if: >-
+      !cancelled() && github.event_name == 'push'
+      && needs.version.result == 'success' && needs.flatpak.result == 'success' && needs.msix.result == 'success'
+      && needs.apk.result == 'success' && needs.dmg.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs:
@@ -2536,15 +2602,17 @@ jobs:
   # Every stage passed (ADR 0091 decision 2): the job publish.yml reads, by its result in this run, before it signs
   # this run's staging — so the build may start beside the tests. `always()` so that a job SKIPPED by design does not
   # skip this one, as a skipped need otherwise would: the one build of the two that this event does not run (`build` on
-  # a push, `build-local` on a pull request), `apps-stage`, which a pull request does not run, and lane L3 on a pull
-  # request — each accepted skipped on that event alone, so on a push they must pass. Every result then gates it
-  # explicitly, and a red stage SKIPS it.
+  # a push, `build-local` on a pull request), `apps-stage`, which a pull request does not run, lane L3 on a pull
+  # request, and the native apps' jobs on a pull request whose change cannot reach them (`changes`) — each accepted
+  # skipped on that event alone, so on a push they must pass. Every result then gates it explicitly, and a red stage
+  # SKIPS it.
   # validate_release_identity.py holds the list to every job of this file and the skips it accepts to those two.
   green:
     name: Pipeline green
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs:
+      - changes
       - guards
       - pins
       - backend
@@ -2574,12 +2642,14 @@ jobs:
       - apps-stage
     if: >-
       always()
+      && needs.changes.result == 'success'
       && needs.guards.result == 'success'
       && needs.pins.result == 'success'
       && needs.backend.result == 'success'
       && needs.backend-races.result == 'success'
       && needs.frontend.result == 'success'
-      && needs.kotlin-core.result == 'success'
+      && (needs.kotlin-core.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.kotlin-core.result)
       && needs.webp-encoder.result == 'success'
       && needs.chart.result == 'success'
       && needs.web-e2e.result == 'success'
@@ -2591,16 +2661,27 @@ jobs:
       && needs.stack-upgrade.result == 'success'
       && (needs.stack-restore.result == 'success' || github.event_name == 'pull_request')
       && contains(fromJSON('["success", "skipped"]'), needs.stack-restore.result)
-      && needs.app-inputs.result == 'success'
-      && needs.app-icons.result == 'success'
-      && needs.core-apple.result == 'success'
-      && needs.core-test-binaries.result == 'success'
-      && needs.kotlin-core-linux.result == 'success'
-      && needs.kotlin-core-windows.result == 'success'
-      && needs.flatpak.result == 'success'
-      && needs.msix.result == 'success'
-      && needs.apk.result == 'success'
-      && needs.dmg.result == 'success'
+      && (needs.app-inputs.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.app-inputs.result)
+      && (needs.app-icons.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.app-icons.result)
+      && (needs.core-apple.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.core-apple.result)
+      && (needs.core-test-binaries.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.core-test-binaries.result)
+      && (needs.kotlin-core-linux.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.kotlin-core-linux.result)
+      && (needs.kotlin-core-windows.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.kotlin-core-windows.result)
+      && (needs.flatpak.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.flatpak.result)
+      && (needs.msix.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.msix.result)
+      && (needs.apk.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.apk.result)
+      && (needs.dmg.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.dmg.result)
+      && (needs.apps-stage.result == 'success' || github.event_name == 'pull_request')
       && contains(fromJSON('["success", "skipped"]'), needs.apps-stage.result)
     permissions:
       contents: read # reads only its needs' results; no checkout

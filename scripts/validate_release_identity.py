@@ -81,9 +81,10 @@ manifests, the image signatures, the predicates and the tag each name it.
      (`always()`, `failure()`, `cancelled()`) — which lets it run past a failed or skipped need — the condition requires
      `needs.<job>.result == 'success'` of every need, the exceptions a job that runs by design on no event (`if:
      false`, as the jar-level upgrade proof was until the first release) or on one event alone (`if: github.event_name == '<event>'`, the two image
-     builds), whose `skipped` it may accept alongside `success`, and a push-only lane (`PUSH_ONLY_LANES`, lane L3),
-     accepted by exactly two terms — `success` unless the event is a pull request, and `success` or `skipped` — so
-     only a pull request may skip it; and `snapshot` is gated on `checks-run`'s verdict,
+     builds), whose `skipped` it may accept alongside `success`, and a push-only lane (`PUSH_ONLY_LANES`, lane L3) or
+     any stage a pull request may skip (the native apps' jobs when its change cannot reach them, ADR 0091 decision 2
+     amended 2026-12-18), accepted by exactly two terms — `success` unless the event is a pull request, and `success`
+     or `skipped` — so only a pull request may skip it; and `snapshot` is gated on `checks-run`'s verdict,
      which publishes only a Checks run whose gate concluded `success` (scripts/snapshot.py, selftested).
  10. **The snapshot waits on lanes L1, L2 and L3** (ADR 0090 decision 2, ADR 0091 decision 3). Assertion 9 holds the
      snapshot to the jobs the file has, and cannot see one that is gone; so the job of each lane — found by the
@@ -550,6 +551,8 @@ EVERY_ARCH_LANES = {"L1"}
 # and nowhere else — by exactly the two `&&` terms PUSH_ONLY_GATE names, so on a push it must pass.
 PUSH_ONLY_LANES = {"L3"}
 PUSH_ONLY_IF = "github.event_name == 'push'"
+# checks.yml's `cancel-in-progress`: true on a pull request alone (assertion on concurrency).
+CHECKS_CANCEL = "${{ github.event_name == 'pull_request' }}"
 
 
 def push_only_gate(job: str) -> set[str]:
@@ -1438,7 +1441,10 @@ if workflow_doc:
         perms = job.get("permissions", checks_doc.get("permissions"))
         writes = sorted(k for k, v in (perms or {}).items() if v == "write") if isinstance(perms, dict) else \
             (["write-all"] if perms == "write-all" else [])
-        push_only = " ".join(str(job.get("if") or "").split()) == "github.event_name == 'push'"
+        # On a push alone: `github.event_name == 'push'` is the whole condition or one of its `&&` terms, and no `||`
+        # can route around it (`apps-stage` adds `!cancelled()` and its needs' results, assertion 16).
+        job_if = " ".join(str(job.get("if") or "").split())
+        push_only = PUSH_ONLY_IF in {t.strip() for t in job_if.split("&&")} and "||" not in job_if
         if name in (BUILD_JOB, APPS_STAGE_JOB):
             if writes != ["packages"] or not push_only:
                 fail(f"{rel_of(CHECKS)}: `{name}` holds {writes or 'no write'} on `if: {job.get('if')}` — it is one of "
@@ -1645,6 +1651,11 @@ if workflow_doc:
             for lane_id in PUSH_ONLY_LANES for st in job_steps(workflow_doc, name))}
         for need in gate_needs:
             accepted = f"needs.{need}.result == 'success'" in terms
+            if not accepted and need not in push_only_jobs:
+                # A job a pull request may skip (ADR 0091 decision 2, amended 2026-12-18: the native apps' jobs when the
+                # change cannot reach them, `apps-stage`): the two push-only terms, which still require `success` on a
+                # push — what a publish reads is never a skipped stage.
+                accepted = push_only_gate(need) <= terms
             if not accepted and need in push_only_jobs:
                 # A push-only lane: accepted skipped on a pull request alone, and only while its job runs on a push alone.
                 accepted = push_only_gate(need) <= terms
@@ -3064,12 +3075,15 @@ if workflow_doc and checks_doc and version_match:
              f"stages what publish.yml signs")
 
     # Concurrency: each file its own group, never cancelled in progress — a publish cancelled midway leaves a
-    # half-written snapshot, a push cancelled midway an untested, unpublishable commit.
+    # half-written snapshot, a push cancelled midway an untested, unpublishable commit. Checks alone may cancel a pull
+    # request's run, by exactly CHECKS_CANCEL, which is false on a push: a pull request's run stages nothing (ADR 0091
+    # decision 2, amended 2026-12-18).
     groups: dict[str, str] = {}
     for path, doc in ((CHECKS, checks_doc), (WORKFLOW, publish_doc)):
         concurrency = doc.get("concurrency")
         groups[rel_of(path)] = str(concurrency.get("group") or "") if isinstance(concurrency, dict) else ""
-        if not isinstance(concurrency, dict) or concurrency.get("cancel-in-progress") is not False:
+        allowed = (False, CHECKS_CANCEL) if path == CHECKS else (False,)
+        if not isinstance(concurrency, dict) or concurrency.get("cancel-in-progress") not in allowed:
             fail(f"{rel_of(path)}'s concurrency is {concurrency!r} — it needs a `group` and `cancel-in-progress: false`: "
                  f"a run cancelled midway leaves a half-written snapshot or an untested push behind")
     try:
