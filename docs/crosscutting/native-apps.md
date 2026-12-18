@@ -99,6 +99,32 @@ means the code is there and compiles, nothing recorded beyond. Both apps hold ev
 otherwise; the Linux and Windows apps hold every area below too (Memories whole measured 2026-11-13/15, the rest
 with each area's row; ADR 0123's Consequences, the Linux app and the Windows app), Depot but Send a copy.
 
+**A server on the local network, Android 17** (inbox #1441, #1449). An app that targets SDK 37 reaches nothing on a
+home network unless the person allows `ACCESS_LOCAL_NETWORK`, and a connection it is kept from times out rather than
+fails. Android counts traffic over a broadcast-capable interface (Wi-Fi, Ethernet), never a VPN's or a cellular one's,
+so the core's rule is the way's (`session/LocalNetwork.withholds`): over a VPN route or with no Wi-Fi or Ethernet in the
+way nothing is local; over one, an address of RFC 1918, link-local, IPv6 unique-local or multicast is, and so is any
+address on the network's own prefix (a public IPv6 address at home); a `.local` name always; loopback never. Android's
+client (`LocalNetworkGate`: its `Dns` for a name, an interceptor for an address typed as the server) reads the way from
+`ConnectivityManager` — the active network's transports and its routes, on-link where a route has no gateway — and
+refuses such a request before sending it while the permission is not held, so every way in fails at once. One ask per
+process covers them all (core's `LocalNetworkAsks`, drawn by each activity's `LocalNetworkAskHost`): a withheld request
+asks unless the person refused in this process; a sign-in or an unlock that failed on it (`SignInFailure.localNetwork`,
+`signin_error_local_network`) asks again and is sent again once allowed (`LocalNetworkFailed`); a refusal no press
+started — a TV's QR sign-in, a received link, device linking, the recovery's ask — is said once beside the flow's own
+failure, with *Open settings* (`local_network_settings`), since those flows' states cross the bridge and name only
+*unreachable*. Android's prompt and its app settings name the permission *Nearby devices* (its group), so the word does
+too. While it is withheld an unlock or a resume never opens the kept content offline in its place (ADR 0140's way for a
+missing network): the person can allow it now, and an offline shell would hide why. A host with a public address beside
+its local one keeps the public one. Not covered: a VPN that leaves the home network to the network under it (a split
+tunnel) is taken as that network being Wi-Fi or Ethernet, and a full-tunnel VPN that excludes the home network is
+taken as carrying it, which Android may block and which then times out. Held by `LocalNetworkTest`,
+`LocalNetworkAsksTest`, `SessionModelTest` and `OfflineReadPathTest`. Passed 2026-12-17 on an API 37 emulator against
+the dev instance at `10.0.2.2`: a refused sign-in and unlock said so within half a second, an allowed one went through,
+a second refusal left the word standing without a prompt; a QR sign-in asked, its refusal was said with *Open settings*
+(veyq's page in the system settings), and a sign-in pressed after it asked once more and was sent again once allowed;
+and on the API 36 Google TV image (the phone's activity) a sign-in with no prompt.
+
 **Account and session.** Sign-in with password and Secret Key behind the `/api/setup` major gate, each grant judged as
 the web judges it (measured, `LiveSignInTest`, `GrantTrustTest`); several servers and tenants with their switcher,
 hiding tenants and spaces. Several accounts of one server on one device each keep their own trusted record (keyed by

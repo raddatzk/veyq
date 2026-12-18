@@ -93,6 +93,27 @@ class OfflineReadPathTest {
     }
 
     @Test
+    fun a_withheld_local_network_is_said_and_never_covered_by_the_store_a_missing_network_still_is() = runTest {
+        val (t, node, _) = gallery()
+        val online = t.resume()
+        tiles(tenantOf(online), node)
+        online.retire()
+
+        // Android 17 kept the app off the server at home: the person can allow it now, so it is said (inbox #1441)
+        t.withheld = true
+        val e = assertFailsWith<me.raddatz.veyq.mobile.session.SignInFailure> { t.resume() }
+        assertEquals(me.raddatz.veyq.mobile.session.SignInFailure.Reason.UNREACHABLE, e.reason)
+        assertTrue(e.localNetwork)
+
+        // with no network at all the same store opens offline
+        t.withheld = false
+        t.reachable = false
+        val offline = t.resume()
+        assertIs<Reach.Offline>(offline.reach.value)
+        offline.retire()
+    }
+
+    @Test
     fun a_trashed_medium_is_not_shown_from_the_store_after_the_next_online_read() = runTest {
         val (t, node, media) = gallery()
         val a = t.resume()
