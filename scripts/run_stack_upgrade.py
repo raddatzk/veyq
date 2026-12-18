@@ -31,7 +31,10 @@ release, installed and seeded); 7 to 12 are the upgrade in place. Its stages:
   5. **start tree** — a detached worktree of the starting release's tag in the run directory, its dependencies
      installed by its own lockfile (which generates its client): `run_web_e2e.prepare_predecessor`, the jar-level
      proof's own, without the jar. On a host that is not Linux (a laptop) the install also fetches the native packages
-     of the suite container's platform (`--os`/`--cpu`/`--libc`), which a CI runner has by being one.
+     of the suite container's platform (`--os`/`--cpu`/`--libc`), which a CI runner has by being one. Its OpenAPI
+     generator JAR is in place before that install, so the release's own verifier, which asks Maven Central alone,
+     only checks it: this checkout's where the versions match, else its own version through Google's mirror, held to
+     its own pin (`predecessor-generator.log`).
   6. **seed** — the starting release's `upgrade.a-seed.e2e.test.ts`, run by that tree's vitest in the overlay's
      `browser` service — the container L1's browser runs in, on the run's `edge` and `admin` networks, with its
      entrypoint replaced by `node` and the tree mounted at `/suite` — against the instance: `https://veyq.test` through
