@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+
 package me.raddatz.veyq.mobile.offline
 
 import io.ktor.client.HttpClient
@@ -11,6 +13,9 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
+import kotlin.concurrent.atomics.AtomicReference
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import me.raddatz.veyq.mobile.blob.DeviceFiles
 import me.raddatz.veyq.mobile.crypto.BlobMeta
 import me.raddatz.veyq.mobile.crypto.Context
@@ -63,6 +68,8 @@ class PlayedTenant(
 
     /** Whether any request reaches the server or its store. */
     var reachable = true
+    /** Whether the platform withholds the local network the server is on (Android 17): every request refused unsent. */
+    var withheld = false
     /** What a refresh of the session answers (401 once a logout revoked the session family). */
     var refreshStatus = 200
     /** Whether `key-material` serves this device's wrap. */
@@ -75,8 +82,11 @@ class PlayedTenant(
     var storeBytes = 0L
     /** The network goes once the store served this many frames (a fetch cut in the middle); null: never. */
     var cutAfterStoreGets: Int? = null
-    /** Every request's path, in order. */
-    val requests = mutableListOf<String>()
+    /** Every request's path, in order: a snapshot, safe to read while the client still sends. */
+    val requests: List<String> get() = recorded.load()
+
+    /** Forgets the requests recorded so far ([requests] is empty again). */
+    fun clearRequests() = recorded.store(emptyList())
     /** The tenant's capability set as `getTenantCapabilities` answers it (the JSON array of entries); null: not served. */
     var capabilities: String? = null
     /**
@@ -84,8 +94,30 @@ class PlayedTenant(
      * leaves to this server (a node's re-key, `MemoryRekeyTest`).
      */
     var route: ((HttpRequestData) -> Pair<Int, String>?)? = null
-    /** Every request to a third party under `map.example` (a map service, ADR 0143 D3), as sent: its URL and headers. */
-    val mapRequests = mutableListOf<HttpRequestData>()
+    /**
+     * Every request to a third party under `map.example` (a map service, ADR 0143 D3), as sent: its URL and headers. A
+     * snapshot, as [requests].
+     */
+    val mapRequests: List<HttpRequestData> get() = recordedMap.load()
+
+    // The engine answers on Ktor's IO threads, several requests at once (a sync's fetches, a background job's), while a test
+    // reads. On Kotlin/Native a plain list shared that way is not a lost entry but a crash: the composition binary died with
+    // SIGSEGV in `Kotlin_Any_getTypeInfo` under `BackgroundRunTest`'s `requests.count` in 4 of 80 runs on linuxArm64
+    // (2026-12-17; CI's linuxX64 run died of a SIGSEGV once, in `BreachCanaryTest`, no core kept), and a bare list appended
+    // by three threads while a fourth counts it crashed 10 runs of 10 on both Linux targets. So the played server answers
+    // one request at a time ([serving]: its state and whatever a test's [route] collects are written by one handler after
+    // another, each before its caller resumes), and what a test reads while the client may still send is a snapshot.
+    private val serving = Mutex()
+    private val recorded = AtomicReference<List<String>>(emptyList())
+    private val recordedMap = AtomicReference<List<HttpRequestData>>(emptyList())
+
+    /** [item] appended to [log]'s list; a test's clear in between is kept, never written over. */
+    private fun <T> append(log: AtomicReference<List<T>>, item: T) {
+        while (true) {
+            val before = log.load()
+            if (log.compareAndSet(before, before + item)) return
+        }
+    }
 
     /** Every id the server hands out is a UUID (the seals' contexts require one); [id] makes one of a test's name. */
     private val names = HashMap<String, String>()
@@ -346,7 +378,7 @@ class PlayedTenant(
     /** The account resumed on this device (online, or from its store where the server is unreachable). */
     suspend fun resume(): VeyqAccount = VeyqAccount.resume(p, record, device, client())
 
-    fun client(): (block: io.ktor.client.HttpClientConfig<*>.() -> Unit) -> HttpClient = { block -> HttpClient(MockEngine { answer(it) }, block) }
+    fun client(): (block: io.ktor.client.HttpClientConfig<*>.() -> Unit) -> HttpClient = { block -> HttpClient(MockEngine { serving.withLock { answer(it) } }, block) }
 
     // ---- the answers
 
@@ -379,10 +411,11 @@ class PlayedTenant(
 
     private suspend fun MockRequestHandleScope.answer(r: HttpRequestData): HttpResponseData {
         val path = r.url.encodedPath
-        requests += path
+        append(recorded, path)
         if (!reachable) throw IllegalStateException("the network is down")
+        if (withheld) throw IllegalStateException("refused unsent", me.raddatz.veyq.mobile.session.LocalNetwork.Withheld(r.url.host))
         if (r.url.host.endsWith("map.example")) {
-            mapRequests += r
+            append(recordedMap, r)
             return if (path == "/reverse") json("""{"address":{"city":"Berlin","country":"Deutschland"}}""")
             else respond(byteArrayOf(1, 2, 3), HttpStatusCode.OK, headersOf(HttpHeaders.ContentType to listOf("image/png"), HttpHeaders.CacheControl to listOf("max-age=600")))
         }

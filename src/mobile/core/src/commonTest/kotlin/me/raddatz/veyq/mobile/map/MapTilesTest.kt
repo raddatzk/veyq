@@ -195,13 +195,38 @@ class MapTilesTest {
         assertFalse(life("Cache-Control" to "max-age=-5") < 0)
     }
 
-    /** A shelf the test plays: what is kept by id, and how often it was read. */
+    /** A shelf the test plays: what is kept by id, and how often it was read; a drop waits for [hold] where one is set. */
     private class PlayedShelf : TileShelf {
         val kept = HashMap<String, ShelvedTile>()
         var gets = 0
+        var hold: CompletableDeferred<Unit>? = null
         override suspend fun get(id: String): ShelvedTile? = kept[id].also { gets++ }
         override suspend fun put(id: String, tile: ShelvedTile) { kept[id] = tile }
-        override suspend fun drop(template: String?) { kept.keys.removeAll { template == null || !it.startsWith("$template\n") } }
+        override suspend fun drop(template: String?) {
+            hold?.await()
+            kept.keys.removeAll { template == null || !it.startsWith("$template\n") }
+        }
+    }
+
+    // bite: the services' shelf drops not ordered before the tiles' reads and writes (`shelve` launching each on its own,
+    // the tiles given the shelf as it is) → the drop started before the consent takes the tile kept after it, red here
+    @Test
+    fun aTileKeptRightAfterTheConsentOutlivesTheDropStartedBeforeIt() = runTest {
+        val played = PlayedMapServices(this)
+        val shelf = PlayedShelf().apply { hold = CompletableDeferred() }
+        // no consent yet: the services start by dropping every tile kept for the tenant — a drop held here
+        val s = MapServices(OFFER, played.consent, played.http(), now = { testScheduler.currentTime }, context = played.dispatcher, shelf = shelf)
+        advanceUntilIdle()
+        s.turnOn()
+        val v = s.tiles!!.view()
+        v.show(view)
+        val asked = async { v.tile(berlin) }
+        advanceUntilIdle()
+        shelf.hold!!.complete(Unit)
+        assertContentEquals(TILE, asked.await())
+        advanceUntilIdle()
+        assertEquals(listOf(TileShelf.id(PlayedMapServices.TEMPLATE, berlin)), shelf.kept.keys.toList(), "the drop before the consent took the tile kept after it")
+        s.close()
     }
 
     // #939, bite: the shelf not read on a memory miss (`known = kept`) → the second session asks again, red here

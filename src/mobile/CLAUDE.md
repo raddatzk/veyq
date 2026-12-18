@@ -355,7 +355,8 @@ A Gradle build of its own, run through its own wrapper.
   tenant's pictures, asked for again only when the shell's id set or `picturesRound` changes; drawn as `adw::Avatar`).
   `src/main.rs` is the app. `build.rs` reads the generated bridge, words and theme from `VEYQ_GENERATED` and the
   library from `VEYQ_LIB_DIR`, both set by `run.py`. `Containerfile` (Fedora 44 by digest) is its build and run
-  environment. `run.py` is its one entry point (§ Prove your work); `run.py lock` is the one writer of `Cargo.lock`.
+  environment, pulled from our registry where readable (`run.py images`, `linux-images.yml`, keyed by the Containerfile's
+  hash; ADR 0139 decision 11, amended 2026-12-18), else built here. `run.py` is its one entry point (§ Prove your work); `run.py lock` is the one writer of `Cargo.lock`.
   Crates are held to the no-deprecated rule by reading each one's repository: cargo has no deprecation gate.
 - `windows/` — the Windows app (ADR 0161 decision 5; ADR 0123's Consequences, the Windows app): .NET 10 projects in C#.
   `Veyq.Bridge` (net10.0, no Windows API) is the safe wrapper over the six functions, the host's device store in the
@@ -756,7 +757,9 @@ A Gradle build of its own, run through its own wrapper.
     against the runtime `linux/flatpak/runtime.pins` names, `appstreamcli validate` and `flatpak-builder-lint` (red on
     anything `lint-exceptions.json` does not name). The runtime, SDK and Rust extension live in the volume
     `veyq-flatpak-<arch>` (about 6 GB), each brought to its pin from our private copy or from Flathub, which keeps a
-    commit for about ten days (`runtime-copy`; a `docker login ghcr.io` that may read the package, for an older pin), flatpak-builder's cache in `veyq-flatpak-state-<arch>-<checkout>` (state and cargo target one per checkout: two worktrees building at once mixed their crates, 2026-11-18); the first run downloads
+    commit for about ten days (`runtime-copy`; a `docker login ghcr.io` that may read the package, for an older pin;
+    `runtime-heads` reads Flathub's current commit of each pinned ref, which `scripts/flatpak_pin_follow.py` moves the
+    pins to every Saturday, ADR 0139 decision 2), flatpak-builder's cache in `veyq-flatpak-state-<arch>-<checkout>` (state and cargo target one per checkout: two worktrees building at once mixed their crates, 2026-11-18); the first run downloads
     them. The app id is `desktop-identity.json`'s, never spelled elsewhere. `--smoke` installs the bundle in that
     container, starts it headless in its sandbox (the runtime's `dbus-run-session` and `gtk4-broadwayd`) until it logs
     `session SignIn`, and uninstalls it with its data; `--prebuilt` takes what `inputs` left in the tree instead of
@@ -1359,8 +1362,12 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
 - The emulator reaches the developer's machine at 10.0.2.2; the debug build maps every `*.localhost` name there and
   keeps the name in the Host header, since the backend picks the tenant from it. Use the tenant's name
   (`veyq.localhost:8080`), never `10.0.2.2:8080`, as the server. On an API 37 image the app reaches no private address
-  at all without `ACCESS_LOCAL_NETWORK` (inbox #1441), while the shell's `nc` does; `run-as app.veyq` proves nothing
-  either. A pass on an emulator image no earlier pass used signs in first, before anything is built on it.
+  until `ACCESS_LOCAL_NETWORK` is allowed (inbox #1441): the first sign-in there fails at once with *on your local
+  network* and the system's prompt, and goes through once allowed; `adb shell pm revoke app.veyq
+  android.permission.ACCESS_LOCAL_NETWORK` asks again (`pm grant` skips it), after two refusals only with `pm
+  clear-permission-flags app.veyq android.permission.ACCESS_LOCAL_NETWORK user-set user-fixed` too. A device link's
+  screen is a secure window: shoot it with `adb emu screenrecord screenshot` (§ Secrets on screen). The shell's `nc` reaches the host without it,
+  and `run-as app.veyq` proves nothing either. A pass on an emulator image no earlier pass used signs in first, before anything is built on it.
 - `VeyqAccount.http` puts the account's bearer on EVERY request it sends, whatever the host (the generated clients reach
   every tenant of the server through it). A request to anyone else — an external service the tenant names, the day's
   exchange rates, the object store's presigned URLs (`putToStore`, `getFromStore`) — goes through `VeyqAccount.outside`
@@ -1407,6 +1414,13 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
   measured 2026-11-11), which only a pass that signs out of its last account reaches — so an Apple pass ends that way.
   A watch closure a main-actor class or a view hands core is one too: a profile (`PersonSection`) and the curation
   dialogs (`ParticipantsEdit`, `BannerEdit`, `CaptureTimeSheet`) trapped as they opened (2026-11-18); `CoreState` says why.
+- A played server's `MockEngine` answers on Ktor's IO threads, several requests at once, while the test reads what it
+  recorded. On Kotlin/Native a plain collection shared that way crashes the test binary (SIGSEGV, measured 2026-12-17:
+  `PlayedTenant.requests`, `BackgroundRunTest`), it does not merely lose an entry. A played server answers one request at
+  a time and hands out snapshots (`PlayedTenant`'s `serving`, `PlayedShare`'s copy-on-write `requests`), or answers on
+  the test's own dispatcher (`PlayedMapServices`). A new `MockEngine` a test builds does the same; four of core's
+  (`StayLevelTest`, `SignInEntriesTest`, `UnlockForgetTest`, `BreachCheckTest`) still record into plain lists, over
+  flows that send one request at a time (not measured to crash).
 - Swift cannot implement a Kotlin `suspend fun`: an interface the Apple app implements (a port such as the music's
   `Deck`) is exported with its suspending members as completion handlers Swift may call but not provide. The port Swift
   implements takes callbacks instead, and `appleMain` adapts it into the core's interface with

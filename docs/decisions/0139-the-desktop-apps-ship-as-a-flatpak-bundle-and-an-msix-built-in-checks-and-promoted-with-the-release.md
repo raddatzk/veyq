@@ -48,8 +48,16 @@ What constrains the choice:
    refused a bundle forged under its true commit (measured 2026-12-16), so the copy carries no signature. The package is
    **private**: public, we would be handing out GNOME's binaries, with what their licences ask of a distributor. So
    whoever cannot read it, a fork or a self-builder, builds a commit older than about ten days only with the pins moved.
-   Rejected: moving the pins every week, which leaves every older commit of ours unbuildable too. A person's machine runs whatever commit of branch 51 Flathub serves — the runtime's
-   ABI is stable within a branch; moving to 52 is a pin bump, done when 51 nears its end of life.
+   Rejected: moving the pins every week *instead of* a copy, which leaves every older commit of ours unbuildable too.
+   **The pins have an updater** (amended 2026-12-17, inbox #1448; ADR 0158 decision 1): every Saturday
+   `flatpak-runtime-follow.yml` reads Flathub's current commit of each pinned ref (`run.py runtime-heads`: `flatpak
+   remote-info --show-commit` in the builder image, from the summary Flathub's key signs), and
+   `scripts/flatpak_pin_follow.py` moves each stale pin and nothing else. What moved is **copied first** — the follow
+   calls `flatpak-runtime.yml` with the pins it read — and then proposed as one pull request by the Renovate App, which a
+   person merges. So a proposed commit is in the copy before Flathub can drop it, however long the merge takes; an
+   unmerged proposal's copies stay, as every copy does. A read that fails or falls short is red and writes nothing.
+   Only the commit moves: a person's machine runs whatever commit of branch 51 Flathub serves — the runtime's
+   ABI is stable within a branch; moving to 52 is a pin bump, done by a person when 51 nears its end of life.
 
 3. **The sandbox gets the least that works.** `--share=network` (the API and the store's URLs); `--socket=wayland`,
    `--socket=fallback-x11`, `--share=ipc`, `--device=dri` (GTK's drawing); `--socket=pulseaudio` (a medium's sound
@@ -184,6 +192,23 @@ What constrains the choice:
     SDK by commit, the container by digest, crates by `Cargo.lock`, NuGet by its lock files, Gradle by its verification
     metadata — not bytes identical across two builds (an OSTree commit and a ZIP carry times); that is why a release
     carries the tested bytes and never rebuilds (decision 10).
+    - **Amended 2026-12-18: the two Linux containers come built from our registry.** Checks built both images on every
+      run — the development image (`src/mobile/linux/Containerfile`, which `kotlin-core-linux` runs the core's tests in
+      and `flatpak` vendors the crates in) and the builder — from Fedora's mirrors, about 440 packages, and a mirror
+      serving rust at 80 KiB/s timed `kotlin-core-linux` out at its 20 minutes (run 50239004776). Now each image is
+      built from its Containerfile alone (an empty context, so it can read nothing its name does not hash) and kept in
+      our registry as `ghcr.io/<owner>/<local name>:<hash>-<arch>`, `<hash>` the Containerfile's SHA-256:
+      `linux-images.yml` writes a missing one on a push to `main` that touches a Containerfile or `run.py` (and weekly,
+      to make a failed run good), and every `run.py` verb that runs a container pulls its image first, with the jobs'
+      read-only login. Whoever cannot read it — a fork, a developer without a login, `VEYQ_LINUX_IMAGES` set empty —
+      builds it as before, and so does the pull request that changes a Containerfile, whose image is written once it
+      reaches `main`: a pull request writes to no registry (`validate_release_identity.py`). The packages are private
+      for decision 2's reason, now Fedora's binaries. Not the Actions cache (`type=gha`): it was over its 10 GB and
+      evicting, and a Fedora layer of several GB there would evict the Gradle caches sooner. What it gives up: the tag
+      names the recipe, not the bits — `dnf install` takes what the mirrors serve that day, so CI keeps the packages of
+      the day the image was written until its Containerfile changes, where a developer's local build takes today's.
+      Both are test and build environments, never shipped; a Containerfile edit (the `FROM` digest's bump included)
+      renews them.
 
 12. **The desktop packages' identity is defined once, in `src/mobile/desktop-identity.json`**: the Flatpak's application
     id (which is also the Linux app's GApplication id, its D-Bus name and its resource path — a sandbox lets an app own

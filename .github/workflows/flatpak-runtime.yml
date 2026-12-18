@@ -4,7 +4,9 @@
 #
 # One image per ref and commit, `ghcr.io/<owner>/veyq-flatpak-runtime:<id>-<arch>-<commit>`, holding one Flatpak bundle.
 # Written by `run.py runtime-copy`, read by `run.py flatpak` (checks.yml's `flatpak` job), which falls back to Flathub
-# while a pin has no copy yet - as in the pull request that moves the pins. A copy that exists is never written again,
+# where a pin has no copy. The weekly follow (flatpak-runtime-follow.yml) calls this workflow with the pins it read, so
+# a commit it proposes is copied before its pull request is merged; a pin moved by hand is copied once it is on main,
+# its pull request building from Flathub meanwhile. A copy that exists is never written again,
 # and nothing deletes one: publish.yml's `staging-retention` names its packages, and this one is not among them.
 #
 # Nothing here is signed, and nothing needs to be: the pin is the hash over the ref's whole content, and flatpak refuses
@@ -25,6 +27,13 @@ on:
   schedule:
     - cron: "40 4 * * 1,4"
   workflow_dispatch:
+  # flatpak-runtime-follow.yml, with the artifact of the pins it read: those are copied instead of the checkout's.
+  workflow_call:
+    inputs:
+      pins-artifact:
+        description: The artifact of this run holding the `runtime.pins` the follow read
+        type: string
+        required: true
 
 permissions: {}
 
@@ -52,6 +61,19 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The follow's call: its upload is checked against the checkout's file (only commits and the read date moved)
+      # and taken over it, so runtime-copy copies the commits the follow proposes.
+      - name: Take the pins the follow read
+        if: inputs.pins-artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.pins-artifact }}
+          path: ${{ runner.temp }}/followed
+
+      - name: Accept them over the checkout
+        if: inputs.pins-artifact
+        run: python3 scripts/flatpak_pin_follow.py accept --pins "$RUNNER_TEMP/followed/runtime.pins"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0

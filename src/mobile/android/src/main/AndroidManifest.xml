@@ -3,6 +3,13 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17 keeps the app off the local network unless it is allowed (inbox #1441): a self-hosted server at home
+         (192.168.x, LAN mode's *.local) and the emulator's dev instance at 10.0.2.2. Asked for when a request there is
+         withheld (LocalNetworkGate, LocalNetworkAskHost). -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- The way to a server (LocalNetworkGate): a VPN's route, Wi-Fi or Ethernet, the network's own prefix; read only while
+         the local network is not allowed. WorkManager declares it as well. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The unlock key of a remembered account opens after the system prompt: a biometric or the device's code. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Memories' upload: a picked photo keeps its place and its name only where the app may read the media themselves

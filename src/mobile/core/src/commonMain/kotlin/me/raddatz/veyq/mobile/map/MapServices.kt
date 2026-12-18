@@ -3,6 +3,7 @@ package me.raddatz.veyq.mobile.map
 import me.raddatz.veyq.mobile.session.OutsideHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -94,9 +95,25 @@ class MapServices(
     /** The hosts the stored consent was given for (null without one): what the settings name. */
     val consentGivenFor: ConsentHosts? get() = consent.given.value
 
+    // A drop [shelve] starts runs on [watch], after it returns; the tiles read and keep on their own coroutines. Unordered,
+    // the services' first drop (no consent yet: every kept tile goes) can land after the first tile the consent let in is
+    // kept, and take it (`MapTilesTest`'s held drop shows it every run; read as the cause of `MapTileShelfTest`'s first case
+    // going red once on main's JVM run, 2026-12-17, whose report kept no message). So each drop waits for the one before
+    // it, and the tiles read and keep only once every drop started so far has run ([settled]).
+    private val shelving = SpinLock()
+    private var dropped: Job = Job().apply { complete() }
+
+    private suspend fun settled() = shelving.locked { dropped }.join()
+
     /** The tiles of the operator's map: null on Apple (MapKit fetches its own) and where no map is served. */
     val tiles: MapTiles? = if (offered && recipient == TileRecipient.TILE_HOST)
-        MapTiles(http, offer.tileTemplate!!, gate = { available }, now = now, context = context, shelf = shelf)
+        MapTiles(http, offer.tileTemplate!!, gate = { available }, now = now, context = context, shelf = shelf?.let { s ->
+            object : TileShelf {
+                override suspend fun get(id: String): ShelvedTile? = settled().let { s.get(id) }
+                override suspend fun put(id: String, tile: ShelvedTile) = settled().let { s.put(id, tile) }
+                override suspend fun drop(template: String?) = s.drop(template)
+            }
+        })
     else null
 
     /** The operator's geocoder: null where none is served. */
@@ -144,7 +161,10 @@ class MapServices(
             MapState.Shown -> offer.tileTemplate.takeIf { recipient == TileRecipient.TILE_HOST }
             else -> null
         }
-        watch.launch { runCatching { s.drop(keep) } }
+        shelving.locked {
+            val before = dropped
+            dropped = watch.launch { before.join(); runCatching { s.drop(keep) } }
+        }
     }
 
     private fun consentChanged() {
