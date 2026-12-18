@@ -98,6 +98,16 @@ Three structural costs sat on top of what a run took:
      This reverses the 2026-12-17 rejection of a skip inside `checks.yml` below for the apps alone: the scarce runners
      are where the cost is, so the condition lives on their jobs only; the backend, web and stack stages still run on
      every pull request.
+
+     A third change, the same day: **a run red only from jobs GitHub gave no runner is rerun by a workflow.** Even
+     after the two changes above, GitHub's macOS arm64 pool dropped 25 of `Checks`' macOS jobs unrun on 2026-12-17
+     and 18, about one in four (counted by GitHub's annotation over the runs since 2026-12-15). Every one was rerun by
+     hand, and every rerun went through. `rerun-unacquired.yml` (a `workflow_run` on `Checks`, so it runs the default
+     branch's code with `actions: write`) asks `scripts/rerun_unacquired.py`. That script reruns the failed jobs only
+     when every red job of the latest attempt is cancelled, has no runner and carries GitHub's "not acquired" annotation;
+     only when the run's head is still its own branch's head, not a fork's; and at most twice. A red test, a timeout or
+     a newer push's cancel leaves the run red for a person. The cost: GitHub's ~15 minutes of waiting per lost
+     attempt remain, and a reworded annotation turns it off silently, back to rerunning by hand.
    - **Amended 2026-12-17 (owner): the gate is required, so a pull request runs the pipeline unfiltered.** `main`'s
      ruleset requires two checks, both bound to GitHub Actions so that no other app or commit status can stand in for
      them: `Pipeline green` (the `green` job, which needs every other job of the file, so it is the pipeline's one

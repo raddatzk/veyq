@@ -214,6 +214,11 @@ jobs:
       - name: DMG signing self-test
         run: .venv/bin/python scripts/dmg_sign_selftest.py
 
+      # When rerun-unacquired.yml reruns a run's jobs (scripts/rerun_unacquired.py): only those GitHub gave no runner,
+      # and never beside a red test, on another branch's head, for a fork, or past its last attempt.
+      - name: Rerun-unacquired self-test
+        run: .venv/bin/python scripts/rerun_unacquired_selftest.py
+
       # How app-release.yml's `apk-sign` and the manifest hold a signed APK to the staged one and to the committed
       # certificate (scripts/apk_sign.py, ADR 0164 decision 4): every forgery, on APKs written here.
       - name: APK signing self-test

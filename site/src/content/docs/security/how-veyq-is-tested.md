@@ -189,6 +189,9 @@ triggers, with two exceptions for a pull request: its native apps' jobs (the Kot
 every native platform, the desktop inputs and icons, the Flatpak, MSIX, DMG and APK) run only when a changed path can
 reach them — `checks.yml › changes` decides by `scripts/pr_scope.py`, which runs them for any path it does not know —
 and a newer push to its branch cancels a run still going. A push runs every stage and is never cancelled.
+A run that is red only because GitHub gave some of its jobs no runner is rerun by `rerun-unacquired.yml`, at most
+twice. Those jobs are cancelled without a runner and carry GitHub's "not acquired" annotation. A run with any other
+red job is never rerun.
 
 | Stage | In CI: workflow › job, and when | Budget | Local run |
 |---|---|---|---|
