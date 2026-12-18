@@ -355,7 +355,8 @@ A Gradle build of its own, run through its own wrapper.
   tenant's pictures, asked for again only when the shell's id set or `picturesRound` changes; drawn as `adw::Avatar`).
   `src/main.rs` is the app. `build.rs` reads the generated bridge, words and theme from `VEYQ_GENERATED` and the
   library from `VEYQ_LIB_DIR`, both set by `run.py`. `Containerfile` (Fedora 44 by digest) is its build and run
-  environment. `run.py` is its one entry point (§ Prove your work); `run.py lock` is the one writer of `Cargo.lock`.
+  environment, pulled from our registry where readable (`run.py images`, `linux-images.yml`, keyed by the Containerfile's
+  hash; ADR 0139 decision 11, amended 2026-12-18), else built here. `run.py` is its one entry point (§ Prove your work); `run.py lock` is the one writer of `Cargo.lock`.
   Crates are held to the no-deprecated rule by reading each one's repository: cargo has no deprecation gate.
 - `windows/` — the Windows app (ADR 0161 decision 5; ADR 0123's Consequences, the Windows app): .NET 10 projects in C#.
   `Veyq.Bridge` (net10.0, no Windows API) is the safe wrapper over the six functions, the host's device store in the
@@ -1409,6 +1410,13 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
   measured 2026-11-11), which only a pass that signs out of its last account reaches — so an Apple pass ends that way.
   A watch closure a main-actor class or a view hands core is one too: a profile (`PersonSection`) and the curation
   dialogs (`ParticipantsEdit`, `BannerEdit`, `CaptureTimeSheet`) trapped as they opened (2026-11-18); `CoreState` says why.
+- A played server's `MockEngine` answers on Ktor's IO threads, several requests at once, while the test reads what it
+  recorded. On Kotlin/Native a plain collection shared that way crashes the test binary (SIGSEGV, measured 2026-12-17:
+  `PlayedTenant.requests`, `BackgroundRunTest`), it does not merely lose an entry. A played server answers one request at
+  a time and hands out snapshots (`PlayedTenant`'s `serving`, `PlayedShare`'s copy-on-write `requests`), or answers on
+  the test's own dispatcher (`PlayedMapServices`). A new `MockEngine` a test builds does the same; four of core's
+  (`StayLevelTest`, `SignInEntriesTest`, `UnlockForgetTest`, `BreachCheckTest`) still record into plain lists, over
+  flows that send one request at a time (not measured to crash).
 - Swift cannot implement a Kotlin `suspend fun`: an interface the Apple app implements (a port such as the music's
   `Deck`) is exported with its suspending members as completion handlers Swift may call but not provide. The port Swift
   implements takes callbacks instead, and `appleMain` adapts it into the core's interface with

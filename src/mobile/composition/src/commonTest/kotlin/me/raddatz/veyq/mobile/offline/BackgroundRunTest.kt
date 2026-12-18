@@ -120,7 +120,7 @@ class BackgroundRunTest {
         presence.remember()
         presence.resume().retire()
         val prompts = presence.keys.prompts
-        presence.requests.clear()
+        presence.clearRequests()
         assertNull(presence.device.backgroundSync(presence.record.key), "a presence-level account has a switch")
         val report = run(presence).run(deadline = 60_000)
         assertEquals(emptyMap(), report.accounts, "a presence-level account ran")
@@ -161,7 +161,7 @@ class BackgroundRunTest {
         app.retire()
         // the store and the kept wrap are there: the start's offline twin would open the account from them
         t.reachable = false
-        t.requests.clear()
+        t.clearRequests()
         val opened = mutableListOf<VeyqAccount>()
         val report = run(t).also { it.onOpened = { a -> opened += a } }.run(deadline = 60_000)
         assertEquals(mapOf(t.record.key to BackgroundRun.Outcome.UNREACHABLE), report.accounts)
@@ -226,7 +226,7 @@ class BackgroundRunTest {
         assertEquals(false, settings.current.backgroundSync)
         assertFalse(t.device.backgroundWanted.value, "a run is still scheduled with every switch off")
         a.retire()
-        t.requests.clear()
+        t.clearRequests()
         assertEquals(emptyMap(), run(t).run(deadline = 60_000).accounts, "an account whose switch is off ran")
         assertEquals(emptyList(), t.requests)
 

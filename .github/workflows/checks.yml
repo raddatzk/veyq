@@ -4,7 +4,8 @@ name: Checks
 # run, the API fuzzing and the image build start together, the stack lanes wait for the build, and `green` waits for
 # every stage. Every pull request and every push to `main` or `release/<major>.x` runs it, and it publishes nothing:
 #   - a pull request (an updater's included) builds and tests the images and keeps them in the runner — no job of a
-#     pull request's run holds a write permission (`build-local` builds there, `build` only on a push);
+#     pull request's run holds a write permission (`build-local` builds there, `build` only on a push). It runs the
+#     native apps' jobs only when its change can reach them (`changes`, ADR 0091 decision 2 amended 2026-12-18);
 #   - a push to `main` or `release/<major>.x` also STAGES them: the `version` job's `kind` is `stage`, `build` pushes the
 #     per-arch `build-<sha>-<arch>` staging tags (unsigned, no published name), lane L1 pulls exactly those by digest,
 #     and each green leg records what it ran. That run's digests and records, kept as its artifacts, are what
@@ -36,20 +37,23 @@ on:
       - main
       - "release/**"
 
-# One group per ref, never cancelled in progress: GitHub keeps one pending run per group, so a push superseded while it
-# waited goes untested, and one already running finishes — its staging is what a Publish of that commit reads.
+# One group per ref. A push run is never cancelled in progress: GitHub keeps one pending run per group, so a push
+# superseded while it waited goes untested, and one already running finishes — its staging is what a Publish of that
+# commit reads. A pull request's run stages nothing, so a newer push to its branch cancels it: a superseded run holds
+# the scarce runners (macOS, Windows, the Android emulator) for a result nobody merges on, and a Renovate branch is
+# pushed twice, by Renovate and then by its follow (ADR 0091 decision 2, amended 2026-12-18).
 concurrency:
   group: veyq-checks-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Helm for the `chart` job: the official release tarball, checked against this SHA-256 before it runs — the shape ADR
-# 0057 §6 uses for the OpenAPI generator JAR, and no setup action. Measured 2026-11-22: get.helm.sh's
-# helm-v4.3.2-linux-amd64.tar.gz.sha256sum, the tarball's own hash and the checksum in the GitHub release notes of
-# helm/helm v4.3.2 all agree. publish.yml and release.yml carry the same two lines for their chart packaging;
+# 0057 §6 uses for the OpenAPI generator JAR, and no setup action. Measured 2026-12-18: get.helm.sh's
+# helm-v4.3.3-linux-amd64.tar.gz.sha256sum, the tarball's own hash and the checksum in the GitHub release notes of
+# helm/helm v4.3.3 all agree. publish.yml and release.yml carry the same two lines for their chart packaging;
 # validate_release_identity.py holds every copy equal. Bumping it is part of cutting a release.
 env:
-  HELM_VERSION: v4.3.2
-  HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+  HELM_VERSION: v4.3.3
+  HELM_SHA256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
   # oras for lane L3's `stack-restore`, which reads the backup archive, and for `apps-stage`, which stages the apps'
   # packages: the pin archive.yml writes the archive with (validate_release_identity.py holds every copy equal —
   # archive.yml, this file, publish.yml, release.yml; `pin_follow.py oras` rewrites them all, and the sentence in
@@ -67,6 +71,36 @@ permissions:
   contents: read
 
 jobs:
+  # What a pull request's change can reach (ADR 0091 decision 2, amended 2026-12-18): the native apps' jobs run on a
+  # pull request only when a changed path can reach them (scripts/pr_scope.py holds the rule, a deny-list: an unknown
+  # path runs them). On a push they always run, and `green` accepts them skipped on a pull request alone.
+  changes:
+    name: What the change reaches
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      apps: ${{ steps.scope.outputs.apps }}
+    steps:
+      - name: Check out repository
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request's merge commit and its first parent, the base: their diff is the change.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Which groups run
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            python3 scripts/pr_scope.py >> "$GITHUB_OUTPUT"
+          else
+            echo "apps=true" >> "$GITHUB_OUTPUT"
+          fi
+
   guards:
     name: Trust-chain guards (the product guards)
     # The pipeline's own run of the guards, so `green` — and with it a publish of this run — waits on them (ADR 0091 decision 2). trust-chain.yml runs
@@ -436,6 +470,9 @@ jobs:
 
   kotlin-core:
     name: Kotlin core tests on the JVM (src/mobile)
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     # The Kotlin core's own tests (inbox #1085): every module's `jvmTest` — the platform's, each application's, the
     # composition's, the test support's — selected by task name so a module added to the build is in without an edit
     # here. They hold the core to the contracts the web and the backend change too — the crypto vectors, the plans' and
@@ -1020,6 +1057,13 @@ jobs:
       # and metadata-action's would name the branch (`main`, `pr-12`) as the image's version and the bare SHA as its
       # revision. The identity labels are the target stage's own, from the stamps below (validate_release_identity.py
       # assertion 12).
+      #
+      # The layer cache is written by a push alone and read by every run: a pull request reads its base branch's (GitHub
+      # lets a ref read its base's caches, never another pull request's) and writes none. Written by each pull request, it
+      # was 9.3 GB of the repository's 11.7 GB cache (`gh api repos/{owner}/{repo}/actions/cache/usage`, 2026-12-17),
+      # past GitHub's 10 GB, so GitHub evicted the Gradle caches the surface jobs restore — and each of those jobs then
+      # fetched every dependency from Maven Central at once, the burst Central refuses (`backend`'s cache step). An empty
+      # `cache-to` exports nothing.
       - name: Build image
         id: image
         if: matrix.image != 'veyq-tools'
@@ -1037,9 +1081,46 @@ jobs:
           provenance: true
           sbom: true
           cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}-{1}', matrix.image, matrix.arch) || '' }}
 
-      # The tools image, built as the step above builds the other two plus the one stamp only it declares, the major
+      # A run that does not stage hands the app and admin images to its stack lanes as files, so no lane builds them
+      # again: rebuilt in every lane from a layer cache GitHub had evicted, each leg compiled the Kotlin core and the
+      # backend from nothing and fetched their dependencies from Maven Central at once (2026-12-16). The same build as
+      # the step above, with the same stamps, from the layers this builder already holds — only the export differs: a
+      # Docker archive carries one manifest, no provenance and no SBOM, exactly what a lane's build loaded before. Only
+      # the architectures a lane of this run starts: a pull request runs amd64 alone (`stack`'s exclude).
+      - name: Export the image for the stack lanes
+        if: >-
+          matrix.image != 'veyq-tools' && needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+          && (github.event_name != 'pull_request' || matrix.arch == 'amd64')
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.target }}
+          platforms: ${{ matrix.platform }}
+          push: false
+          outputs: type=docker,dest=${{ runner.temp }}/candidate/${{ matrix.image }}.tar
+          tags: ${{ matrix.image }}:candidate-${{ matrix.arch }}
+          build-args: |
+            VEYQ_VERSION=${{ needs.version.outputs.version }}
+            VEYQ_REVISION=sha-${{ github.sha }}
+          provenance: false
+          sbom: false
+
+      - name: Keep the image for the stack lanes
+        if: >-
+          matrix.image != 'veyq-tools' && needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+          && (github.event_name != 'pull_request' || matrix.arch == 'amd64')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-${{ matrix.image }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/candidate/${{ matrix.image }}.tar
+          if-no-files-found: error
+          # Read by this run's lanes alone.
+          retention-days: 1
+
+      # The tools image, built as `Build image` builds the other two plus the one stamp only it declares, the major
       # entry — a step of its own because validate_release_identity.py holds each build step's stamps to every target
       # stage it builds. Also loaded into this runner's Docker (its containerd image store, above), because the artifact
       # must RUN before it counts (below).
@@ -1062,7 +1143,7 @@ jobs:
           provenance: true
           sbom: true
           cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope={0}-{1}', matrix.image, matrix.arch) || '' }}
 
       # Never runs on GitHub. scripts/run_pipeline.py cannot run the actions above, so on its host (`runner.environment`
       # `local`) this builds the same Dockerfile, target, platform and build arguments with the host's own Docker: no
@@ -1165,12 +1246,14 @@ jobs:
   # local build's bare `name:tag` — a snapshot is made of those digests, so it names nothing this lane did not
   # install. A green leg then records what it ran (`scripts/snapshot.py lane-result`: the digests, the asset set it
   # installed) for the snapshot's attestation; the leg itself signs nothing. Every run that does not stage — a pull
-  # request, a local run, a push to another branch — writes to no registry, so there is nothing to pull: the lane builds
-  # the two images in its own job, with `build`'s arguments and from its cache, records nothing and pushes nothing. A
-  # pull request runs the amd64 leg only; every other run runs both architectures, since nothing else ever starts the
-  # arm64 image. It needs both image builds, one of which every event skips, so its own status function accepts either
-  # skipped: `build` pushes what a staging run pulls, and `build-local` writes the cache a pull request's legs build from.
-  # Without that wait seven legs built the core at once, each from nothing, and Maven Central refused one (2026-12-16).
+  # request, a push to another branch — writes to no registry, so there is nothing to pull: the lane loads the two
+  # images the image build of its own run exported for its architecture (`Keep the image for the stack lanes`), the bytes
+  # that build made, records nothing and pushes nothing; a local run builds them with the host's Docker. A pull request
+  # runs the amd64 leg only; every other run runs both architectures, since nothing else ever starts the arm64 image. It
+  # needs both image builds, one of which every event skips, so its own status function accepts either skipped: `build`
+  # pushes what a staging run pulls or exports what another push loads, `build-local` exports what a pull request's legs
+  # load. Each leg once built the images itself, and seven legs compiled the core at once, each from nothing, which Maven
+  # Central refused (2026-12-16).
   stack:
     name: Stack lane L1 (${{ matrix.arch }}, ${{ matrix.domain }})
     runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
@@ -1243,52 +1326,31 @@ jobs:
           python3 -m venv "${RUNNER_TEMP}/stack-venv"
           "${RUNNER_TEMP}/stack-venv/bin/pip" install --quiet --require-hashes --only-binary :all: -r scripts/requirements-release.txt
 
-      - name: Set up Docker Buildx
-        if: needs.version.outputs.kind != 'stage'
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      # A run that does not stage: the candidate is built here, as `build` built it (same Dockerfile, target, platform
-      # and arguments), from the cache `build` wrote for this image and architecture, loaded into this runner's Docker
-      # and never pushed. The app and admin images only: the lane installs through Compose, which never runs the third
-      # image, `veyq-tools` (a cluster's backup gate does, ADR 0098; `build` runs its self-test inside it).
-      - name: Build the candidate app image
-        if: needs.version.outputs.kind != 'stage'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # A run that does not stage: the candidate is the app and admin image the image build of this run exported for this
+      # architecture (`Keep the image for the stack lanes`), loaded into this runner's Docker and never pushed. Those two
+      # only: the lane installs through Compose, which never runs the third image, `veyq-tools` (a cluster's backup gate
+      # does, ADR 0098; `build` runs its self-test inside it).
+      - name: Fetch the candidate images
+        if: needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          context: .
-          file: src/backend/Dockerfile
-          target: runtime-jvm
-          platforms: linux/${{ matrix.arch }}
-          push: false
-          load: true
-          provenance: false
-          sbom: false
-          tags: veyq:candidate-${{ matrix.arch }}
-          build-args: |
-            VEYQ_VERSION=${{ needs.version.outputs.version }}
-            VEYQ_REVISION=sha-${{ github.sha }}
-          cache-from: type=gha,scope=veyq-${{ matrix.arch }}
+          pattern: candidate-veyq*-${{ matrix.arch }}
+          path: ${{ runner.temp }}/candidate
+          merge-multiple: true
 
-      - name: Build the candidate admin image
-        if: needs.version.outputs.kind != 'stage'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: src/admin-web/Dockerfile
-          target: runtime-nginx
-          platforms: linux/${{ matrix.arch }}
-          push: false
-          load: true
-          provenance: false
-          sbom: false
-          tags: veyq-admin:candidate-${{ matrix.arch }}
-          build-args: |
-            VEYQ_VERSION=${{ needs.version.outputs.version }}
-            VEYQ_REVISION=sha-${{ github.sha }}
-          cache-from: type=gha,scope=veyq-admin-${{ matrix.arch }}
+      - name: Load the candidate images
+        if: needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          for image in veyq veyq-admin; do
+            docker load --input "${RUNNER_TEMP}/candidate/${image}.tar"
+            docker image inspect --format "${image}:candidate-${ARCH} is {{.Id}}" "${image}:candidate-${ARCH}"
+          done
 
-      # Never runs on GitHub. scripts/run_pipeline.py cannot run the two actions above, so on its host this builds the
-      # same two images with the host's own Docker, under the same local names.
+      # Never runs on GitHub. scripts/run_pipeline.py has no artifact of the image build's to load, so on its host this
+      # builds the same two images with the host's own Docker, under the same local names.
       - name: Build the candidate images (the host's Docker)
         if: runner.environment != 'github-hosted' && needs.version.outputs.kind != 'stage'
         env:
@@ -1508,48 +1570,27 @@ jobs:
         with:
           cosign-release: v3.1.6
 
-      - name: Set up Docker Buildx
-        if: steps.predecessor.outputs.ref != '' && needs.version.outputs.kind != 'stage'
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      # A run that does not stage: the candidate is built here, as lane L1 builds it, from the cache `build` wrote.
-      - name: Build the candidate app image
-        if: steps.predecessor.outputs.ref != '' && needs.version.outputs.kind != 'stage'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # A run that does not stage: the candidate lane L1 loads, the images this run's image build exported.
+      - name: Fetch the candidate images
+        if: steps.predecessor.outputs.ref != '' && needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          context: .
-          file: src/backend/Dockerfile
-          target: runtime-jvm
-          platforms: linux/${{ matrix.arch }}
-          push: false
-          load: true
-          provenance: false
-          sbom: false
-          tags: veyq:candidate-${{ matrix.arch }}
-          build-args: |
-            VEYQ_VERSION=${{ needs.version.outputs.version }}
-            VEYQ_REVISION=sha-${{ github.sha }}
-          cache-from: type=gha,scope=veyq-${{ matrix.arch }}
+          pattern: candidate-veyq*-${{ matrix.arch }}
+          path: ${{ runner.temp }}/candidate
+          merge-multiple: true
 
-      - name: Build the candidate admin image
-        if: steps.predecessor.outputs.ref != '' && needs.version.outputs.kind != 'stage'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: src/admin-web/Dockerfile
-          target: runtime-nginx
-          platforms: linux/${{ matrix.arch }}
-          push: false
-          load: true
-          provenance: false
-          sbom: false
-          tags: veyq-admin:candidate-${{ matrix.arch }}
-          build-args: |
-            VEYQ_VERSION=${{ needs.version.outputs.version }}
-            VEYQ_REVISION=sha-${{ github.sha }}
-          cache-from: type=gha,scope=veyq-admin-${{ matrix.arch }}
+      - name: Load the candidate images
+        if: steps.predecessor.outputs.ref != '' && needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          for image in veyq veyq-admin; do
+            docker load --input "${RUNNER_TEMP}/candidate/${image}.tar"
+            docker image inspect --format "${image}:candidate-${ARCH} is {{.Id}}" "${image}:candidate-${ARCH}"
+          done
 
-      # Never runs on GitHub: scripts/run_pipeline.py's stand-in for the two actions above, as lane L1's.
+      # Never runs on GitHub: scripts/run_pipeline.py's stand-in for the two steps above, as lane L1's.
       - name: Build the candidate images (the host's Docker)
         if: steps.predecessor.outputs.ref != '' && runner.environment != 'github-hosted' && needs.version.outputs.kind != 'stage'
         env:
@@ -1823,48 +1864,28 @@ jobs:
           done
 
       # A push to a branch that does not stage (one other than `main` or `release/<major>.x` — the trigger names none
-      # today — or a local run of scripts/run_pipeline.py) builds the candidate here, as lane L1 does, from the cache.
-      - name: Set up Docker Buildx
-        if: needs.version.outputs.kind != 'stage'
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Build the candidate app image
-        if: needs.version.outputs.kind != 'stage'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # today) loads the candidate `build` exported, as lane L1 does; a local run of scripts/run_pipeline.py builds it
+      # below, with the host's Docker.
+      - name: Fetch the candidate images
+        if: needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          context: .
-          file: src/backend/Dockerfile
-          target: runtime-jvm
-          platforms: linux/${{ matrix.arch }}
-          push: false
-          load: true
-          provenance: false
-          sbom: false
-          tags: veyq:candidate-${{ matrix.arch }}
-          build-args: |
-            VEYQ_VERSION=${{ needs.version.outputs.version }}
-            VEYQ_REVISION=sha-${{ github.sha }}
-          cache-from: type=gha,scope=veyq-${{ matrix.arch }}
+          pattern: candidate-veyq*-${{ matrix.arch }}
+          path: ${{ runner.temp }}/candidate
+          merge-multiple: true
 
-      - name: Build the candidate admin image
-        if: needs.version.outputs.kind != 'stage'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: src/admin-web/Dockerfile
-          target: runtime-nginx
-          platforms: linux/${{ matrix.arch }}
-          push: false
-          load: true
-          provenance: false
-          sbom: false
-          tags: veyq-admin:candidate-${{ matrix.arch }}
-          build-args: |
-            VEYQ_VERSION=${{ needs.version.outputs.version }}
-            VEYQ_REVISION=sha-${{ github.sha }}
-          cache-from: type=gha,scope=veyq-admin-${{ matrix.arch }}
+      - name: Load the candidate images
+        if: needs.version.outputs.kind != 'stage' && runner.environment == 'github-hosted'
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          for image in veyq veyq-admin; do
+            docker load --input "${RUNNER_TEMP}/candidate/${image}.tar"
+            docker image inspect --format "${image}:candidate-${ARCH} is {{.Id}}" "${image}:candidate-${ARCH}"
+          done
 
-      # Never runs on GitHub: scripts/run_pipeline.py's stand-in for the two actions above, as lane L1's.
+      # Never runs on GitHub: scripts/run_pipeline.py's stand-in for the two steps above, as lane L1's.
       - name: Build the candidate images (the host's Docker)
         if: runner.environment != 'github-hosted' && needs.version.outputs.kind != 'stage'
         env:
@@ -1943,6 +1964,9 @@ jobs:
   # run replaces them.
   app-inputs:
     name: Desktop app inputs
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     # Kotlin/Native cross-compiles both targets from x86-64 Linux, the C libraries by its own clang (no Xcode, no Apple
     # target in the graph). On macOS until 2026-12-16, when GitHub had no Mac for this job in two runs of three and none
     # of the packages was built (ADR 0156 decision log 80).
@@ -2002,6 +2026,9 @@ jobs:
   # Look renders them (src/mobile/theme/generate_theme.py).
   app-icons:
     name: Windows app icons (macOS)
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     runs-on: macos-latest
     timeout-minutes: 10
     permissions:
@@ -2028,6 +2055,9 @@ jobs:
   # that can; `--continue`: one module's red hides no other's.
   core-apple:
     name: Kotlin core tests on macOS and iOS
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     runs-on: macos-latest
     timeout-minutes: 90 # an estimate until the first run replaces it
     permissions:
@@ -2073,6 +2103,9 @@ jobs:
   # hosts: Kotlin/Native cross-compiles them from x86-64 Linux, and no Linux arm64 or Windows host links Kotlin.
   core-test-binaries:
     name: Kotlin core test binaries
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90 # an estimate until the first run replaces it
     permissions:
@@ -2154,16 +2187,20 @@ jobs:
   # The core's Linux tests (inbox #1102), each architecture on its own runner, natively: the binaries
   # `core-test-binaries` linked, run by `run.py test --prebuilt` in the Fedora 44 container a developer runs them in — the
   # wall clock in Europe/Berlin, the DeviceKeys contract over a real Secret Service (gnome-keyring-daemon on a session bus of its
-  # own), the Secret Service probe without a bus and without libsecret. Docker is the runner's. The budget is an
+  # own), the Secret Service probe without a bus and without libsecret. Docker is the runner's; the container's image is
+  # our registry's (linux-images.yml), built here only while there is none for its Containerfile. The budget is an
   # estimate until the first run replaces it (the same binaries' run on Windows took 2.7 min locally).
   kotlin-core-linux:
     name: Kotlin core tests on Linux (${{ matrix.arch }})
+    if: >-
+      !cancelled() && needs.core-test-binaries.result == 'success'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     needs:
       - core-test-binaries
     permissions:
       contents: read
+      packages: read # our build of the container's image
     strategy:
       fail-fast: false
       matrix:
@@ -2182,7 +2219,17 @@ jobs:
           name: core-tests-linux-${{ matrix.arch }}
           path: src/mobile
 
+      # Our build images are private (linux-images.yml). A fork's run that may not read them builds from Fedora's mirrors.
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Run the core's Linux tests
+        env:
+          VEYQ_LINUX_IMAGES: ghcr.io/${{ github.repository_owner }}
         run: python3 src/mobile/linux/run.py test --prebuilt
 
   # The core's Windows tests (inbox #1102) on x64 Windows, the binaries `core-test-binaries` linked, run by `run.py test
@@ -2192,6 +2239,8 @@ jobs:
   # replaces it.
   kotlin-core-windows:
     name: Kotlin core tests on Windows (x64)
+    if: >-
+      !cancelled() && needs.core-test-binaries.result == 'success'
     runs-on: windows-latest
     timeout-minutes: 20
     needs:
@@ -2221,13 +2270,15 @@ jobs:
 
   flatpak:
     name: Flatpak (${{ matrix.arch }})
+    if: >-
+      !cancelled() && needs.app-inputs.result == 'success'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     needs:
       - app-inputs
     permissions:
       contents: read
-      packages: read # our copy of the runtimes
+      packages: read # our copy of the runtimes, our build of the two images
     strategy:
       fail-fast: false
       matrix:
@@ -2261,7 +2312,8 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
           df -h /
 
-      # Our copy of the runtimes is private (flatpak-runtime.yml). A fork's run that may not read it builds from Flathub.
+      # Our copy of the runtimes is private (flatpak-runtime.yml), as are our build images (linux-images.yml). A fork's run
+      # that may not read them builds from Flathub and from Fedora's mirrors.
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -2277,6 +2329,7 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
           VEYQ_RUNTIME_COPY: ghcr.io/${{ github.repository_owner }}/veyq-flatpak-runtime
+          VEYQ_LINUX_IMAGES: ghcr.io/${{ github.repository_owner }}
         run: python3 src/mobile/linux/run.py flatpak --arch "$ARCH" --prebuilt --smoke
 
       - name: Keep the bundle
@@ -2289,6 +2342,8 @@ jobs:
 
   msix:
     name: MSIX (x64)
+    if: >-
+      !cancelled() && needs.app-inputs.result == 'success' && needs.app-icons.result == 'success'
     runs-on: windows-latest
     timeout-minutes: 45
     needs:
@@ -2349,6 +2404,9 @@ jobs:
   # iPad and Apple TV have no release file (decision 1). The budget is an estimate until the first run replaces it.
   dmg:
     name: macOS DMG
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     runs-on: macos-latest
     timeout-minutes: 90
     permissions:
@@ -2417,8 +2475,14 @@ jobs:
   # what `apps-stage` stages and app-release.yml signs with the project's key; the copy's bytes go nowhere.
   apk:
     name: Android APK
+    needs:
+      - changes
+    if: needs.changes.outputs.apps == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 45 # an estimate until the first run replaces it
+    # Measured 9m05s (2026-12-17, run 50145543764: the build 6m04s, the image and AVD 46 s, the boot 59 s, the
+    # install and sign-in 41 s), plus room for one of package.py's waits to spend its whole budget and say so (the
+    # longest, the image's install, 15 min) before this ends the job silently.
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
@@ -2478,7 +2542,10 @@ jobs:
   # `digest-*` name, which are the images' that publish.yml and the lanes read).
   apps-stage:
     name: Stage the app packages
-    if: github.event_name == 'push'
+    if: >-
+      !cancelled() && github.event_name == 'push'
+      && needs.version.result == 'success' && needs.flatpak.result == 'success' && needs.msix.result == 'success'
+      && needs.apk.result == 'success' && needs.dmg.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs:
@@ -2558,15 +2625,17 @@ jobs:
   # Every stage passed (ADR 0091 decision 2): the job publish.yml reads, by its result in this run, before it signs
   # this run's staging — so the build may start beside the tests. `always()` so that a job SKIPPED by design does not
   # skip this one, as a skipped need otherwise would: the one build of the two that this event does not run (`build` on
-  # a push, `build-local` on a pull request), `apps-stage`, which a pull request does not run, and lane L3 on a pull
-  # request — each accepted skipped on that event alone, so on a push they must pass. Every result then gates it
-  # explicitly, and a red stage SKIPS it.
+  # a push, `build-local` on a pull request), `apps-stage`, which a pull request does not run, lane L3 on a pull
+  # request, and the native apps' jobs on a pull request whose change cannot reach them (`changes`) — each accepted
+  # skipped on that event alone, so on a push they must pass. Every result then gates it explicitly, and a red stage
+  # SKIPS it.
   # validate_release_identity.py holds the list to every job of this file and the skips it accepts to those two.
   green:
     name: Pipeline green
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs:
+      - changes
       - guards
       - pins
       - backend
@@ -2596,12 +2665,14 @@ jobs:
       - apps-stage
     if: >-
       always()
+      && needs.changes.result == 'success'
       && needs.guards.result == 'success'
       && needs.pins.result == 'success'
       && needs.backend.result == 'success'
       && needs.backend-races.result == 'success'
       && needs.frontend.result == 'success'
-      && needs.kotlin-core.result == 'success'
+      && (needs.kotlin-core.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.kotlin-core.result)
       && needs.webp-encoder.result == 'success'
       && needs.chart.result == 'success'
       && needs.web-e2e.result == 'success'
@@ -2613,16 +2684,27 @@ jobs:
       && needs.stack-upgrade.result == 'success'
       && (needs.stack-restore.result == 'success' || github.event_name == 'pull_request')
       && contains(fromJSON('["success", "skipped"]'), needs.stack-restore.result)
-      && needs.app-inputs.result == 'success'
-      && needs.app-icons.result == 'success'
-      && needs.core-apple.result == 'success'
-      && needs.core-test-binaries.result == 'success'
-      && needs.kotlin-core-linux.result == 'success'
-      && needs.kotlin-core-windows.result == 'success'
-      && needs.flatpak.result == 'success'
-      && needs.msix.result == 'success'
-      && needs.apk.result == 'success'
-      && needs.dmg.result == 'success'
+      && (needs.app-inputs.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.app-inputs.result)
+      && (needs.app-icons.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.app-icons.result)
+      && (needs.core-apple.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.core-apple.result)
+      && (needs.core-test-binaries.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.core-test-binaries.result)
+      && (needs.kotlin-core-linux.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.kotlin-core-linux.result)
+      && (needs.kotlin-core-windows.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.kotlin-core-windows.result)
+      && (needs.flatpak.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.flatpak.result)
+      && (needs.msix.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.msix.result)
+      && (needs.apk.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.apk.result)
+      && (needs.dmg.result == 'success' || github.event_name == 'pull_request')
+      && contains(fromJSON('["success", "skipped"]'), needs.dmg.result)
+      && (needs.apps-stage.result == 'success' || github.event_name == 'pull_request')
       && contains(fromJSON('["success", "skipped"]'), needs.apps-stage.result)
     permissions:
       contents: read # reads only its needs' results; no checkout

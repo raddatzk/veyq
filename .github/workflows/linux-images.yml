@@ -1,0 +1,66 @@
+# Our build of the Linux app's two build images (ADR 0139 decision 11, amended 2026-12-18): `src/mobile/linux/Containerfile`
+# (the app's build and run environment: the core's Linux tests, cargo, `run.py run`) and `src/mobile/linux/flatpak/Containerfile`
+# (the Flatpak's builder). Every Checks run used to build both from Fedora's mirrors, about 440 packages, and a slow mirror
+# timed a job out (run 50239004776: rust at 80 KiB/s).
+#
+# One image per Containerfile and architecture, `ghcr.io/<owner>/<local name>:<hash>-<arch>`, `<hash>` the
+# Containerfile's own SHA-256, so a changed recipe is a new tag. Written by `run.py images --push`, read by every
+# `run.py` verb that runs one, which builds the image itself while there is none to read — as in the pull request that
+# changes a Containerfile, whose image is written here once it reaches main. A tag that exists is never written again.
+#
+# THE PACKAGES STAY PRIVATE, as GHCR creates them, for the reason flatpak-runtime.yml's copy does: public, they would be
+# veyq handing out Fedora's binaries. Whoever cannot read them builds from Fedora's mirrors, as before.
+name: Linux build images
+
+on:
+  push:
+    branches: [ "main" ]
+    paths:
+      - src/mobile/linux/Containerfile
+      - src/mobile/linux/flatpak/Containerfile
+      - src/mobile/linux/run.py
+      - .github/workflows/linux-images.yml
+  # A run that failed is made good; with both images there it takes seconds.
+  schedule:
+    - cron: "10 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: veyq-linux-images
+  cancel-in-progress: false
+
+jobs:
+  images:
+    name: Build the images (${{ matrix.arch }})
+    if: github.ref == 'refs/heads/main'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write # the images; the commit's code runs with it, on main alone
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Write the images that are missing
+        env:
+          ARCH: ${{ matrix.arch }}
+          VEYQ_LINUX_IMAGES: ghcr.io/${{ github.repository_owner }}
+        run: python3 src/mobile/linux/run.py images --arch "$ARCH" --push
