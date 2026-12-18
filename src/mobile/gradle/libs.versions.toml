@@ -1,5 +1,5 @@
-# The veyq app's build (src/mobile/, ADR 0123). Kotlin is the backend's version (src/backend/gradle/libs.versions.toml),
-# so one Kotlin runs in the repository.
+# The veyq app's build (src/mobile/, ADR 0123). Kotlin moves ahead of the backend's (src/backend/gradle/libs.versions.toml):
+# Renovate holds the backend's below the newest Kotlin CodeQL extracts, and src/mobile is no CodeQL input (renovate.json5).
 [versions]
 kotlin = "2.5.0"
 agp = "9.5.3"
