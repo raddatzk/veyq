@@ -152,10 +152,10 @@ subprojects {
             dependencies {
                 openApiGenerator(libs.openapi.generator)
                 constraints {
-                    openApiGenerator("com.fasterxml.jackson.core:jackson-core:2.22.4")
-                    openApiGenerator("com.fasterxml.jackson.core:jackson-databind:2.22.4")
-                    openApiGenerator("com.google.guava:guava:33.7.2-jre")
-                    openApiGenerator("com.github.jknack:handlebars:4.5.8")
+                    openApiGenerator("com.fasterxml.jackson.core:jackson-core:2.23.1")
+                    openApiGenerator("com.fasterxml.jackson.core:jackson-databind:2.23.1")
+                    openApiGenerator("com.google.guava:guava:33.8.0-jre")
+                    openApiGenerator("com.github.jknack:handlebars:4.6.1")
                 }
             }
             val generatedApi = layout.buildDirectory.dir("generated/openapi")
