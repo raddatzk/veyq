@@ -237,7 +237,7 @@ DEFAULT_BACKUP_ROOT = REPO / "infra/backups"
 # host happens to carry years later — and neither tool is installed on a typical dev host anyway, so a host
 # install would be a new prerequisite for the runbook and for CI.
 RCLONE_IMAGE = "rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134"
-DB_IMAGE = "mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba"
+DB_IMAGE = "mariadb:12.3@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021"
 
 # The rclone remote's name. Only ever appears in `RCLONE_CONFIG_<NAME>_*` and in `<name>:<bucket>` — never in a
 # config file, because none is written. rclone logs `NOTICE: Config file ... not found - using defaults` on
