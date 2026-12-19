@@ -56,6 +56,17 @@ def expect(label: str, want: bool, got: tuple[bool, str], why: str = "") -> None
 # --- reruns -------------------------------------------------------------------------------------------------------------
 expect("one job GitHub gave no runner is rerun (run 50279976774's shape)", True,
        ru.verdict(REPO, run(), GREEN + [DMG], notes, SHA), "macOS DMG")
+GATE_RED = [job(1, "Backend checks", "success", "GitHub Actions 12"), job(2, "Pipeline green", "failure", "GitHub Actions 7")]
+expect("the gate, red because a job had no runner, does not stop the rerun (checks.yml since 2026-12-19)", True,
+       ru.verdict(REPO, run(), GATE_RED + [DMG], notes, SHA), "macOS DMG")
+expect("the gate red alone reruns nothing", False, ru.verdict(REPO, run(), GATE_RED, notes, SHA), "no job")
+expect("the gate red beside a red test reruns nothing", False,
+       ru.verdict(REPO, run(), GATE_RED + [DMG, job(5, "Backend checks", "failure", "GitHub Actions 3")], notes, SHA),
+       "another reason")
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import snapshot  # noqa: E402 — the gate's name, as the publish reads it
+check("the gate's name is the one scripts/snapshot.py reads", ru.GATE_JOB_NAME == snapshot.GATE_JOB_NAME,
+      f"{ru.GATE_JOB_NAME!r} != {snapshot.GATE_JOB_NAME!r}")
 expect("two of them are rerun together", True,
        ru.verdict(REPO, run(), GREEN + [DMG, job(4, "Windows app icons (macOS)", "cancelled")], notes, SHA),
        "Windows app icons (macOS)")
