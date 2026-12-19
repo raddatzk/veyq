@@ -70,8 +70,9 @@ extraction is for the rest). A `runtime.pins` anywhere else, or no such schedule
 **Not pins.** `runs-on:` labels name GitHub-hosted runner images, which GitHub moves and nobody here can pin. An
 image given by a variable with no default (`image: ${VEYQ_IMAGE:?…}`) is the operator's input, not a value of this
 tree. An `engines` range says what the package runs on, not what is installed. An Android API level (a version
-catalog's `android-compileSdk`, `-minSdk`, `-targetSdk`, one whole number) says which Android the app is written
-against and runs on: a decision with its own behaviour changes, which no datasource offers as a version. A `docker run "$IMAGE_REF"` names an
+catalog's `android-compileSdk`, `-minSdk`, `-targetSdk`, a whole number or a minor level such as `37.1`) says which
+Android the app is written against and runs on: a decision with its own behaviour changes, which no datasource offers as
+a version. A `docker run "$IMAGE_REF"` names an
 image built here.
 
 **Its limits — what a green run does NOT prove.** That a reached pin is UPDATED: a manager may extract it and a
@@ -510,8 +511,10 @@ def shape_gradle_wrapper(path: str, text: str) -> list[Pin]:
 COORD_RE = re.compile(r'"([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+):([0-9][A-Za-z0-9_.+-]*)"')
 
 
-# An Android API level, no pin (the docstring's § Not pins).
+# An Android API level, no pin (the docstring's § Not pins): the key, and its value, a whole level or a minor one
+# (`37.1`, AGP 9's `release(37) { minorApiLevel = 1 }`).
 ANDROID_API_LEVEL = re.compile(r"^android-(?:compile|min|target)Sdk$")
+ANDROID_API_VALUE = re.compile(r"^[0-9]+(?:\.[0-9]+)?$")
 
 
 def shape_gradle(path: str, text: str) -> list[Pin]:
@@ -532,7 +535,7 @@ def shape_gradle(path: str, text: str) -> list[Pin]:
                     raw = match.group(2)
                     found = re.search(r'"([^"]*)"', raw)
                     value = found.group(1) if found else ""
-                    if ANDROID_API_LEVEL.match(match.group(1)) and value.isdigit():
+                    if ANDROID_API_LEVEL.match(match.group(1)) and ANDROID_API_VALUE.match(value):
                         continue
                     pin = Pin(path, number, "gradle", stripped, value=value)
                     if not re.search(r"\d", value):

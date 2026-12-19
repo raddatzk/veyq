@@ -2120,7 +2120,11 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
 - A fresh worktree builds everything its first `linux/run.py run` needs — libsodium for each Kotlin/Native target, the
   bridge, the whole cargo tree in a new `veyq-linux-target-<checkout>` volume — about 20 minutes (2026-11-21); remove
   that volume when the worktree goes. A fresh worktree has no `local.properties`: `ANDROID_HOME=$HOME/Library/Android/sdk
-  ./gradlew :android:assembleDebug`.
+  ./gradlew :android:assembleDebug`. The SDK platform it compiles against is the catalog's `android-compileSdk`
+  (`37.1`, a minor level: `release(37) { minorApiLevel = 1 }`), and AGP installs it into `ANDROID_HOME` itself where it is
+  missing and the SDK's license is accepted (`Installing Android SDK Platform 37.1` in a Mac's first
+  `:android:assembleDebug`, measured 2026-12-19; GitHub's Ubuntu image accepts it, as `package.py`'s `sdkmanager` installs
+  there with no answer to give): no second pin, no `sdkmanager` line.
 - A Broadway pass whose page connects anew per batch finds the app as the last batch left it, an open popover included:
   a click aimed at the popover's button then closes it. Read the state (a shot, the log) before a batch that opens one.
 - **A TV (ADR 0159, 0160).** The form is one fact, `ThisDevice.form` (the host sets `DeviceForm.TV`, with no

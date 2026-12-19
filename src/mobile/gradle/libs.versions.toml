@@ -3,7 +3,7 @@
 [versions]
 kotlin = "2.5.0"
 agp = "9.5.3"
-android-compileSdk = "37"
+android-compileSdk = "37.1"
 android-minSdk = "31"
 android-targetSdk = "37"
 ktor = "3.6.2"

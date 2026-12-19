@@ -261,9 +261,11 @@ def main() -> int:
         expect(f"unreached {label} is red", run(TREE, without(EXTRACTED, manager, path, predicate)), 1, needle,
                "no Renovate manager extracts it")
 
-    # An Android API level is a decision, not a pin; a value that is no whole number, or another key, still is one.
+    # An Android API level, whole or minor, is a decision, not a pin; another value, or another key, still is one.
     catalog = "gradle/libs.versions.toml"
-    for line, code in (('android-compileSdk = "37"', 0), ('android-compileSdk = "37.1"', 1), ('android-lint = "37"', 1)):
+    for line, code in (('android-compileSdk = "37"', 0), ('android-compileSdk = "37.1"', 0),
+                       ('android-compileSdk = "37.1.0"', 1), ('android-compileSdk = "Baklava"', 1),
+                       ('android-lint = "37"', 1), ('android-lint = "37.1"', 1)):
         levels = dict(TREE) | {catalog: TREE[catalog].replace("[versions]\n", f"[versions]\n{line}\n")}
         expect(f"`{line}` is {'a pin nothing reaches' if code else 'no pin'}", run(levels, EXTRACTED), code,
                f"gradle `{line}`" if code else "every one reached")

@@ -391,10 +391,5 @@
       matchPackageNames: ["/^org\\.jetbrains\\.kotlin[.:]/"],
       allowedVersions: "/^2\\.4\\.([0-9]|[12][0-9])(\\.|-|$)/",
     },
-    {
-      description: "src/mobile's Compose BOM below 2026.12.00: its Compose 1.13.1 asks every app that depends on it to compile against Android 37.1, and :android compiles against 37.0 (`android-compileSdk`; PR #127's metadata derive on macOS, `:android:checkDebugAarMetadata`, measured 2026-12-18). A minor API level is no whole number, which scripts/pin_inventory.py reads as a pin rather than a decision, and android/build.gradle.kts reads the level as one, so raising it is a change of its own. Lifted in the change that moves compileSdk to 37.1.",
-      matchPackageNames: ["androidx.compose:compose-bom"],
-      allowedVersions: "/^2026\\.(0[0-9]|1[01])\\./",
-    },
   ],
 }
