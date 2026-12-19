@@ -9,7 +9,7 @@
 # version: validate_image_pins.py): the core's `jvmToolchain(21)` binds only its JVM compilations, and only
 # `:composition:jsPackage` runs — no JVM compile, no Android SDK, no Kotlin/Native and none of Kotlin's own Node, Yarn or npm
 # (src/mobile/build.gradle.kts refuses a build that reaches one). Python runs the core's two generators (theme, words).
-FROM eclipse-temurin:25-jdk-jammy@sha256:43d6f1775a0660b561c1c42edfdf8538a89672a040961acb3730c3ccc53c53de AS core-js-build
+FROM eclipse-temurin:25-jdk-jammy@sha256:511b1bc3d37a73f53a66a5bb38f15ec4564214eb4db3ecc3dad364352e7429e5 AS core-js-build
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 \
     && rm -rf /var/lib/apt/lists/*
@@ -84,7 +84,7 @@ RUN pnpm run build && pnpm run verify:no-backdoor && pnpm run verify:csp && pnpm
 
 # --- backend (JVM) ---------------------------------------------------------------------------------------
 # The JDK is the backend's one Java major (gradle/libs.versions.toml's `java`, ADR 0119): Gradle's toolchain finds it here.
-FROM eclipse-temurin:25-jdk-jammy@sha256:43d6f1775a0660b561c1c42edfdf8538a89672a040961acb3730c3ccc53c53de AS backend-build-base
+FROM eclipse-temurin:25-jdk-jammy@sha256:511b1bc3d37a73f53a66a5bb38f15ec4564214eb4db3ecc3dad364352e7429e5 AS backend-build-base
 WORKDIR /repo/src/backend
 # gradle.properties (build-JVM heap) is not an optional extra, and neither is :core's pitest.scope.json:
 # core/build.gradle.kts parses the PIT manifest at CONFIGURATION time, so even `gradlew help` dies without it. Both

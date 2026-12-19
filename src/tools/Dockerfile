@@ -9,12 +9,12 @@
 # The client binaries of the server's own version (`mariadb:12.3`, the pin validate_image_pins.py holds): Ubuntu's
 # archive carries 10.11, so they are copied from the pinned server image, which is Ubuntu 24.04 like the base below
 # — the same C library, measured with `ldd`.
-FROM mariadb:12.3@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba AS mariadb-client
+FROM mariadb:12.3@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021 AS mariadb-client
 
 # The rclone the tool already runs as a container (`RCLONE_IMAGE`), as a binary: a static Go build.
 FROM rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134 AS rclone
 
-FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS runtime-tools
+FROM ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18 AS runtime-tools
 # python3 for the tool; libedit2, libncurses6 and libbsd0 for the `mariadb` client, which links them (`ldd` on the
 # pinned image), libssl3t64 and zlib1g for both client binaries; ca-certificates for an operator's own store over TLS.
 RUN apt-get update \
