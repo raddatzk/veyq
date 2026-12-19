@@ -114,7 +114,11 @@ androidComponents {
 
 android {
     namespace = "me.raddatz.veyq.mobile.android"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    // The catalog's level, whole (`37`) or minor (`37.1`): Compose 1.13.1 asks for 37.1, AGP 9's `minorApiLevel`.
+    compileSdk {
+        val level = libs.versions.android.compileSdk.get().split(".").map(String::toInt)
+        version = release(level[0]) { minorApiLevel = level.getOrNull(1) }
+    }
 
     defaultConfig {
         applicationId = "app.veyq"
