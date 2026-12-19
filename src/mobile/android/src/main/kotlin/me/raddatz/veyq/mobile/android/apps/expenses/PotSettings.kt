@@ -16,12 +16,13 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -115,7 +116,7 @@ private fun BaseCurrency(view: PotView, ui: SettingsUi) {
         OutlinedTextField(
             view.currency ?: "", {}, readOnly = true, label = { Text(stringResource(R.string.pot_base_currency)) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
-            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
         )
         ExposedDropdownMenu(open, { open = false }) {
             for (code in currencies) DropdownMenuItem(text = { Text(code) }, onClick = {
@@ -229,7 +230,7 @@ private fun People(view: PotView, ui: SettingsUi) {
                 OutlinedTextField(
                     chosen?.name ?: "", {}, readOnly = true, label = { Text(stringResource(R.string.people_choose_member)) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
-                    modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                 )
                 ExposedDropdownMenu(open, { open = false }) {
                     for (m in view.addableMembers) DropdownMenuItem(text = { Text(m.name) }, onClick = { chosen = m; open = false })
