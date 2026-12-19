@@ -156,9 +156,11 @@ services:
   # Chromium reads no NSS db). The orchestrator starts it with `compose run --rm browser` after `up`; the profile keeps
   # `up` from starting it. The image's Playwright version is tests/e2e/package.json's exact pin (the orchestrator refuses a
   # mismatch at preflight, scripts/validate_image_pins.py in the trust chain); bump both together: Renovate's `playwright`
-  # group moves the library and this image in one pull request (renovate.json5). The pin is written out at each service,
-  # never as a YAML anchor: an updater that matches `image:` followed by the reference cannot rewrite a `&name` between
-  # the two (Dependabot's compose updater failed on one, "Expected content to change!", 2026-11-12).
+  # group moves the library once it is three days old, and the library's update moves this image to its version
+  # (`pin_follow.py playwright-image`; the image's own version updates are never proposed, renovate.json5). The pin is
+  # written out at each service, never as a YAML anchor: an updater that matches `image:` followed by the reference
+  # cannot rewrite a `&name` between the two (Dependabot's compose updater failed on one, "Expected content to change!",
+  # 2026-11-12).
   #
   # How it reaches the instance, decided in phase 2 — the way an operator does, without publishing anything:
   #   - the domain through Traefik: on `edge`, Chromium resolves `veyq.test` and every `*.veyq.test` to the `traefik`

@@ -33,7 +33,8 @@ version a tracked `pnpm-lock.yaml` resolves for `@playwright/test`, `playwright`
 whatever the manifest says: an override or a second copy would drive another browser build) are one version — lane
 L1's browser is the image's, driven by the library (ADR 0090 decision 3). Dependabot proposed the two in different
 pull requests, so the library's bump was red here until the image followed (2026-11-12); Renovate's `playwright` group
-moves them in one. Each side without the other is red too: a check that finds one half checked nothing.
+moves them in one, the image following the library's version (`pin_follow.py playwright-image`) since its own version
+moved ahead of the library's cool-down (PR #130, 2026-12-18). Each side without the other is red too: a check that finds one half checked nothing.
 
 **The defect that bought it.** Live when this guard was written (2026-09-25, cr-image-provenance-verifiable):
 the signed release recipe ran `mariadb`, `garage` and `traefik` by tag, the chart did the same, the backup tool
@@ -294,7 +295,7 @@ if len(playwright_versions) > 1:
         f"Playwright is pinned at {len(playwright_versions)} versions ({listing}). The library must be exactly the "
         f"image's browser's: move the image to `{PLAYWRIGHT_REPO}:v<version>-<suffix>@sha256:<its multi-arch index "
         f"digest>` in the same change as the library, and the lockfile resolving it (Renovate's `playwright` group in "
-        f"renovate.json5 moves the two together)."
+        f"renovate.json5 moves the two together; `python3 scripts/pin_follow.py playwright-image` writes the image)."
     )
 
 kinds = {kind for _, kind, _ in sites}
