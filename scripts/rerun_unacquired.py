@@ -10,7 +10,9 @@ failed jobs (GitHub's *re-run failed jobs*: those jobs and what needs them, the 
   4. that branch still points at the run's commit, because a newer push has its own run;
   5. every job of its latest attempt that ended `failure`, `cancelled` or `timed_out` is a job GitHub never gave a
      runner. Such a job is cancelled, has no runner, and carries GitHub's annotation "The job was not acquired by
-     Runner of type hosted even after multiple attempts".
+     Runner of type hosted even after multiple attempts". The gate (`Pipeline green`) is not counted: it fails BECAUSE
+     a stage did (checks.yml, never skipped since 2026-12-19), so it is red with them and rerun with them, and red
+     alone it reruns nothing.
 
 Anything else red (a test, a timeout, a cancel by a newer push) leaves the run as it is, because a rerun would hide it.
 Run without `--dry-run`, it calls the API; with it, it only prints the verdict.
@@ -36,6 +38,8 @@ from typing import Callable
 
 UNACQUIRED = "was not acquired by Runner"
 RED = {"failure", "cancelled", "timed_out"}
+# checks.yml's gate, red whenever a stage is (rerun_unacquired_selftest holds it to scripts/snapshot.py's name).
+GATE_JOB_NAME = "Pipeline green"
 # A run's first attempt is 1, so 3 allows two automatic reruns. On 2026-12-18 one was always enough.
 MAX_ATTEMPT = 3
 
@@ -63,7 +67,7 @@ def verdict(repo: str, run: dict, jobs: list[dict], annotations_of: Callable[[in
         return False, "the run's head is not a branch of this repository"
     if branch_head != run.get("head_sha"):
         return False, "the branch has moved on (or is gone) since the run's commit"
-    red = [j for j in jobs if j.get("conclusion") in RED]
+    red = [j for j in jobs if j.get("conclusion") in RED and j.get("name") != GATE_JOB_NAME]
     if not red:
         return False, "no job of the latest attempt is red"
     other = [str(j.get("name")) for j in red if not unacquired(j, annotations_of(int(j["id"])))]

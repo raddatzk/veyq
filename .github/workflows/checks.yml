@@ -2630,12 +2630,14 @@ jobs:
           retention-days: 30
 
   # Every stage passed (ADR 0091 decision 2): the job publish.yml reads, by its result in this run, before it signs
-  # this run's staging — so the build may start beside the tests. `always()` so that a job SKIPPED by design does not
-  # skip this one, as a skipped need otherwise would: the one build of the two that this event does not run (`build` on
-  # a push, `build-local` on a pull request), `apps-stage`, which a pull request does not run, lane L3 on a pull
-  # request, and the native apps' jobs on a pull request whose change cannot reach them (`changes`) — each accepted
-  # skipped on that event alone, so on a push they must pass. Every result then gates it explicitly, and a red stage
-  # SKIPS it.
+  # this run's staging — so the build may start beside the tests. `always()` so that it runs whatever its needs ended
+  # as, and its one step decides: every result is gated explicitly, a job SKIPPED by design accepted — the one build of
+  # the two that this event does not run (`build` on a push, `build-local` on a pull request), `apps-stage`, which a
+  # pull request does not run, lane L3 on a pull request, and the native apps' jobs on a pull request whose change
+  # cannot reach them (`changes`) — each accepted skipped on that event alone, so on a push they must pass. A red stage
+  # FAILS the gate, and a cancelled one too. It is never skipped: `main`'s ruleset requires `Pipeline green`, and GitHub
+  # counts a skipped required check as passed, so a gate skipped behind a red stage left that pull request mergeable
+  # (#107, 2026-12-19; ADR 0091 decision 2, amended 2026-12-19).
   # validate_release_identity.py holds the list to every job of this file and the skips it accepts to those two.
   green:
     name: Pipeline green
@@ -2670,51 +2672,61 @@ jobs:
       - apk
       - dmg
       - apps-stage
-    if: >-
-      always()
-      && needs.changes.result == 'success'
-      && needs.guards.result == 'success'
-      && needs.pins.result == 'success'
-      && needs.backend.result == 'success'
-      && needs.backend-races.result == 'success'
-      && needs.frontend.result == 'success'
-      && (needs.kotlin-core.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.kotlin-core.result)
-      && needs.webp-encoder.result == 'success'
-      && needs.chart.result == 'success'
-      && needs.web-e2e.result == 'success'
-      && needs.api-fuzz.result == 'success'
-      && needs.version.result == 'success'
-      && contains(fromJSON('["success", "skipped"]'), needs.build.result)
-      && contains(fromJSON('["success", "skipped"]'), needs.build-local.result)
-      && needs.stack.result == 'success'
-      && needs.stack-upgrade.result == 'success'
-      && (needs.stack-restore.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.stack-restore.result)
-      && (needs.app-inputs.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.app-inputs.result)
-      && (needs.app-icons.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.app-icons.result)
-      && (needs.core-apple.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.core-apple.result)
-      && (needs.core-test-binaries.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.core-test-binaries.result)
-      && (needs.kotlin-core-linux.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.kotlin-core-linux.result)
-      && (needs.kotlin-core-windows.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.kotlin-core-windows.result)
-      && (needs.flatpak.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.flatpak.result)
-      && (needs.msix.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.msix.result)
-      && (needs.apk.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.apk.result)
-      && (needs.dmg.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.dmg.result)
-      && (needs.apps-stage.result == 'success' || github.event_name == 'pull_request')
-      && contains(fromJSON('["success", "skipped"]'), needs.apps-stage.result)
+    if: always()
     permissions:
       contents: read # reads only its needs' results; no checkout
     steps:
       - name: Every stage passed
-        run: echo "every stage passed"
+        env:
+          PASSED: >-
+            ${{
+            needs.changes.result == 'success'
+            && needs.guards.result == 'success'
+            && needs.pins.result == 'success'
+            && needs.backend.result == 'success'
+            && needs.backend-races.result == 'success'
+            && needs.frontend.result == 'success'
+            && (needs.kotlin-core.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.kotlin-core.result)
+            && needs.webp-encoder.result == 'success'
+            && needs.chart.result == 'success'
+            && needs.web-e2e.result == 'success'
+            && needs.api-fuzz.result == 'success'
+            && needs.version.result == 'success'
+            && contains(fromJSON('["success", "skipped"]'), needs.build.result)
+            && contains(fromJSON('["success", "skipped"]'), needs.build-local.result)
+            && needs.stack.result == 'success'
+            && needs.stack-upgrade.result == 'success'
+            && (needs.stack-restore.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.stack-restore.result)
+            && (needs.app-inputs.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.app-inputs.result)
+            && (needs.app-icons.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.app-icons.result)
+            && (needs.core-apple.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.core-apple.result)
+            && (needs.core-test-binaries.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.core-test-binaries.result)
+            && (needs.kotlin-core-linux.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.kotlin-core-linux.result)
+            && (needs.kotlin-core-windows.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.kotlin-core-windows.result)
+            && (needs.flatpak.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.flatpak.result)
+            && (needs.msix.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.msix.result)
+            && (needs.apk.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.apk.result)
+            && (needs.dmg.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.dmg.result)
+            && (needs.apps-stage.result == 'success' || github.event_name == 'pull_request')
+            && contains(fromJSON('["success", "skipped"]'), needs.apps-stage.result)
+            }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          if [ "$PASSED" != "true" ]; then
+            echo "a stage did not pass (on a ${GITHUB_EVENT_NAME}, a skipped stage passes only where it is accepted):" >&2
+            jq -r 'to_entries[] | "  \(.key): \(.value.result)"' <<< "$NEEDS" >&2
+            exit 1
+          fi
+          echo "every stage passed"
