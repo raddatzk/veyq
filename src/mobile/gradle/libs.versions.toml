@@ -1,27 +1,27 @@
-# The veyq app's build (src/mobile/, ADR 0123). Kotlin is the backend's version (src/backend/gradle/libs.versions.toml),
-# so one Kotlin runs in the repository.
+# The veyq app's build (src/mobile/, ADR 0123). Kotlin moves ahead of the backend's (src/backend/gradle/libs.versions.toml):
+# Renovate holds the backend's below the newest Kotlin CodeQL extracts, and src/mobile is no CodeQL input (renovate.json5).
 [versions]
-kotlin = "2.4.21"
-agp = "9.5.1"
+kotlin = "2.5.0"
+agp = "9.5.3"
 android-compileSdk = "37"
 android-minSdk = "31"
 android-targetSdk = "37"
-ktor = "3.6.1"
+ktor = "3.6.2"
 coroutines = "1.11.0"
-serialization = "1.12.0"
-bouncycastle = "1.86"
+serialization = "1.13.0"
+bouncycastle = "1.87"
 kotlincrypto-sha3 = "0.8.0"
 # The version the core already resolved through Ktor (gradle/verification-metadata.xml): Linux's `localWallClock` names it,
 # and adds no library.
 kotlinx-datetime = "0.8.0-0.6.x-compat"
 compose-bom = "2026.09.00"
 activity-compose = "1.13.0"
-lifecycle = "2.11.0"
+lifecycle = "2.11.1"
 core-ktx = "1.19.1"
 # CameraX (AndroidX, Apache-2.0): the Android app's camera for a QR scan (the QR CR, D4). Checked 2026-11-13 on Google's
 # Maven: 1.6.2 is the latest stable of an actively released library (its metadata updated 2026-11-04 with 1.7.0-rc02),
 # nothing in it relocated or deprecated; Google Play services and ML Kit are not pulled in (`camera-mlkit-vision` is a separate artifact, unused).
-camerax = "1.6.2"
+camerax = "1.7.0"
 # WorkManager (AndroidX, Apache-2.0): the Android app's worker that keeps the process for a pin's fetch, promoted to a
 # `dataSync` foreground service (ADR 0140 decision 9). Checked 2026-11-15 on Google's Maven: 2.12.0 is the latest stable of
 # an actively released library (its metadata updated 2026-09-23), nothing in it relocated or deprecated; the Kotlin

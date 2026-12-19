@@ -495,9 +495,9 @@ A Gradle build of its own, run through its own wrapper.
   check`): the suite's conformance over the web's `@noble/*` under Node, with its bite. No Kotlin/JS test task exists, and
   none of Kotlin's Node, Yarn or npm tasks may run (`src/mobile/build.gradle.kts` fails a build that reaches one).
   `:composition:jsPackage` writes byte-identical output (each module its file, Kotlin's per-module names: the platform's
-  `kotlin_veyq_mobile_core.mjs`, one `.d.mts` for every module's exports) (ADR 0155 decision 2): it sorts the interface lists Kotlin 2.4's
-  dead-code elimination leaves in hash order (KT-68281, `sortFreeInterfaceLists`) and fails on a Kotlin that carries
-  the fix — the upgrade to 2.5 deletes the step. A change to the JavaScript build proves it with three clean builds in
+  `kotlin_veyq_mobile_core.mjs`, one `.d.mts` for every module's exports) (ADR 0155 decision 2): Kotlin 2.5's link does on
+  its own what a sort after it did for 2.4 (KT-68281), as long as the incremental JavaScript caches stay off
+  (`gradle.properties`). A change to the JavaScript build proves it with three clean builds in
   fresh processes (`rm -rf ../packages/core-js/dist; ./gradlew --no-daemon --rerun-tasks :composition:jsPackage`, then
   `find dist -type f | sort | xargs shasum -a 256 | shasum -a 256` in `src/packages/core-js`), one digest.
 - `./gradlew jvmTest macosArm64Test` — every core module's tests (`:core`, `:apps:*`, `:composition`; a module's own:

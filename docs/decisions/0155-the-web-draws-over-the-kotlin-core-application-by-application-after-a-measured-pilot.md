@@ -315,6 +315,11 @@ Measured before the decision (2026-11-20):
   super-interface of one, carries a default member — and fails on a Kotlin that carries the fix, so the step leaves
   with the upgrade (`src/mobile/core/build.gradle.kts`, `sortFreeInterfaceLists`). The incremental JavaScript caches
   stay off for a release build (`src/mobile/gradle.properties`): with them, fresh processes differed further.
+  **2026-12-18:** the upgrade came with Renovate's Kotlin 2.5.0 (PR #127), and the step left with it: without the sort,
+  three clean builds of `:composition:jsPackage` in fresh processes gave one digest (src/mobile/CLAUDE.md's recipe).
+  Kotlin 2.5 also writes a link's TypeScript definitions in a task of its own, no longer the link, so `jsPackage` and
+  `jsPackageDev` copy that task's directory too; without it `dist/` held no `.d.mts` of Kotlin's and the package's
+  typecheck failed (measured the same day).
 - **One compiled module cannot hold a second façade** (decision 7.1's reason). Expenses' move, built through its core
   and package phases on branch `claude/p2-impl` (2026-11-21, Kotlin 2.4.21, esbuild bundling as the web does,
   `@noble/*` external, gzip level 9 — the package's `src/slice.test.ts` there, `pnpm run build && pnpm run check` in
