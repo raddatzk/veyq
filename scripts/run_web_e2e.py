@@ -141,6 +141,7 @@ Environment (all optional):
 from __future__ import annotations
 
 import atexit
+import hashlib
 import json
 import os
 import re
@@ -149,6 +150,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -1898,6 +1900,99 @@ def predecessor_web_sources(commit: str) -> list[str]:
                *(f"{path}/src" for path in repo_layout.surface_paths(repo_layout.WEB))).splitlines()
 
 
+# The OpenAPI generator JAR's pins (ADR 0057 § 6), keyed by version: `scripts/verify_openapi_generator_jar.mjs` holds
+# every JAR its install runs to them, and [seed_generator_jar] the one it hands a predecessor.
+GENERATOR_PINS = "scripts/openapi_generator_jar.sha256"
+
+
+def generator_pins(text: str) -> dict[str, str]:
+    """`<version> <sha256>` per line of a pin file, comments and blank lines skipped."""
+    rows = (line.split() for line in text.splitlines() if line.strip() and not line.strip().startswith("#"))
+    return {row[0]: row[1] for row in rows if len(row) == 2}
+
+
+def generator_jar(surface: Path) -> tuple[str, Path] | None:
+    """The generator version a surface's `openapitools.json` names, and the file its npm wrapper then runs:
+    `<storageDir>/<version>.jar`, storageDir relative to the surface, as the verifier resolves it. None where the surface
+    has no such file or names no version or storageDir, and where storageDir is under `~` (a home directory this run
+    does not write into)."""
+    try:
+        cli = json.loads((surface / "openapitools.json").read_text(encoding="utf-8")).get("generator-cli") or {}
+    except (OSError, ValueError):
+        return None
+    version, storage = cli.get("version"), cli.get("storageDir")
+    if not isinstance(version, str) or not isinstance(storage, str) or "~" in storage:
+        return None
+    return version, Path(os.path.normpath(surface / storage)) / f"{version}.jar"
+
+
+def seed_generator_jar(tree: Path, home: Path = REPO) -> list[Path]:
+    """Hand a predecessor's worktree the OpenAPI generator JAR `home` (this checkout) already holds, before its install —
+    so that install does not ask Maven Central for it. Its verifier is the release's own, immutable, and older ones ask
+    Central alone, which throttles GitHub's runners (lane L2 red on `answered HTTP 429`, 2026-12-18); a CI job restores
+    this checkout's JAR from its cache, or its own install fetched it.
+
+    Trust stays where it was, on both sides: a file is seeded only where the predecessor's surface names the same
+    generator version as this checkout's, only where the predecessor's pin for that version (if it carries a pin file)
+    is this checkout's, and only as bytes that hash to that pin here — copied first, hashed as copied, renamed into
+    place on a match, so no unverified file is ever at the path. The predecessor's own verifier then hashes it against
+    its own pin, as it would a file it downloaded. A file already at the path is left alone. Returns the files written."""
+    pins = generator_pins((home / GENERATOR_PINS).read_text(encoding="utf-8"))
+    their_pin_file = tree / GENERATOR_PINS
+    their_pins = generator_pins(their_pin_file.read_text(encoding="utf-8")) if their_pin_file.is_file() else {}
+    seeded: list[Path] = []
+    for surface in (repo_layout.WEB, repo_layout.ADMIN_WEB):
+        ours, theirs = generator_jar(repo_layout.surface_in(home, surface)), generator_jar(repo_layout.surface_in(tree, surface))
+        if ours is None or theirs is None or ours[0] != theirs[0]:
+            continue
+        (version, source), target = ours, theirs[1]
+        pin = pins.get(version)
+        if not pin or their_pins.get(version, pin) != pin or not source.is_file() or target.exists():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        partial = target.with_name(f".{target.name}.{os.getpid()}.seed")
+        digest = hashlib.sha256()
+        with source.open("rb") as reader, partial.open("wb") as writer:
+            for chunk in iter(lambda: reader.read(1 << 20), b""):
+                digest.update(chunk)
+                writer.write(chunk)
+        if digest.hexdigest() != pin:
+            partial.unlink()
+            log(f"upgrade proof: {shown(source)} does not hash to the pin for generator {version}; the predecessor fetches its own")
+            continue
+        os.replace(partial, target)
+        log(f"upgrade proof: the predecessor's generator {version} JAR seeded from {shown(source)} -> {shown(target)}")
+        seeded.append(target)
+    return seeded
+
+
+def fetch_generator_jars(tree: Path, out: Path) -> None:
+    """The predecessor's generator JAR where [seed_generator_jar] had none to hand it (a release on another generator
+    version): fetched by THIS checkout's `verify_openapi_generator_jar.mjs`, which asks Google's mirror of Maven Central
+    before Central, run as the predecessor's install would run its own — from the predecessor's surface, reading its
+    `openapitools.json` — but beside a copy of the predecessor's OWN pin file, so the bytes are held to exactly the pin
+    the predecessor's verifier then checks them against again. A predecessor with no pin file is left to its install
+    (it predates the verifier); a fetch that fails is only logged to `out`: the install then tries its own, as before."""
+    their_pins = tree / GENERATOR_PINS
+    if not their_pins.is_file():
+        return
+    for surface in (repo_layout.WEB, repo_layout.ADMIN_WEB):
+        where = repo_layout.surface_in(tree, surface)
+        theirs = generator_jar(where)
+        if theirs is None or theirs[1].exists():
+            continue
+        with tempfile.TemporaryDirectory(prefix="generator-verifier-") as d:
+            verifier = Path(d) / "verify_openapi_generator_jar.mjs"
+            shutil.copyfile(REPO / "scripts" / "verify_openapi_generator_jar.mjs", verifier)
+            shutil.copyfile(their_pins, Path(d) / Path(GENERATOR_PINS).name)
+            log(f"upgrade proof: fetching the predecessor's generator {theirs[0]} JAR, held to its own pin -> {shown(out)}")
+            with out.open("a") as handle:
+                result = subprocess.run(["node", str(verifier)], cwd=str(where), env={**os.environ, "PWD": str(where)},
+                                        stdout=handle, stderr=subprocess.STDOUT)
+        if result.returncode != 0:
+            log(f"upgrade proof: that fetch exited {result.returncode} (see {shown(out)}); the predecessor's install fetches its own")
+
+
 def prepare_predecessor(ref: str | None, workdir: Path, *, jar: bool = True,
                         install_args: tuple[str, ...] = ()) -> Predecessor:
     """A detached worktree of the predecessor in the run directory, built as its own CI would: its web dependencies
@@ -1913,7 +2008,10 @@ def prepare_predecessor(ref: str | None, workdir: Path, *, jar: bool = True,
     reason that is not the upgrade. It is the predecessor's own package manager: `pnpm install --frozen-lockfile` where
     it carries a `pnpm-lock.yaml`, `npm ci` where it predates the move to pnpm (2026-11-03) and carries a
     `package-lock.json` — so a proof across that move installs each side as its own CI did. Its output goes to
-    `predecessor-install.log` / `predecessor-core-js.log` / `predecessor-gradle.log` in the run directory.
+    `predecessor-install.log` / `predecessor-core-js.log` / `predecessor-gradle.log` in the run directory. Before the
+    install, its OpenAPI generator JAR is put in place so the install does not ask Maven Central, which throttles CI:
+    [seed_generator_jar] hands it the one this checkout holds where the versions match, [fetch_generator_jars] fetches
+    its own version through the mirror where they do not (`predecessor-generator.log`); its verifier checks either.
     """
     asked, commit = resolve_predecessor(ref)
     tree = workdir / "predecessor"
@@ -1930,6 +2028,8 @@ def prepare_predecessor(ref: str | None, workdir: Path, *, jar: bool = True,
         raise SystemExit(f"[e2e] UPGRADE PROOF: the predecessor {asked} installs with npm, which takes no {install_args}")
     else:
         install = ["npm", "ci", "--no-audit", "--no-fund"]
+    seed_generator_jar(tree)
+    fetch_generator_jars(tree, workdir / "predecessor-generator.log")
     steps = [("install", install, tree)]
     # Its web sources import its own core compiled for JavaScript, whose `dist/` no commit carries (ADR 0155 decision 6);
     # a predecessor from before that package has none.

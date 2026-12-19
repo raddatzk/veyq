@@ -33,7 +33,7 @@ work = "2.12.0"
 # for Compose's standard ones, which the TV UI uses, so tv-foundation is not added.
 tv-material = "1.1.0"
 # The one generator version the repository runs (scripts/validate_build_input_pins.py holds every site to it).
-openapi-generator = "7.23.0"
+openapi-generator = "7.28.0"
 # Test-only, the core's jvmTest (never shipped): draws the web's Emergency Kit fixtures' pages as the apps' renderers do.
 # Apache-2.0, an Apache project, maintained (3.0.8 released 2026-07-08, checked on Maven Central 2026-11-13); JVM-only,
 # which is why it is no candidate for the apps' own drawing.

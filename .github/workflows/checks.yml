@@ -412,8 +412,10 @@ jobs:
         run: npm install -g pnpm@12.29.0
 
       # The OpenAPI generator JAR (ADR 0057 §6), restored to the storageDir both openapitools.json name, so the install's
-      # `generate:api` reads it from the cache instead of asking Maven Central in every job: several jobs start at once,
-      # and Central answered HTTP 429 to both packages' download (2026-11-22, the stack lane on PR #43). A cached file is
+      # `generate:api` reads it from the cache instead of downloading it in every job: several jobs start at once, and
+      # Maven Central answered HTTP 429 to both packages' download (2026-11-22, the stack lane on PR #43). A miss asks
+      # Google's mirror of Central first and Central second, as the image builds (which read no cache) do too; lane L2's
+      # predecessor install is handed its JAR by the lane (run_web_e2e.py, `seed_generator_jar`). A cached file is
       # trusted no more than a downloaded one: scripts/verify_openapi_generator_jar.mjs hashes it against
       # scripts/openapi_generator_jar.sha256 on every run and fails the install on a mismatch, leaving the file (a bad
       # entry then stays red until it is deleted: `gh cache delete <key>`). Keyed on the pin and both configs that name

@@ -31,7 +31,11 @@ data path on the shipped images); the derivations stayed, and so does this file'
      the second predecessor is that entry only where it is not the default one; and on a fabricated history with a
      `release/1.x` branch, the fix release tagged there - which `HEAD^1` does not reach - is the entry
      (`--upgrade-major-entry` asks for it), while the default stays the newest tag `HEAD^1` reaches; and the tools
-     image's stamp (`release_assets.py --major-entry`) is that same derivation, never a second one.
+     image's stamp (`release_assets.py --major-entry`) is that same derivation, never a second one;
+  9. the generator JAR a predecessor's install is handed (`seed_generator_jar`), on fabricated trees: seeded where both
+     trees name one version and this one's file hashes to its pin, into the place the predecessor's storageDir names, in
+     either layout; not where the versions differ, the predecessor pins that version to another hash, this file does
+     not hash to the pin, or the predecessor already has a file there (left byte for byte).
 
 What it cannot show: that an upgrade runs - the lanes' runs are that proof (and the local tool's, which needs Docker
 and a jar). Not a `validate_*.py`: it asserts nothing about the repository, only about the orchestrator, and it runs
@@ -331,6 +335,54 @@ def layout_cases() -> None:
                   str(seeder))
 
 
+def generator_jar_cases() -> None:
+    """[seed_generator_jar] hands a predecessor only the pinned bytes, and only where both trees run one version."""
+    import hashlib
+    jar_bytes = b"not a real generator, only bytes with a known digest"
+    pin = hashlib.sha256(jar_bytes).hexdigest()
+    web, admin = repo_layout.rel(repo_layout.WEB), repo_layout.rel(repo_layout.ADMIN_WEB)
+    legacy_web = repo_layout.LEGACY_SURFACES[repo_layout.WEB]
+
+    def tree(root: pathlib.Path, version: str, surfaces: tuple[str, ...], storage: str = "../../node_modules/.gen",
+             pins: str | None = None, jar: bytes | None = None) -> pathlib.Path:
+        for surface in surfaces:
+            (root / surface).mkdir(parents=True, exist_ok=True)
+            (root / surface / "openapitools.json").write_text(
+                json.dumps({"generator-cli": {"version": version, "storageDir": storage}}))
+        if pins is not None:
+            (root / "scripts").mkdir(parents=True, exist_ok=True)
+            (root / e2e.GENERATOR_PINS).write_text(f"# a comment\n{pins}\n")
+        if jar is not None:
+            (root / "node_modules/.gen").mkdir(parents=True, exist_ok=True)
+            (root / "node_modules/.gen" / f"{version}.jar").write_bytes(jar)
+        return root
+
+    with tempfile.TemporaryDirectory() as d:
+        base = pathlib.Path(d)
+        home = tree(base / "home", "7.1.0", (web, admin), pins=f"7.1.0 {pin}", jar=jar_bytes)
+        target = base / "same/node_modules/.gen/7.1.0.jar"
+        seeded = e2e.seed_generator_jar(tree(base / "same", "7.1.0", (web, admin), pins=f"7.1.0 {pin}"), home)
+        check("one version on both sides: the JAR is seeded once, for both surfaces",
+              seeded == [target] and target.read_bytes() == jar_bytes, str(seeded))
+        check("no partial file is left beside it", sorted(p.name for p in target.parent.iterdir()) == ["7.1.0.jar"])
+        legacy = tree(base / "legacy", "7.1.0", (legacy_web,), storage="../node_modules/.gen")
+        check("a predecessor from before stage 2, without a pin file, is seeded where its storageDir points",
+              e2e.seed_generator_jar(legacy, home) == [base / "legacy/node_modules/.gen/7.1.0.jar"])
+        check("another version is not seeded",
+              e2e.seed_generator_jar(tree(base / "other", "7.0.0", (web, admin), pins=f"7.0.0 {pin}"), home) == []
+              and not (base / "other/node_modules").exists())
+        check("a predecessor that pins the version to another hash is not seeded",
+              e2e.seed_generator_jar(tree(base / "repinned", "7.1.0", (web,), pins=f"7.1.0 {'0' * 64}"), home) == [])
+        present = tree(base / "present", "7.1.0", (web,), pins=f"7.1.0 {pin}", jar=b"already there")
+        check("a file already in the predecessor's place is left alone",
+              e2e.seed_generator_jar(present, home) == []
+              and (base / "present/node_modules/.gen/7.1.0.jar").read_bytes() == b"already there")
+        bad = tree(base / "bad-home", "7.1.0", (web,), pins=f"7.1.0 {pin}", jar=b"tampered")
+        stale = tree(base / "fresh", "7.1.0", (web,))
+        check("a file here that does not hash to the pin is not handed over, and nothing is left behind",
+              e2e.seed_generator_jar(stale, bad) == [] and not any((base / "fresh/node_modules/.gen").iterdir()))
+
+
 def edited(record: dict, edit: dict) -> dict:
     out = copy.deepcopy(record)
     at = out
@@ -366,6 +418,7 @@ def main() -> int:
     flyway_cases()
     seeder_cases()
     layout_cases()
+    generator_jar_cases()
     record_cases()
     if failures:
         print(f"[selftest] {len(failures)} failure(s)", file=sys.stderr)

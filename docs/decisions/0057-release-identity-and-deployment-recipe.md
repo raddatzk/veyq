@@ -110,7 +110,8 @@ everything a release is built from is pinned at build time — base images by in
 the backend's dependencies by Gradle verification, the build's actions by commit SHA with the full version as a comment
 (a tag can be moved; a major-only comment goes stale at the first bump). Since Gradle holds each file to a SHA-256, where
 it came from is no matter of trust: both Gradle builds ask Google's public mirror of Maven Central before Central itself,
-which throttles GitHub's shared runners (2026-12-16). The list of pins is
+which throttles GitHub's shared runners (2026-12-16). The OpenAPI generator JAR's verifier, which holds it to its pin,
+asks in the same order (2026-12-18). The list of pins is
 [release-and-deployment](../crosscutting/release-and-deployment.md). Bumping a pin is part of cutting a release, not
 something that happens on its own.
 
