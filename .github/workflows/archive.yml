@@ -39,11 +39,11 @@ permissions: {}
 
 # oras, the OCI client the archive is pushed with (cosign's own `attach` and `upload` are deprecated upstream and name
 # oras as their successor): the official release tarball, checked against this SHA-256 before it runs, as Helm's in
-# checks.yml. Measured 2026-11-27: oras_1.4.0_checksums.txt, the tarball's own hash and GitHub's asset digest of
-# oras-project/oras v1.4.0 all agree. Renovate bumps the version; scripts/pin_follow.py oras writes the hash.
+# checks.yml. Measured 2026-12-19: oras_1.5.0_checksums.txt, the tarball's own hash and GitHub's asset digest of
+# oras-project/oras v1.5.0 all agree. Renovate bumps the version; scripts/pin_follow.py oras writes the hash.
 env:
-  ORAS_VERSION: v1.4.0
-  ORAS_SHA256: d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1
+  ORAS_VERSION: v1.5.0
+  ORAS_SHA256: a3f9600ede822fa0eacc1160cb27243c1253f62cf2ddada7bebe203c551e6bb6
 
 jobs:
   archive:

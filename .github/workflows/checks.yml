@@ -58,8 +58,8 @@ env:
   # packages: the pin archive.yml writes the archive with (validate_release_identity.py holds every copy equal —
   # archive.yml, this file, publish.yml, release.yml; `pin_follow.py oras` rewrites them all, and the sentence in
   # archive.yml that says how it was measured).
-  ORAS_VERSION: v1.4.0
-  ORAS_SHA256: d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1
+  ORAS_VERSION: v1.5.0
+  ORAS_SHA256: a3f9600ede822fa0eacc1160cb27243c1253f62cf2ddada7bebe203c551e6bb6
   # XcodeGen, which writes the Apple project the `dmg` job builds from (src/mobile/apple/project.yml): its release zip,
   # checked against this SHA-256 before it runs. Measured 2026-12-17: the zip's own hash and GitHub's asset digest of
   # yonaskolb/XcodeGen 2.49.1 agree. Renovate bumps the version; `pin_follow.py xcodegen` writes the hash.
