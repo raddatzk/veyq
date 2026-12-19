@@ -12,7 +12,9 @@ import jakarta.enterprise.event.Observes
 /**
  * A request whose path is ambiguous — one that, once its matrix parameters are stripped or it is percent-decoded
  * (twice encoded included), holds a `.` or `..` segment, a backslash or a NUL, or an encoded slash beside a matrix
- * parameter — answers the contract's `400 ErrorResponse{code: invalid_request}`, the refusal of a request's shape.
+ * parameter — answers `404 ErrorResponse{code: not_found}`: such a path addresses no resource, as a path id that is no
+ * UUID matches no route (`IdBoundarySliceTest`), and every operation with a path parameter declares that `404` — a
+ * `400` was undeclared on most of them (the API fuzzing's second run).
  * Since Quarkus 3.40.2.1 (quarkusio/quarkus#59371, a security fix: such a path could be read one way by the path-based
  * authorization and another by the handler behind it) its authentication handler refuses that path itself with a bare
  * `400` and no body, before any mapper or filter can shape it — a status with no content type, which the API fuzzing
@@ -36,8 +38,12 @@ class AmbiguousPathRoutes(private val mapper: ObjectMapper) {
         val response = ctx.response()
         if (response.ended() || response.closed()) return
         response
-            .setStatusCode(Failures.invalidRequest.status.httpStatus)
+            .setStatusCode(notFound.status.httpStatus)
             .putHeader(HttpHeaders.CONTENT_TYPE, "application/json")
-            .end(mapper.writeValueAsString(httpError(Failures.invalidRequest).entity))
+            .end(mapper.writeValueAsString(httpError(notFound).entity))
+    }
+
+    private companion object {
+        val notFound = httpFailure("not_found", FailureStatus.NOT_FOUND)
     }
 }

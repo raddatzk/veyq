@@ -194,8 +194,8 @@ restating the code. Avoid `// loop over the items` and comments that drift from 
   read (`RequestTooLargeRoutes`, one route ahead of Quarkus' bare `413`; `RequestTooLargeSliceTest`), and every operation
   that takes a body declares it as `_common`'s `RequestTooLarge` (`validate_contracts_common.py` assertion 6). A path
   Quarkus refuses as ambiguous (an encoded backslash, a twice-encoded dot segment, an encoded slash beside a matrix
-  parameter) answers `400 ErrorResponse{code: invalid_request}` by Quarkus' own predicate, one route ahead of its
-  authentication handler's bare `400` (`AmbiguousPathRoutes`, `AmbiguousPathSliceTest`). Core's
+  parameter) answers `404 ErrorResponse{code: not_found}`, as a path id that is no UUID does, by Quarkus' own predicate,
+  one route ahead of its authentication handler's bare `400` (`AmbiguousPathRoutes`, `AmbiguousPathSliceTest`). Core's
   `core/http/RequestRejectionMappers.kt` holds one mapper per exception type plus one response filter for the empty
   400 Quarkus' body reader answers, so every generated resource — each application's too — answers alike with no
   code of its own; a new refusal path gets its mapper there, never a per-resource catch. **Never an
