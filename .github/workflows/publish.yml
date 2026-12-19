@@ -52,8 +52,8 @@ env:
   HELM_SHA256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
   # oras, the desktop apps' packages' OCI client (ADR 0139 decision 10): archive.yml's pin, which
   # validate_release_identity.py holds equal in every workflow that installs it (`pin_follow.py oras` rewrites them all).
-  ORAS_VERSION: v1.4.0
-  ORAS_SHA256: d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1
+  ORAS_VERSION: v1.5.0
+  ORAS_SHA256: a3f9600ede822fa0eacc1160cb27243c1253f62cf2ddada7bebe203c551e6bb6
 
 # Least-privilege default; each job widens only what it needs (see per-job permissions blocks).
 permissions:
