@@ -16,12 +16,13 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -84,7 +85,7 @@ fun PotCreateSheet(s: Screen.Signed, model: AppModel, onClose: () -> Unit) {
                         state.spaces.firstOrNull { it.scopeId == state.scopeId }?.let { spaceName(it) } ?: "", {}, readOnly = true,
                         label = { Text(stringResource(R.string.create_pot_space)) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
-                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                     )
                     ExposedDropdownMenu(open, { open = false }) {
                         for (sp in state.spaces) DropdownMenuItem(text = { Text(spaceName(sp)) }, onClick = { sheet.space(sp.scopeId); open = false })
@@ -97,7 +98,7 @@ fun PotCreateSheet(s: Screen.Signed, model: AppModel, onClose: () -> Unit) {
                     state.currency, {}, readOnly = true, label = { Text(stringResource(R.string.pot_base_currency)) },
                     supportingText = { Text(stringResource(R.string.settings_currency_hint)) },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(currencyOpen) },
-                    modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                 )
                 ExposedDropdownMenu(currencyOpen, { currencyOpen = false }) {
                     for (code in currencies) DropdownMenuItem(text = { Text(code) }, onClick = { sheet.currency(code); currencyOpen = false })
