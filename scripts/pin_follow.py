@@ -44,6 +44,13 @@ anywhere, and no release-note prose is read beyond the one checksum `helm` parse
      obtained two ways and taken only when both agree: the hash of the zip itself (streamed, never kept) and the
      `digest` GitHub's release API reports for that asset of `yonaskolb/XcodeGen` `<v>` (the project publishes no
      checksums file). The "Measured <date>: …" sentence above the pin is moved to `<v>` and today's UTC date.
+  7. **playwright-image** — lane L1's browser image, `mcr.microsoft.com/playwright:v<X.Y.Z>-<suffix>@sha256:<digest>` at
+     every service of `tests/e2e/stack/docker-compose.e2e.yml`, moved to the version `tests/e2e/package.json` pins
+     `@playwright/test` to (exactly, `X.Y.Z`). Renovate moves the library only once it is three days old, but the image's
+     registry gives no release time, so a version update of the image is never proposed (renovate.json5) and follows the
+     library here: the image runs exactly the library's browser, so both wait for the library's cool-down. The digest is
+     the tag's multi-architecture index, obtained two ways and taken only when both agree: the `Docker-Content-Digest`
+     MCR answers with and the SHA-256 of the index it serves. The suffix (the Ubuntu release, `noble`) is kept.
 
 **What makes it refuse** (exit 1, nothing written), each a case in `pin_follow_selftest.py`: the three workflows name
 different Helm versions, or one names none or two; the three Helm checksum sources disagree, or one is missing, or
@@ -56,7 +63,9 @@ line in the file that is no hashed requirement; no tracked wrapper properties fi
 that is no `vX.Y.Z`, the three oras sources
 disagreeing or one missing (a checksums file naming the tarball on no line or on two, an asset with no `sha256:`
 digest), or the oras release being a draft or a prerelease; an `XCODEGEN_VERSION` that is no `X.Y.Z`, the zip's hash
-and GitHub's asset digest disagreeing or the digest missing, or the XcodeGen release being a draft or a prerelease. An upstream answering 429 or 5xx is retried with backoff (Maven
+and GitHub's asset digest disagreeing or the digest missing, or the XcodeGen release being a draft or a prerelease; a `@playwright/test` pin that is no exact `X.Y.Z`, a compose file
+pinning no Playwright image or two different ones, an answer that is no image index, or MCR's digest header and the
+index's own hash disagreeing (or the header missing). An upstream answering 429 or 5xx is retried with backoff (Maven
 Central rate-limits CI) before it counts as a refusal.
 
 **Its limits — what a green run does NOT prove.** All three Helm sources are served by the Helm project; they agree
@@ -71,12 +80,17 @@ server is honest (the distribution's signature is not checked); and the wrapper 
 needs a newer JAR is a hand-made change. The three oras sources are the oras project's GitHub release and GitHub's
 own record of its asset: they agree when nothing was swapped in transit or after upload, not when the project's release
 itself was compromised (the `.asc` signatures beside the tarballs are not checked; no gpg in Renovate's container).
+Both Playwright digests are MCR's word for its own index, read in one answer: they prove the index arrived as MCR
+serves it under that tag, not that Microsoft's registry is honest; that the tag carries the library's browser is
+Microsoft's naming, checked only by the orchestrator's preflight at lane L1.
 
     python3 scripts/pin_follow.py [--root DIR] helm
     python3 scripts/pin_follow.py [--root DIR] openapi-generator-jar
     python3 scripts/pin_follow.py [--root DIR] pypi-hashes FILE
     python3 scripts/pin_follow.py [--root DIR] gradle-distribution
     python3 scripts/pin_follow.py [--root DIR] oras
+    python3 scripts/pin_follow.py [--root DIR] xcodegen
+    python3 scripts/pin_follow.py [--root DIR] playwright-image
 
 `--root` (default: this repository) is the tree to read and write; FILE is relative to it.
 """
@@ -122,6 +136,9 @@ ORAS_WORKFLOWS = (".github/workflows/archive.yml", ".github/workflows/checks.yml
 ORAS_WORKFLOW = ORAS_WORKFLOWS[0]
 # The workflow that installs XcodeGen (the `dmg` job's project generator); the sentence above its pin says how it was measured.
 XCODEGEN_WORKFLOW = ".github/workflows/checks.yml"
+# Lane L1's browser image (every service pins the same reference) and the library whose version it follows.
+PLAYWRIGHT_COMPOSE = repo_layout.rel(repo_layout.E2E_STACK_DIR / "docker-compose.e2e.yml")
+PLAYWRIGHT_MANIFEST = repo_layout.rel(repo_layout.E2E_DIR / "package.json")
 
 # --- upstream addresses ------------------------------------------------------------------------------------------------
 
@@ -134,6 +151,9 @@ ORAS_DOWNLOAD = "https://github.com/oras-project/oras/releases/download/{v}/{nam
 ORAS_RELEASE = "https://api.github.com/repos/oras-project/oras/releases/tags/{v}"
 XCODEGEN_DOWNLOAD = "https://github.com/yonaskolb/XcodeGen/releases/download/{v}/xcodegen.zip"
 XCODEGEN_RELEASE = "https://api.github.com/repos/yonaskolb/XcodeGen/releases/tags/{v}"
+PLAYWRIGHT_INDEX = "https://mcr.microsoft.com/v2/playwright/manifests/{tag}"
+# A multi-architecture image's index, as MCR serves Playwright's (measured 2026-12-19: OCI's index for v1.65.1-noble).
+INDEX_TYPES = ("application/vnd.oci.image.index.v1+json", "application/vnd.docker.distribution.manifest.list.v2+json")
 
 HELM_VERSION = re.compile(r"v\d+\.\d+\.\d+")
 GENERATOR_VERSION = re.compile(r"\d+\.\d+\.\d+")
@@ -158,6 +178,7 @@ class Fetched:
     digests: "dict[str, str]" = dataclasses.field(default_factory=dict)
     retry_after: str = ""
     error: str = ""
+    headers: "dict[str, str]" = dataclasses.field(default_factory=dict)  # lower-cased names; a body's answer only
 
 
 def fetch(url: str, headers: "dict[str, str]", digests: "tuple[str, ...]" = ()) -> Fetched:
@@ -178,7 +199,8 @@ def fetch(url: str, headers: "dict[str, str]", digests: "tuple[str, ...]" = ()) 
             body = response.read(MAX_BODY + 1)
             if len(body) > MAX_BODY:
                 raise Refusal(f"{url} answered with more than {MAX_BODY} bytes — not what this tool reads there")
-            return Fetched(response.status, body=body)
+            return Fetched(response.status, body=body,
+                           headers={name.lower(): value for name, value in response.headers.items()})
     except urllib.error.HTTPError as exc:
         retry_after = exc.headers.get("Retry-After", "") if exc.headers else ""
         return Fetched(exc.code, retry_after=retry_after)
@@ -700,6 +722,47 @@ def follow_xcodegen(root: pathlib.Path) -> None:
     write_all(root, {XCODEGEN_WORKFLOW: new})
 
 
+# --- 7. playwright-image ----------------------------------------------------------------------------------------------
+
+PLAYWRIGHT_REFERENCE = re.compile(
+    r"mcr\.microsoft\.com/playwright:v(?P<version>[0-9A-Za-z.+]+)-(?P<suffix>[a-z]+)@sha256:(?P<digest>[0-9a-f]{64})")
+
+
+def follow_playwright_image(root: pathlib.Path) -> None:
+    try:
+        manifest = json.loads(read(root, PLAYWRIGHT_MANIFEST))
+    except ValueError:
+        raise Refusal(f"{PLAYWRIGHT_MANIFEST} is not JSON") from None
+    specs = sorted({str((manifest.get(section) or {}).get("@playwright/test"))
+                    for section in ("dependencies", "devDependencies")
+                    if (manifest.get(section) or {}).get("@playwright/test") is not None})
+    if len(specs) != 1 or not GENERATOR_VERSION.fullmatch(specs[0]):
+        raise Refusal(f"{PLAYWRIGHT_MANIFEST} pins @playwright/test to {specs}, not one exact `X.Y.Z`")
+    version = specs[0]
+    text = read(root, PLAYWRIGHT_COMPOSE)
+    found = list(PLAYWRIGHT_REFERENCE.finditer(text))
+    if len({m.group(0) for m in found}) != 1:
+        raise Refusal(f"{PLAYWRIGHT_COMPOSE} pins {len({m.group(0) for m in found})} different Playwright image "
+                      f"references, not one")
+    tag = f"v{version}-{found[0].group('suffix')}"
+    got = get_ok(PLAYWRIGHT_INDEX.format(tag=tag), f"MCR's index of playwright:{tag}",
+                 {"Accept": ", ".join(INDEX_TYPES)})
+    media_type = got.headers.get("content-type", "").split(";", 1)[0].strip()
+    if media_type not in INDEX_TYPES:
+        raise Refusal(f"MCR answered playwright:{tag} with `{media_type or 'no type'}`, not an image index — a "
+                      f"single-architecture manifest is not what lane L1 pins")
+    header = got.headers.get("docker-content-digest", "")
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", header):
+        raise Refusal(f"MCR's answer for playwright:{tag} carries no sha256 Docker-Content-Digest ({header!r})")
+    hashed = hashlib.sha256(got.body).hexdigest()
+    if header.split(":", 1)[1] != hashed:
+        raise Refusal(f"the two digests of playwright:{tag} disagree — MCR's header: {header}, the index's own hash: "
+                      f"sha256:{hashed}")
+    reference = f"mcr.microsoft.com/playwright:{tag}@sha256:{hashed}"
+    print(f"playwright image {tag}: sha256:{hashed} (MCR's header and the index's hash agree)")
+    write_all(root, {PLAYWRIGHT_COMPOSE: PLAYWRIGHT_REFERENCE.sub(reference, text)})
+
+
 # --- command line ------------------------------------------------------------------------------------------------------
 
 def main(argv: "Iterable[str] | None" = None) -> int:
@@ -714,6 +777,7 @@ def main(argv: "Iterable[str] | None" = None) -> int:
     sub.add_parser("gradle-distribution", help="distributionSha256Sum in every tracked gradle-wrapper.properties")
     sub.add_parser("oras", help="the oras tarball's SHA-256 in every workflow that pins it")
     sub.add_parser("xcodegen", help="the XcodeGen zip's SHA-256 in checks.yml")
+    sub.add_parser("playwright-image", help="lane L1's Playwright image, moved to the library's version")
     args = parser.parse_args(list(argv) if argv is not None else None)
     root = args.root.resolve()
     try:
@@ -727,6 +791,8 @@ def main(argv: "Iterable[str] | None" = None) -> int:
             follow_oras(root)
         elif args.command == "xcodegen":
             follow_xcodegen(root)
+        elif args.command == "playwright-image":
+            follow_playwright_image(root)
         else:
             follow_pypi_hashes(root, args.file)
     except Refusal as refusal:

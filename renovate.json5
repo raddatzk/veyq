@@ -235,6 +235,19 @@
       description: "Lane L1's browser image carries the browser @playwright/test drives, so the library and the image move as one version (scripts/validate_image_pins.py). Dependabot could not group across ecosystems, so a follow wrote the image; here both are one pull request, kept out of the npm and images groups, whose other updates it would otherwise hold back (PR #19, 2026-11-12).",
       matchPackageNames: ["@playwright/test", "mcr.microsoft.com/playwright"],
       groupName: "playwright",
+      // The image's tag and digest moved to the library's version (below), its index's digest read two ways and required equal.
+      postUpgradeTasks: {
+        commands: ["python3 scripts/pin_follow.py playwright-image"],
+        installTools: { python: {} },
+        fileFilters: ["tests/e2e/stack/docker-compose.e2e.yml"],
+        executionMode: "branch",
+      },
+    },
+    {
+      description: "The image's versions are never proposed: MCR gives no release time, so with the images' `timestamp-optional` the image moved at once while the library waited out its three days, and the pair broke (PR #130, 2026-12-18: image v1.66.1 beside library 1.66.0, every L1 leg red at preflight). Required here, the timestamp holds every version update of the image back, and the library's own update moves the image with it (pin_follow.py playwright-image), so both wait for the library's cool-down. A digest move of the same tag stays proposed.",
+      matchPackageNames: ["mcr.microsoft.com/playwright"],
+      matchUpdateTypes: ["major", "minor", "patch"],
+      minimumReleaseAgeBehaviour: "timestamp-required",
     },
     {
       description: "A Node major moves everywhere at once, when the owner decides: the build images' `node` base, `node-version` in the workflows and @types/node, whose types follow the runtime CI runs. Dependabot held @types/node's major back and left the rest to a hand-made commit; here they are one pull request of their own, so a runtime move never holds back the images or actions groups. Node's LTS needs no version rule (owner 2026-11-07: only LTS). Measured 2026-11-23 from nodejs/Release schedule.json: 23 and 25 never became LTS but are older than 26, the newest LTS, so nothing proposes them; from 27 on every major becomes LTS (27 on 2027-10-20), which Dependabot's rule, holding 27 back as odd, did not know. A new major's image is tagged months before its LTS date, so it can arrive here early; setup-node's `node` versioning waits for LTS. Removing the old rule changed no proposal in the dry run.",

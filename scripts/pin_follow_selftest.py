@@ -6,7 +6,8 @@ surfaces that run different generator versions, a PyPI release with no wheel for
 zip does not hash to or that is no bare 64-hex value, a wrapper properties file whose lines are missing, doubled,
 malformed or point off services.gradle.org, and an oras checksum source that disagrees with the other two (each source once),
 a checksums file naming the tarball twice, an oras prerelease, an XcodeGen zip whose hash and GitHub's digest disagree, one
-without a digest, an XcodeGen prerelease. Also: a 429 and a 503 are retried, and every refusal leaves the tree as it
+without a digest, an XcodeGen prerelease, a Playwright index whose hash and MCR's digest header disagree, one without the
+header, a single-architecture manifest, a compose file pinning two Playwright images, a library pinned by range. Also: a 429 and a 503 are retried, and every refusal leaves the tree as it
 was. No network: the module's one fetch function is replaced (the Gradle cases run a local `git init`, since the
 wrapper files are found by `git ls-files`).
 
@@ -62,6 +63,8 @@ class Upstream:
         answer = answers.pop(0) if len(answers) > 1 else answers[0]
         if isinstance(answer, int):
             return pf.Fetched(answer, retry_after="1" if answer == 429 else "")
+        if isinstance(answer, tuple):  # (body, headers): an answer whose headers the tool reads
+            return pf.Fetched(200, body=answer[0], headers=answer[1])
         if digests:
             return pf.Fetched(200, digests={n: hashlib.new(n, answer).hexdigest() for n in digests})
         return pf.Fetched(200, body=answer)
@@ -603,6 +606,67 @@ with tempfile.TemporaryDirectory() as scratch:
     refuses("xcodegen: a version that is no X.Y.Z is refused before any fetch", root, Upstream({}), pf.follow_xcodegen,
             root, says="no `X.Y.Z`")
     check("xcodegen: ... and nothing was fetched", pf.fetch.calls == [])
+
+
+# --- 7. playwright-image ----------------------------------------------------------------------------------------------
+
+PW_INDEX = json.dumps({"schemaVersion": 2, "mediaType": "application/vnd.oci.image.index.v1+json",
+                       "manifests": []}).encode()
+PW_SHA = hashlib.sha256(PW_INDEX).hexdigest()
+PW_URL = pf.PLAYWRIGHT_INDEX.format(tag="v1.66.1-noble")
+PW_OLD = f"mcr.microsoft.com/playwright:v1.65.1-noble@sha256:{sha(1)}"
+
+
+def playwright_tree(library: str = "1.66.1", second: str = PW_OLD) -> dict:
+    return {pf.PLAYWRIGHT_MANIFEST: json.dumps({"name": "@veyq/e2e", "devDependencies": {"@playwright/test": library}}),
+            pf.PLAYWRIGHT_COMPOSE: f"services:\n  browser:\n    image: {PW_OLD}\n    profiles: [browser]\n"
+                                   f"  release-mirror:\n    image: {second}\n"}
+
+
+def playwright_upstream(body: bytes = PW_INDEX, digest: str | None = f"sha256:{PW_SHA}",
+                        media_type: str = "application/vnd.oci.image.index.v1+json") -> Upstream:
+    headers = {"content-type": media_type}
+    if digest is not None:
+        headers["docker-content-digest"] = digest
+    return Upstream({PW_URL: (body, headers)})
+
+
+print("playwright-image")
+with tempfile.TemporaryDirectory() as scratch:
+    root = pathlib.Path(scratch)
+    write_tree(root, playwright_tree())
+    pf.fetch = upstream = playwright_upstream()
+    refusal = quiet(pf.follow_playwright_image, root)
+    after = snapshot(root)[pf.PLAYWRIGHT_COMPOSE]
+    new = f"mcr.microsoft.com/playwright:v1.66.1-noble@sha256:{PW_SHA}"
+    check("playwright-image: every service moves to the library's version and the agreed digest",
+          refusal is None and after.count(new) == 2 and "1.65.1" not in after, str(refusal))
+    check("playwright-image: the rest of the file is untouched",
+          after.replace(new, PW_OLD) == playwright_tree()[pf.PLAYWRIGHT_COMPOSE], after)
+    check("playwright-image: the index is asked for as an index",
+          "application/vnd.oci.image.index.v1+json" in upstream.headers[0].get("Accept", ""), str(upstream.headers))
+    before = snapshot(root)
+    quiet(pf.follow_playwright_image, root)
+    check("playwright-image: a second run changes nothing (idempotent)", snapshot(root) == before)
+
+    write_tree(root, playwright_tree())
+    refuses("playwright-image FORGERY: the index's hash disagrees with MCR's header", root,
+            playwright_upstream(digest=f"sha256:{sha(9)}"), pf.follow_playwright_image, root, says="disagree")
+    refuses("playwright-image: an answer without a digest header is refused", root, playwright_upstream(digest=None),
+            pf.follow_playwright_image, root, says="no sha256 Docker-Content-Digest")
+    refuses("playwright-image: a single-architecture manifest is refused", root,
+            playwright_upstream(media_type="application/vnd.oci.image.manifest.v1+json"), pf.follow_playwright_image,
+            root, says="not an image index")
+    refuses("playwright-image: a tag MCR does not serve is refused", root, Upstream({}), pf.follow_playwright_image,
+            root, says="HTTP 404")
+    write_tree(root, playwright_tree(second=f"mcr.microsoft.com/playwright:v1.64.0-noble@sha256:{sha(2)}"))
+    refuses("playwright-image: two different image references are refused before any fetch", root, Upstream({}),
+            pf.follow_playwright_image, root, says="2 different")
+    check("playwright-image: ... and nothing was fetched", pf.fetch.calls == [])
+    write_tree(root, playwright_tree(library="^1.66.1"))
+    refuses("playwright-image: a library pinned by range is refused before any fetch", root, Upstream({}),
+            pf.follow_playwright_image, root, says="not one exact")
+    check("playwright-image: ... and nothing was fetched", pf.fetch.calls == [])
 
 
 # --- the command line --------------------------------------------------------------------------------------------------
