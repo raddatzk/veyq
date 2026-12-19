@@ -108,6 +108,14 @@ Three structural costs sat on top of what a run took:
      only when the run's head is still its own branch's head, not a fork's; and at most twice. A red test, a timeout or
      a newer push's cancel leaves the run red for a person. The cost: GitHub's ~15 minutes of waiting per lost
      attempt remain, and a reworded annotation turns it off silently, back to rerunning by hand.
+   - **Amended 2026-12-19 (owner): the gate fails on a red stage, it is never skipped.** Until then `green` carried
+     its condition in its `if:`, so a red stage skipped it — and GitHub counts a skipped required check as passed: #107
+     had eight checks red, `Pipeline green` skipped and its merge state `unstable`, mergeable, while a running gate kept
+     #185 `blocked`. Nothing red was merged, because a person merged; an auto-merge would have taken it. Now the job is
+     `if: always()` and its one step evaluates the same condition as `PASSED`, failing unless it is `true` and naming
+     each need's result. What it accepts is unchanged, and so is what a publish reads (a gate that is not `success`);
+     `validate_release_identity.py` assertion 9 holds the shape, and `rerun_unacquired.py` no longer counts the gate
+     among the red jobs, since it is red with the stage it follows and rerun with it.
    - **Amended 2026-12-17 (owner): the gate is required, so a pull request runs the pipeline unfiltered.** `main`'s
      ruleset requires two checks, both bound to GitHub Actions so that no other app or commit status can stand in for
      them: `Pipeline green` (the `green` job, which needs every other job of the file, so it is the pipeline's one

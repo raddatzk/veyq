@@ -77,8 +77,9 @@ manifests, the image signatures, the predicates and the tag each name it.
   9. **The snapshot waits on every stage** (ADR 0091 decision 2). The workflow is the one pipeline per commit, and
      its image build starts beside the tests instead of after them — which is sound only while nothing it builds is
      published before every stage is green. So every other job of `checks.yml` is in its gate job's (`green`)
-     `needs:`, found by reading the file's jobs, never listed; when the gate's `if:` calls a status function
-     (`always()`, `failure()`, `cancelled()`) — which lets it run past a failed or skipped need — the condition requires
+     `needs:`, found by reading the file's jobs, never listed; the gate is `if: always()` with one step whose `PASSED`
+     is the condition and which fails unless it is `true` — never skipped behind a red stage, since `main`'s ruleset
+     counts a skipped required check as passed (#107, 2026-12-19) — and that condition requires
      `needs.<job>.result == 'success'` of every need, the exceptions a job that runs by design on no event (`if:
      false`, as the jar-level upgrade proof was until the first release) or on one event alone (`if: github.event_name == '<event>'`, the two image
      builds), whose `skipped` it may accept alongside `success`, and a push-only lane (`PUSH_ONLY_LANES`, lane L3) or
@@ -501,6 +502,22 @@ CHECKS = ROOT / ".github/workflows/checks.yml"
 WORKFLOW = ROOT / ".github/workflows/publish.yml"
 # checks.yml's job that needs every stage; publish.yml reads its result through the API (scripts/snapshot.py).
 GATE_JOB = "green"
+# Its shape (assertion 9): it always runs, and its one step decides — `PASSED` is the whole condition, and the step
+# fails unless it is `true`. A required check GitHub skipped counts as passed, so the gate is never skipped behind a red
+# stage (#107, 2026-12-19: eight checks red, `Pipeline green` skipped, the pull request mergeable).
+GATE_IF = "always()"
+GATE_STEP = "Every stage passed"
+GATE_FAILS = 'if [ "$PASSED" != "true" ]; then'
+
+
+def gate_condition(job: dict) -> str:
+    """The gate's decision, whitespace-normalized and stripped of `${{ }}`: its one step's `PASSED`; "" for none."""
+    steps = job.get("steps") or []
+    step = steps[0] if len(steps) == 1 and isinstance(steps[0], dict) else {}
+    condition = " ".join(str((step.get("env") or {}).get("PASSED") or "").split())
+    if condition.startswith("${{") and condition.endswith("}}"):
+        condition = condition[3:-2].strip()
+    return condition
 # publish.yml's job that finds the publishable commit and its green Checks run, and the weekly one that deletes old staging images.
 CHECKS_RUN_JOB, RETENTION_JOB = "checks-run", "staging-retention"
 # The tracked files whose written-down image tags assertion 4 scans: the deployment, and the two harnesses that run
@@ -1636,10 +1653,19 @@ if workflow_doc:
                 f"`needs:` is the only thing that keeps an image of a commit whose `{stage}` is red from being "
                 f"published (ADR 0091 decision 2). Every other job of {rel_of(CHECKS)} is a stage it waits on."
             )
-    publish_if = str(gate_job.get("if") or "").strip()
-    if publish_if.startswith("${{") and publish_if.endswith("}}"):
-        publish_if = publish_if[3:-2].strip()
-    if re.search(r"\b(?:always|failure|cancelled)\s*\(\s*\)", publish_if):
+    # The gate always runs and fails on a red stage, never skipped (a skipped required check passes): `if: always()`,
+    # one step, its `PASSED` the condition, the step failing unless it is `true`.
+    gate_if = " ".join(str(gate_job.get("if") or "").split())
+    gate_steps = gate_job.get("steps") or []
+    gate_step = gate_steps[0] if len(gate_steps) == 1 and isinstance(gate_steps[0], dict) else {}
+    if gate_job and (gate_if != GATE_IF or gate_step.get("name") != GATE_STEP
+                     or GATE_FAILS not in str(gate_step.get("run") or "") or "exit 1" not in str(gate_step.get("run") or "")
+                     or not gate_condition(gate_job)):
+        fail(f"{rel_of(CHECKS)}'s `{GATE_JOB}` is not `if: {GATE_IF}` with one step `{GATE_STEP}` whose `PASSED` is the "
+             f"condition and which fails (`{GATE_FAILS}` … `exit 1`) — a gate SKIPPED behind a red stage counts as passed "
+             f"for `main`'s ruleset, and the pull request is mergeable (#107, ADR 0091 decision 2, amended 2026-12-19)")
+    publish_if = gate_condition(gate_job)
+    if re.search(r"\b(?:always|failure|cancelled)\s*\(\s*\)", gate_if):
         # A status function lifts GitHub's implicit `success()`, so a failed or skipped need no longer stops the job
         # by itself: the condition has to say, need by need, what it accepts. A job that runs by design on no event
         # (`if: false`) or on one event alone (`if: github.event_name == '<event>'`, the two builds) may be accepted
@@ -1665,8 +1691,8 @@ if workflow_doc:
                 accepted = f"contains(fromJSON('[\"success\", \"skipped\"]'), needs.{need}.result)" in terms
             if not accepted:
                 fail(
-                    f"the `{GATE_JOB}` job's `if:` calls a status function, which lets it run past a failed "
-                    f"need, but it does not require `needs.{need}.result == 'success'` as one of its `&&` terms — a "
+                    f"the `{GATE_JOB}` job runs past a failed need (`if: {gate_if}`), but its step's `PASSED` does "
+                    f"not require `needs.{need}.result == 'success'` as one of its `&&` terms — a "
                     f"publish would go ahead on a red `{need}` (ADR 0091 decision 2). Only a job that is literally "
                     f"`if: false`, or runs on one event alone, may be accepted as `skipped` too — and a push-only lane "
                     f"({', '.join(sorted(PUSH_ONLY_LANES))}) by exactly {sorted(push_only_gate(need))}."
@@ -2917,7 +2943,9 @@ for wf_path, wf_doc in ((WORKFLOW, publish_doc), (CHECKS, checks_doc),
         condition = " ".join(str(job.get("if") or "").split())
         if condition.startswith("${{") and condition.endswith("}}"):
             condition = condition[3:-2].strip()
-        terms = {t.strip() for t in condition.split("&&")}
+        # The Checks gate decides in its step (assertion 9): its `PASSED` holds the needs' results.
+        decided = gate_condition(job) if wf_path == CHECKS and name == GATE_JOB else condition
+        terms = {t.strip() for t in decided.split("&&")}
         if not STATUS_FUNCTION.search(condition) or "success()" in condition.replace(" ", ""):
             fail(
                 f"{wf_path.relative_to(ROOT)}: job `{name}` needs {risky}, which can be skipped (or follow a job that "
