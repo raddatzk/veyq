@@ -11,6 +11,7 @@
   jobs and environments (decisions 5 and 6), decision 8)
 - Date: 2026-12-16
 - Model: [native-apps](../crosscutting/native-apps.md)
+- Replaced in part: the Consequences' updates, for the Mac, by ADR 0166 (not built)
 
 ## Context
 
@@ -153,8 +154,9 @@ the signer pinned in the tree. What differs:
   Apple release is refused, is written once notarization is there or the owner decides to release without it.
 - **What a person checks of the DMG**, its cosign bundle, its manifest entry and its Developer ID signer, is
   [Verify it yourself](../../site/src/content/docs/security/verify-it-yourself.md) § the app's packages.
-- **Updates:** the stores update by themselves. The APK and the DMG are replaced by hand, as the desktop packages are
-  (inbox #883).
+- **Updates:** the stores update by themselves. The APK is replaced by hand, as the desktop packages are (inbox #883);
+  the Mac app updates itself through Sparkle from a signed feed, and Homebrew installs it from the owner's tap
+  ([ADR 0166](0166-the-mac-app-updates-itself-through-sparkle-from-a-signed-feed-and-installs-through-the-owners-homebrew-tap.md)).
 - **Order of building:** the version from the tree and release builds in Checks; the APK; the DMG; TestFlight; Play; the
   App Store. Each is usable without the next.
 - **As built for Android** (2026-12-17): the release variant's `versionName` and `versionCode` are read from
