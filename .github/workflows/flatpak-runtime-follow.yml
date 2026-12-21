@@ -2,8 +2,8 @@ name: Flatpak runtime follow
 
 # The updater of src/mobile/linux/flatpak/runtime.pins (ADR 0158 decision 1, ADR 0139 decision 2): Renovate proposes
 # newer versions and a Flathub commit has none, so this follow reads Flathub's current commit of every pinned ref weekly,
-# copies what moved into our private package, and proposes the moved pins as one pull request. Nothing merges by
-# itself. scripts/flatpak_pin_follow.py's docstring says what it reads, what it refuses and what a green run does not
+# copies what moved into our private package, and proposes the moved pins as one pull request. A person or the
+# merge task (ADR 0158 decision 5) merges it. scripts/flatpak_pin_follow.py's docstring says what it reads, what it refuses and what a green run does not
 # prove; scripts/pin_inventory.py counts the file's lines as reached because this workflow runs `follow` on a schedule.
 #
 # Three jobs, kept apart the way the Renovate follow is (renovate-follow-derive.yml, renovate-follow.yml):
