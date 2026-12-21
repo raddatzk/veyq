@@ -6,7 +6,7 @@
   Checks and staged, and `app-release.yml`'s `apk-sign`, written and never run: the key, its certificate and the
   environment `android-signing` are the owner's; for Apple decision 3 (the version and build number from the tree) and
   decision 4 for the Mac — the DMG built unsigned in Checks (`dmg`) and staged, signed at promotion by `app-release.yml`'s
-  `dmg-sign` in `apple-signing`, never run: no Developer ID yet, so every Apple release is refused at `check`; not built:
+  `dmg-sign` in `apple-signing`, never run: the team's pin waits for notarization, so every Apple release is refused at `check`; not built:
   the Mac's notarization and stapling and its provisioning profile, nothing for iPhone, iPad or Apple TV, the stores'
   jobs and environments (decisions 5 and 6), decision 8)
 - Date: 2026-12-16
@@ -131,7 +131,7 @@ the signer pinned in the tree. What differs:
   app, a paid service, or hosting sold under the name.
 - **France waits.** The declaration of decision 8 is not filed and has no date. Until it is, the App Store listing leaves
   France out. Whether the releases on GitHub need it too is open, and is not settled by waiting.
-- **Owed by the owner before anything is listed:** the two accounts, the Android key, the Apple certificates, the three
+- **Owed by the owner before anything is listed:** Google's account (Apple's exists: the team above), the Android key, the Apple certificates, the three
   environments, and the registration of `app.veyq` with Google.
 - **The local network came before the APK** (inbox #1441, built 2026-12-17): Android 17 keeps an app off a home network,
   which is where a self-hosted server stands, until the person allows it. The app declares `ACCESS_LOCAL_NETWORK`, asks
@@ -151,7 +151,8 @@ the signer pinned in the tree. What differs:
   runtime) until they are added.
 - **Until notarization is built, an Apple release waits.** `dmg-sign` signs and holds the payload but does not notarize;
   decision 1 promises a notarized DMG, so the team's pin (`src/mobile/apple/release-signer.json`), without which every
-  Apple release is refused, is written once notarization is there or the owner decides to release without it.
+  Apple release is refused, is written once notarization is there or the owner decides to release without it. The team
+  is the owner's `MDQY93XVHF`, which already signs and notarizes their other Mac apps (owner 2026-12-21).
 - **What a person checks of the DMG**, its cosign bundle, its manifest entry and its Developer ID signer, is
   [Verify it yourself](../../site/src/content/docs/security/verify-it-yourself.md) § the app's packages.
 - **Updates:** the stores update by themselves. The APK is replaced by hand, as the desktop packages are (inbox #883);

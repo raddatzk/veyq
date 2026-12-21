@@ -97,8 +97,8 @@ tap needs one `brew trust`. A self-submitted cask enters `homebrew/cask` only fr
   legal duty, and the cheap safe side, the prompt before any check, is decision 2 (inbox #942 holds the rest of the
   notice's app passages).
 - **Owed by the owner:** the EdDSA key (`generate_keys` with a keychain account of its own), its two offline copies, its
-  secret in `apple-signing`, the environment `homebrew-tap` with its token, and the Team ID in
-  `src/mobile/apple/release-signer.json`. The owner's Apple team already signs and notarizes the sibling apps.
+  secret in `apple-signing`, and the environment `homebrew-tap` with its token. The team is `MDQY93XVHF`, the sibling apps' (owner
+  2026-12-21); its pin in `src/mobile/apple/release-signer.json` is written with notarization (ADR 0164).
 - **The Sparkle pin needs an updater** ([ADR 0158](0158-every-pin-has-an-updater-a-self-hosted-renovate-proposes-each-bump-with-what-moves-with-it.md)).
   It is the Apple app's first Swift package, and `project.yml` is no manifest Renovate reads by itself.
 - **The Mac is the first platform with an update channel.** inbox #883 stays open for Linux and Windows. Android's APK
