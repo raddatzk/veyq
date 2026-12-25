@@ -245,7 +245,7 @@ struct MemoryScreen: View {
                             GallerySortMenu(gallery: gallery, oldestFirst: state?.oldestFirst ?? false)
                         }
                         if showsPhotos, let gallery = model.memories.galleryModel(node), gallery.marksModeOffered, let filter = state?.filter {
-                            MarksModeMenu(gallery: gallery, filter: filter)
+                            MarksModeMenu(gallery: gallery, filter: filter, counts: state?.counts)
                         }
                     }
                     .padding(.horizontal)
