@@ -3,6 +3,8 @@ package me.raddatz.veyq.mobile.memories
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import me.raddatz.veyq.mobile.api.memories.apis.ItemFavoritesApi
 import me.raddatz.veyq.mobile.api.memories.models.ItemFavoritesEntry
@@ -28,10 +30,11 @@ import me.raddatz.veyq.mobile.words.Notice
  * derived from the count. A set that does not open is an empty set that is nobody's (ADR 0068 § 9).
  *
  * A toggle replaces the caller's whole set, so it is **refused until the own set was read** for this node (ADR 0077); it
- * writes optimistically, puts the set back where the write did not land and says why ([Toggled]): the 12,285th mark
- * (`tooMany`, the contract's 262,144 chars) or a failed save. A `409 stale_epoch` is sealed once more under the scope
- * opened again. In a personal scope there is no count (E4: only the owner marks). The listing is a kept read (ADR 0140
- * decision 5): offline the marks show as last read, a mark made offline queued and shown set (ADR 0153 decision 5).
+ * shows at once and is written after the toggles before it, one write at a time. Where the write did not land that one mark
+ * goes back and it says why ([Toggled]): the 12,285th mark (`tooMany`, the contract's 262,144 chars) or a failed save. A
+ * `409 stale_epoch` is sealed once more under the scope opened again. In a personal scope there is no count (E4: only the
+ * owner marks). The listing is a kept read (ADR 0140 decision 5): offline the marks show as last read, a mark made offline
+ * queued and shown set (ADR 0153 decision 5).
  */
 class ItemMarks internal constructor(
     val scopeId: String,
@@ -63,21 +66,36 @@ class ItemMarks internal constructor(
         suspend fun reopen(): Pair<ByteArray, Long>?
     }
 
+    /** One toggle on its way: what the caller made of [mediaId]'s mark. Compared by identity: a medium may have several. */
+    private class Change(val mediaId: String, val marked: Boolean)
+
     /**
      * What is held, swapped whole and atomically (a page's read runs on its own thread while a tap marks — inbox #1100): the
-     * sets, whether a read succeeded, and how many local changes of the own set were made ([edits]), by which a read that
-     * was in flight across one knows its own set is older than the one shown.
+     * others' sets, the own set as the server last took it ([landed]; null: none), the toggles it has not answered yet
+     * ([waiting], shown over [landed]), whether a read succeeded, and how many local changes of the own set were made
+     * ([edits], a toggle's answer one too), by which a read that was in flight across one knows its own set is older than
+     * the one shown.
      */
-    private class Held(val sets: List<MemberSet>, val loaded: Boolean, val edits: Long)
+    private inner class Held(val others: List<MemberSet>, val landed: Set<String>?, val waiting: List<Change>, val loaded: Boolean, val edits: Long) {
+        val sets: List<MemberSet> = others + listOfNotNull(
+            waiting.fold(landed) { ids, c -> withMarks(ids.orEmpty(), mapOf(c.mediaId to c.marked)) }?.let { MemberSet(true, it) },
+        )
 
-    private val held = MutableStateFlow(Held(emptyList(), false, 0))
+        /** The own set changed here: counted, so a read in flight does not land over it. */
+        fun edited(landed: Set<String>?, waiting: List<Change>) = Held(others, landed, waiting, loaded, edits + 1)
+    }
+
+    private val held = MutableStateFlow(Held(emptyList(), null, emptyList(), false, 0))
+
+    /**
+     * Held by the write under way: each replaces the whole set, so two at once could land in either order and lose a mark.
+     * It hands over in the order asked.
+     */
+    private val writing = Mutex()
 
     /** The sets as last read, with the own set as changed here since ([loaded] false until a read succeeded). */
     val sets: List<MemberSet> get() = held.value.sets
     val loaded: Boolean get() = held.value.loaded
-
-    /** The own set made anew by [change] over the sets as they stand now — one atomic step, counted as a local change. */
-    private fun edit(change: (List<MemberSet>) -> List<MemberSet>) = held.update { Held(change(it.sets), it.loaded, it.edits + 1) }
 
     /** How many members marked [mediaId]; null in a personal scope (no count, E4). */
     override fun count(mediaId: String): Int? = if (personal) null else sets.count { mediaId in it.ids }
@@ -95,9 +113,9 @@ class ItemMarks internal constructor(
      * Reads every member's set; false where the listing did not read (the toggle stays refused). [overlay] — the marks set
      * offline and not sent yet (ADR 0153 decision 5) — is read **after** the listing and laid over the own set as read.
      *
-     * Where the own set changed here while the read was in flight (a toggle, a mark queued offline: inbox #1100), the own
-     * set as shown is newer than the one listed and the overlay read — the read takes every other member's set and keeps
-     * the shown own set, never putting a mark just made back.
+     * Where the own set changed here while the read was in flight (a toggle or its answer, a mark queued offline: inbox
+     * #1100), the own set as shown is newer than the one listed and the overlay read — the read takes every other member's
+     * set and keeps the shown own set, never putting a mark just made back.
      */
     override suspend fun load(overlay: suspend () -> Map<String, Boolean>): Boolean {
         val since = held.value.edits
@@ -128,8 +146,8 @@ class ItemMarks internal constructor(
         val queued = overlay()
         val shown = if (queued.isEmpty()) read else read.filter { !it.own } + MemberSet(true, withMarks(read.firstOrNull { it.own }?.ids.orEmpty(), queued))
         held.update { h ->
-            if (h.edits == since) Held(shown, true, h.edits)
-            else Held(shown.filter { !it.own } + h.sets.filter { it.own }, true, h.edits)
+            val listed = h.edits == since && h.waiting.isEmpty()
+            Held(shown.filter { !it.own }, if (listed) shown.firstOrNull { it.own }?.ids else h.landed, h.waiting, true, h.edits)
         }
         return true
     }
@@ -147,34 +165,41 @@ class ItemMarks internal constructor(
         SAVE_FAILED(Notice(Msg.MEDIA_MARKS_SAVE_FAILED)),
     }
 
-    /** The caller's mark on [mediaId] flipped, [flipped] called, the whole own set written; put back where the write did not land. */
+    /**
+     * The caller's mark on [mediaId] flipped, [flipped] called, then the whole own set written once the writes before it are
+     * answered: the set the server last took, with this change. Where that did not land, this one mark goes back.
+     */
     override suspend fun toggle(mediaId: String, flipped: () -> Unit): Toggled {
         if (!loaded) return Toggled.NOT_LOADED
-        var before: MemberSet? = null
-        var mine: Set<String> = emptySet()
-        edit { sets ->
-            before = sets.firstOrNull { it.own }
-            mine = withMarks(before?.ids.orEmpty(), mapOf(mediaId to (before?.ids?.contains(mediaId) != true)))
-            sets.filter { !it.own } + MemberSet(true, mine)
+        var change = Change(mediaId, true)
+        held.update { h ->
+            change = Change(mediaId, h.sets.none { it.own && mediaId in it.ids })
+            h.edited(h.landed, h.waiting + change)
         }
-        // put back: the own set as it was before, every other member's as the sets hold them now (a read may have landed)
-        fun putBack() = edit { sets -> sets.filter { !it.own } + listOfNotNull(before) }
-        val out = try {
+        var out = Toggled.SAVE_FAILED
+        try {
             flipped()
-            write(mine.toList())
+            out = writing.withLock { write(withMarks(held.value.landed.orEmpty(), mapOf(mediaId to change.marked)).toList()).also { settle(change, it) } }
         } catch (e: CancellationException) {
-            putBack()
             throw e
         } catch (e: Exception) {
-            Toggled.SAVE_FAILED
+            out = Toggled.SAVE_FAILED
+        } finally {
+            settle(change, out) // a failed or cancelled one; an answered one is settled already
         }
-        if (out != Toggled.DONE) putBack()
         return out
     }
 
+    /** [change] answered: landed, or put back alone. Nothing where it is settled already or a mark made offline replaced it. */
+    private fun settle(change: Change, out: Toggled) = held.update { h ->
+        if (h.waiting.none { it === change }) return@update h
+        val landed = if (out == Toggled.DONE) withMarks(h.landed.orEmpty(), mapOf(change.mediaId to change.marked)) else h.landed
+        h.edited(landed, h.waiting.filter { it !== change })
+    }
+
     /** The caller's own set as shown holding [mediaId] or not ([marked]): a mark made offline, waiting to be sent. */
-    override fun setLocal(mediaId: String, marked: Boolean) = edit { sets ->
-        sets.filter { !it.own } + MemberSet(true, withMarks(sets.firstOrNull { it.own }?.ids.orEmpty(), mapOf(mediaId to marked)))
+    override fun setLocal(mediaId: String, marked: Boolean) = held.update { h ->
+        h.edited(withMarks(h.landed.orEmpty(), mapOf(mediaId to marked)), h.waiting.filter { it.mediaId != mediaId })
     }
 
     /**
