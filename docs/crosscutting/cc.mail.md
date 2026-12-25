@@ -29,7 +29,8 @@ changed setting needs no restart.
 
 Both rows hold the same fields; the password is sealed under the config-secret key with the fingerprint of the key
 that sealed it ([ADR 0050](../decisions/0050-operator-config-secret-encryption.md)), write-only on every surface (a
-read shows only `passwordSet`), opened only at send time. A relay is **sendable** when it is enabled and has a host;
+read shows only `passwordSet`), opened only at send time. A relay is **sendable** when it has a host
+— there is no switch beside it, clearing the host is how sending stops;
 with a username the stored password must open under the current config-secret key, while an auth-less relay (a LAN
 relay) needs no password and no openable key (`TenantMailSender.sendable`, `InstanceNoticeMailer.sendable`).
 

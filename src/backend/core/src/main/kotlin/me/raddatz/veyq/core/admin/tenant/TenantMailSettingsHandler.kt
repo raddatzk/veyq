@@ -23,7 +23,6 @@ data class MailSettingsView(
     val from: String?,
     val username: String?,
     val tls: Boolean,
-    val enabled: Boolean,
     val passwordSet: Boolean,
     val subjectTemplate: String?,
     val bodyTemplate: String?,
@@ -102,7 +101,6 @@ class TenantMailSettingsHandler(
         username: String?,
         password: String?,
         tls: Boolean,
-        enabled: Boolean,
         subjectTemplate: String?,
         bodyTemplate: String?,
     ): MailSettingsUpdateOutcome {
@@ -152,7 +150,6 @@ class TenantMailSettingsHandler(
             passwordNonce = nonce,
             passwordFingerprint = fingerprint,
             tls = tls,
-            enabled = enabled,
             subjectTemplate = subject,
             bodyTemplate = body,
         )
@@ -168,15 +165,15 @@ class TenantMailSettingsHandler(
 
     private fun MailSettingsRow.toView(state: ConfigSecretKeyState) = MailSettingsView(
         host = host, port = port, from = from, username = username,
-        tls = tls, enabled = enabled, passwordSet = passwordSet,
+        tls = tls, passwordSet = passwordSet,
         subjectTemplate = subjectTemplate, bodyTemplate = bodyTemplate,
         configSecretState = state,
     )
 
-    /** What a tenant that configured nothing reads back: transport unset, sending off, no password, defaults. */
+    /** What a tenant that configured nothing reads back: transport unset, no password, defaults. */
     private fun emptyView(state: ConfigSecretKeyState) = MailSettingsView(
         host = null, port = null, from = null, username = null,
-        tls = true, enabled = false, passwordSet = false,
+        tls = true, passwordSet = false,
         subjectTemplate = null, bodyTemplate = null,
         configSecretState = state,
     )

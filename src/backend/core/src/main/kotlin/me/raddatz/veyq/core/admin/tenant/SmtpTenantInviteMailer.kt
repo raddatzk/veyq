@@ -11,7 +11,7 @@ import java.time.format.DateTimeFormatter
 /**
  * The real, SMTP-backed [TenantInviteMailer] (cr-email-smtp-transport, ADR 0048/0049/0050). A per-tenant transport:
  * it resolves the tenant's own mail settings by the tenant **id** it is handed (the domain only shapes the link
- * and the From address), and when that tenant has **enabled + fully configured** SMTP (and the KEK is present so
+ * and the From address), and when that tenant has **fully configured** SMTP (and the KEK is present so
  * the password can be unsealed), it renders the invite over the closed variable set ([InviteMailRenderer]) and sends it from the tenant's own address. Otherwise it
  * **delegates to [LoggingTenantInviteMailer]** (the copy-link). Since ADR 0055 §2 that
  * delegation is reachable **only for the Server-Owner's tenant-bootstrap invite** — a PENDING tenant has no mail

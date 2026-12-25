@@ -31,6 +31,7 @@ import kotlin.test.assertTrue
 class TenantMailSettingsSliceTest {
 
     @Inject lateinit var store: TenantStore
+    @Inject lateinit var sender: TenantMailSender
     @Inject lateinit var seal: ConfigSecretSeal
 
     private fun settingsBody(
@@ -40,14 +41,13 @@ class TenantMailSettingsSliceTest {
         username: String? = "smtpuser",
         password: String? = "hunter2",
         tls: Boolean = true,
-        enabled: Boolean = true,
         subjectTemplate: String? = null,
         bodyTemplate: String? = null,
     ): String {
         fun q(s: String?) = if (s == null) "null" else "\"${s.replace("\"", "\\\"")}\""
         return """
             {"host":${q(host)},"port":${port ?: "null"},"from":${q(from)},"username":${q(username)},
-             "password":${q(password)},"tls":$tls,"enabled":$enabled,
+             "password":${q(password)},"tls":$tls,
              "subjectTemplate":${q(subjectTemplate)},"bodyTemplate":${q(bodyTemplate)}}
         """.trimIndent()
     }
@@ -62,7 +62,6 @@ class TenantMailSettingsSliceTest {
             .then().statusCode(200)
             .body("host", equalTo("smtp.example.com"))
             .body("port", equalTo(587))
-            .body("enabled", equalTo(true))
             .body("passwordSet", equalTo(true))
             .body("subjectTemplate", equalTo("You're invited to {{domain}}"))
             .body("password", nullValue()) // write-only: never echoed
@@ -95,11 +94,11 @@ class TenantMailSettingsSliceTest {
         given().header("Authorization", bearer(owner)).contentType(ContentType.JSON)
             .body(settingsBody(password = "keep-me")).`when`().put("/api/tenants/$tenantId/mail-settings").then().statusCode(200)
 
-        // Re-save without a password (null) but flipping `enabled` off — the stored secret must survive.
+        // Re-save without a password (null) but with another From address — the stored secret must survive.
         given().header("Authorization", bearer(owner)).contentType(ContentType.JSON)
-            .body(settingsBody(password = null, enabled = false))
+            .body(settingsBody(password = null, from = "hello@family.example.com"))
             .`when`().put("/api/tenants/$tenantId/mail-settings")
-            .then().statusCode(200).body("enabled", equalTo(false)).body("passwordSet", equalTo(true))
+            .then().statusCode(200).body("from", equalTo("hello@family.example.com")).body("passwordSet", equalTo(true))
 
         val row = QuarkusTransaction.requiringNew().call<me.raddatz.veyq.core.admin.tenant.MailSettingsRow?> { store.mailSettingsFor(tenantId) }!!
         assertEquals("keep-me", seal.unseal(SealedSecret(row.passwordCiphertext!!, row.passwordNonce!!)))
@@ -128,7 +127,7 @@ class TenantMailSettingsSliceTest {
 
         // Clearing the host sends nothing, so it needs no password.
         given().header("Authorization", bearer(owner)).contentType(ContentType.JSON)
-            .body(settingsBody(password = null, host = null, enabled = false)).`when`().put("/api/tenants/$tenantId/mail-settings")
+            .body(settingsBody(password = null, host = null)).`when`().put("/api/tenants/$tenantId/mail-settings")
             .then().statusCode(200)
 
         // Supplying the password again with the new destination is the way through.
@@ -167,16 +166,27 @@ class TenantMailSettingsSliceTest {
             .then().statusCode(200)
     }
 
+    /** The deprecated `enabled` still travels until the next major (ADR 0085), and switches nothing: a client that
+     *  sends `false` keeps a tenant that can send. */
     @Test
-    fun aMissingTlsOrEnabledIs400AndNotStored() {
+    fun theDeprecatedSwitchIsIgnoredAndReadsAsOn() {
+        val (tenantId, owner) = seedActiveTenant("mail-noswitch.example.com", "owner@mail-noswitch.example.com")
+        given().header("Authorization", bearer(owner)).contentType(ContentType.JSON)
+            .body(settingsBody().replace("\"tls\":true,", "\"tls\":true,\"enabled\":false,"))
+            .`when`().put("/api/tenants/$tenantId/mail-settings")
+            .then().statusCode(200).body("enabled", equalTo(true))
+
+        assertTrue(QuarkusTransaction.requiringNew().call<Boolean> { sender.sendable(sender.settings(tenantId)) })
+    }
+
+    @Test
+    fun aMissingTlsIs400AndNotStored() {
         // A missing boolean must not bind to false — a missing `tls` would silently turn STARTTLS off.
         val (tenantId, owner) = seedActiveTenant("mail-nobool.example.com", "owner@mail-nobool.example.com")
-        for (field in listOf("\"tls\":true,", "\"enabled\":true,")) {
-            given().header("Authorization", bearer(owner)).contentType(ContentType.JSON)
-                .body(settingsBody().replace(field, ""))
-                .`when`().put("/api/tenants/$tenantId/mail-settings")
-                .then().statusCode(400)
-        }
+        given().header("Authorization", bearer(owner)).contentType(ContentType.JSON)
+            .body(settingsBody().replace("\"tls\":true,", ""))
+            .`when`().put("/api/tenants/$tenantId/mail-settings")
+            .then().statusCode(400)
         val row = QuarkusTransaction.requiringNew().call<me.raddatz.veyq.core.admin.tenant.MailSettingsRow?> { store.mailSettingsFor(tenantId) }
         assertNull(row, "a refused update must not create a settings row")
     }

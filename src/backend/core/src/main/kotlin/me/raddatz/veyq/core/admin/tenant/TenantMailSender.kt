@@ -30,11 +30,11 @@ class TenantMailSender(
     fun settings(tenantId: String): MailSettingsRow? = store.mailSettingsFor(tenantId)
 
     /**
-     * Whether [s] can actually put mail on the wire: switched on by its owner, and sendable as a transport
+     * Whether [s] can actually put mail on the wire: sendable as a transport
      * ([SmtpDelivery.sendable] — an auth-less relay needs no password; with a username, the stored password must be
      * openable under the current config-secret key, ADR 0050).
      */
-    fun sendable(s: MailSettingsRow?): Boolean = s != null && s.enabled && wire.sendable(s.transport())
+    fun sendable(s: MailSettingsRow?): Boolean = s != null && wire.sendable(s.transport())
 
     /** The tenant's own from-address, falling back to a neutral one on its domain. */
     fun fromAddress(s: MailSettingsRow, domain: String): String =

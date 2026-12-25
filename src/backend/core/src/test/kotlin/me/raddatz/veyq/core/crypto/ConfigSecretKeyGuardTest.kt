@@ -88,7 +88,7 @@ class ConfigSecretKeyGuardTest {
                 MailSettingsRow(
                     host = "smtp.example.com", port = 587, from = null, username = "u",
                     passwordCiphertext = smtp.ciphertext, passwordNonce = smtp.nonce, passwordFingerprint = "the-lost-key",
-                    tls = true, enabled = true, subjectTemplate = null, bodyTemplate = null,
+                    tls = true, subjectTemplate = null, bodyTemplate = null,
                 ),
             )
         }

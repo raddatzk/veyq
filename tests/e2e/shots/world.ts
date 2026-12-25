@@ -379,8 +379,6 @@ export async function setUpMail(w: World, page: Page): Promise<void> {
   await page.getByLabel(w.t(/^From address/, /^Absenderadresse/)).fill(`hello@${w.cast.tenantDomain}`)
   const starttls = page.getByRole('switch', { name: /^(Use STARTTLS|STARTTLS verwenden)/ })
   if (await starttls.isChecked()) await starttls.click()
-  const byMail = page.getByRole('switch', { name: /^(Send invitations by email|Einladungen per E-Mail senden)/ })
-  if (!(await byMail.isChecked())) await byMail.click()
   // Wait for the write itself: an invitation sent before it lands is refused as "this space can't send email yet".
   const saved = page.waitForResponse((r) => r.request().method() !== 'GET' && /mail/i.test(new URL(r.url()).pathname) && r.ok(), { timeout: 60_000 })
   await page.getByRole('button', { name: w.t('Save email settings', 'E-Mail-Einstellungen speichern') }).click()

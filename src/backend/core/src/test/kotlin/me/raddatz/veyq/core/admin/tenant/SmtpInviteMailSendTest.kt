@@ -50,7 +50,7 @@ class SmtpInviteMailSendTest {
                     MailSettingsRow(
                         host = "127.0.0.1", port = SMTP_PORT, from = "noreply@$domain", username = "smtpuser",
                         passwordCiphertext = sealed.ciphertext, passwordNonce = sealed.nonce, passwordFingerprint = keyState.currentFingerprint(),
-                        tls = false, enabled = true,
+                        tls = false,
                         subjectTemplate = "Invite to {{domain}}",
                         bodyTemplate = "Hi! You are invited to {{domain}}. Accept {{link}} before {{expiry}}.",
                     ),
@@ -99,7 +99,7 @@ class SmtpInviteMailSendTest {
 
     @Test
     fun anAuthlessHostSendsWithNoLoginEvenWithoutAPassword() {
-        // A legit auth-less MTA (e.g. a trusted LAN relay): enabled + host, but NO username ⇒ no SMTP login, so no
+        // A legit auth-less MTA (e.g. a trusted LAN relay): a host, but NO username ⇒ no SMTP login, so no
         // password (and no KEK) is needed. The send-gate keys auth on `username` like `deliver` does, so this must
         // SEND — it must NOT wrongly fall back to the copy-link just because `passwordCiphertext` is null.
         val greenMail = GreenMail(ServerSetup(AUTHLESS_SMTP_PORT, "127.0.0.1", "smtp")) // no setUser ⇒ accepts anonymously
@@ -113,7 +113,7 @@ class SmtpInviteMailSendTest {
                     MailSettingsRow(
                         host = "127.0.0.1", port = AUTHLESS_SMTP_PORT, from = "noreply@$domain",
                         username = null, passwordCiphertext = null, passwordNonce = null, passwordFingerprint = null,
-                        tls = false, enabled = true, subjectTemplate = "Invite to {{domain}}",
+                        tls = false, subjectTemplate = "Invite to {{domain}}",
                         bodyTemplate = "Accept {{link}} before {{expiry}}.",
                     ),
                 )
@@ -132,7 +132,7 @@ class SmtpInviteMailSendTest {
 
     @Test
     fun aConfiguredTenantWhoseSmtpIsUnreachableReportsFailed() {
-        // A tenant with enabled + fully-configured SMTP, but nothing is listening on the configured port. The send
+        // A tenant with fully-configured SMTP, but nothing is listening on the configured port. The send
         // errors (connection refused) and must surface as FAILED — no longer silently swallowed. The owner still
         // holds the returned copy-link (the mint already committed, in the real flow, before this send ran).
         val domain = "dead-smtp.example.com"
@@ -144,7 +144,7 @@ class SmtpInviteMailSendTest {
                 MailSettingsRow(
                     host = "127.0.0.1", port = DEAD_SMTP_PORT, from = "noreply@$domain", username = "smtpuser",
                     passwordCiphertext = sealed.ciphertext, passwordNonce = sealed.nonce, passwordFingerprint = keyState.currentFingerprint(),
-                    tls = false, enabled = true, subjectTemplate = null, bodyTemplate = null,
+                    tls = false, subjectTemplate = null, bodyTemplate = null,
                 ),
             )
         }
@@ -156,7 +156,7 @@ class SmtpInviteMailSendTest {
 
     @Test
     fun aConfiguredTenantWhoseConfigSecretKeyChangedCannotSendAndAttemptsNoSmtp() {
-        // Enabled + fully-configured SMTP, but the config-secret key no longer matches the one that sealed the
+        // Fully-configured SMTP, but the config-secret key no longer matches the one that sealed the
         // password (the key file changed/was lost ⇒ MISMATCH, ADR 0050). The stored password can't be
         // unsealed, so the port must never attempt a send with a bad key.
         //
@@ -177,7 +177,7 @@ class SmtpInviteMailSendTest {
                     MailSettingsRow(
                         host = "127.0.0.1", port = MISMATCH_SMTP_PORT, from = "noreply@$domain", username = "smtpuser",
                         passwordCiphertext = sealed.ciphertext, passwordNonce = sealed.nonce, passwordFingerprint = "not-the-current-key",
-                        tls = false, enabled = true, subjectTemplate = null, bodyTemplate = null,
+                        tls = false, subjectTemplate = null, bodyTemplate = null,
                     ),
                 )
             }
