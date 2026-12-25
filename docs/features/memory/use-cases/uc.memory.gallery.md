@@ -125,6 +125,8 @@
    members marked it — and that count is the whole of what the UI shows. **Who** marked an item is never
    displayed: no faces, no names, no per-member attribution
    ([ADR 0068](../../../decisions/0068-favorites-two-confidentiality-levels.md) §6).
+   The heart, its count and the filter's numbers change **at once**, on the web and in the apps, without waiting for the
+   server; a mark that does not land goes back (E8).
    A header filter narrows the grid to **everyone's favorites** or **only mine**; the grid's ordering rule is
    unchanged, the filter only removes tiles. A marked item that has since been trashed or purged simply drops.
    Each choice (*all*, *everyone's*, *only mine*) carries the **number of media it shows**, with the chips and the text of

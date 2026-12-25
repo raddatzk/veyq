@@ -131,7 +131,9 @@ class ItemMarksTest {
         val ana = Member(server, "ana")
         ana.marks.load()
         server.answer = 500
-        assertEquals(ItemMarks.Toggled.SAVE_FAILED, ana.marks.toggle(photo))
+        var shown: Pair<Boolean, Int>? = null
+        assertEquals(ItemMarks.Toggled.SAVE_FAILED, ana.marks.toggle(photo) { shown = ana.marks.markedByMe(photo) to server.puts.size })
+        assertEquals(true to 0, shown, "flipped and said so before anything was sent")
         assertFalse(ana.marks.markedByMe(photo), "the heart back as it was")
         // a rotation between the read and the write: the put at the old epoch is refused stale, the one under the new key lands
         server.key = p.randomBytes(32)

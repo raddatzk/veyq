@@ -294,8 +294,8 @@ class GalleryModel(
         /** Every member's set read, [overlay] (the marks queued offline) laid over the own set; false where it did not read. */
         suspend fun load(overlay: suspend () -> Map<String, Boolean> = { emptyMap() }): Boolean
 
-        /** The caller's mark on [mediaId] flipped and written; put back where it did not land. */
-        suspend fun toggle(mediaId: String): ItemMarks.Toggled
+        /** The caller's mark on [mediaId] flipped, [flipped] called, then written; put back where it did not land. */
+        suspend fun toggle(mediaId: String, flipped: () -> Unit = {}): ItemMarks.Toggled
 
         /** The caller's own set as shown holding [mediaId] or not: a mark made offline, waiting to be sent. */
         fun setLocal(mediaId: String, marked: Boolean)
@@ -742,8 +742,8 @@ class GalleryModel(
     }
 
     /**
-     * The caller's mark on [mediaId] flipped (the lightbox's heart, a tile's menu): refused before the own set was read and
-     * offline; what did not land is put back and said ([State.markSaid]).
+     * The caller's mark on [mediaId] flipped (the lightbox's heart, a tile's menu), shown before the server answered; refused
+     * before the own set was read. What did not land is put back and said ([State.markSaid]).
      */
     suspend fun toggleMark(mediaId: String): Notice? {
         val m = itemMarks ?: return null
@@ -756,8 +756,11 @@ class GalleryModel(
             refilter()
             return null
         }
-        val out = m.toggle(mediaId)
-        refilter()
+        val out = try {
+            m.toggle(mediaId, ::refilter)
+        } finally {
+            refilter() // a mark put back, a cancelled write's too
+        }
         out.notice?.let { said -> _state.update { it.copy(markSaid = said) } }
         return out.notice
     }

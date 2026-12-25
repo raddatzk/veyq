@@ -1,5 +1,6 @@
 package me.raddatz.veyq.mobile.memories
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -414,15 +415,25 @@ class GalleryModelTest {
     private class PlayedMarks(own: Set<String>, val other: Set<String>, override val personal: Boolean = false, var reads: Boolean = true) : GalleryModel.Marks {
         val own = own.toMutableSet()
         var lands = true
+
+        /** The write waits for it, as for a slow server; null: it answers at once. */
+        var answer: CompletableDeferred<Unit>? = null
         override fun count(mediaId: String) = listOf(own, other).count { mediaId in it }.takeIf { !personal }
         override fun markedByMe(mediaId: String) = mediaId in own
         override fun markedByAnyone() = own + other
         override fun mine(): Set<String> = own
         override suspend fun load(overlay: suspend () -> Map<String, Boolean>) = reads
-        override suspend fun toggle(mediaId: String): ItemMarks.Toggled {
-            if (!lands) return ItemMarks.Toggled.SAVE_FAILED // flipped and put back
+        override suspend fun toggle(mediaId: String, flipped: () -> Unit): ItemMarks.Toggled {
             setLocal(mediaId, mediaId !in own)
-            return ItemMarks.Toggled.DONE
+            flipped()
+            var landed = false
+            try {
+                answer?.await()
+                landed = lands
+            } finally {
+                if (!landed) setLocal(mediaId, mediaId !in own)
+            }
+            return if (landed) ItemMarks.Toggled.DONE else ItemMarks.Toggled.SAVE_FAILED
         }
         override fun setLocal(mediaId: String, marked: Boolean) { if (marked) own += mediaId else own -= mediaId }
     }
@@ -456,6 +467,42 @@ class GalleryModelTest {
         g.readAnew()
         runCurrent()
         assertEquals(GalleryFilter.Counts(3, 1, 0), g.current.counts)
+    }
+
+    // uc.memory.gallery step 7 and E8: the heart and the numbers do not wait for the server
+    @Test
+    fun aMarkShowsBeforeTheServerAnswersAndGoesBackWhereItDidNotLand() = runTest {
+        val played = PlayedMarks(emptySet(), emptySet())
+        val g = open(Door(listOf(item("a", at = 3), item("b", at = 2))).apply { marks = played })
+        val none = GalleryFilter.Counts(2, 0, 0)
+        val one = GalleryFilter.Counts(2, 1, 1)
+
+        fun press() = CompletableDeferred<Unit>().also { played.answer = it }.let { it to backgroundScope.launch { g.toggleMark("a") } }
+        val (refused, _) = press()
+        runCurrent()
+        assertEquals(true, g.current.marks["a"]?.mine, "marked while the write is under way")
+        assertEquals(one, g.current.counts)
+        assertNull(g.current.markSaid)
+        played.lands = false
+        refused.complete(Unit)
+        runCurrent()
+        assertNull(g.current.marks["a"], "put back")
+        assertEquals(none, g.current.counts)
+        assertEquals(Msg.MEDIA_MARKS_SAVE_FAILED, g.current.markSaid?.msg)
+
+        played.lands = true
+        val (_, cancelled) = press()
+        runCurrent()
+        assertEquals(one, g.current.counts)
+        cancelled.cancel()
+        runCurrent()
+        assertEquals(none, g.current.counts, "a cancelled write leaves no heart behind")
+
+        val (landed, _) = press()
+        runCurrent()
+        landed.complete(Unit)
+        runCurrent()
+        assertEquals(one, g.current.counts)
     }
 
     @Test

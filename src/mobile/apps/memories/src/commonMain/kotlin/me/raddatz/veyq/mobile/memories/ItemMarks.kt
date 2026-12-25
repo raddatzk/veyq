@@ -147,8 +147,8 @@ class ItemMarks internal constructor(
         SAVE_FAILED(Notice(Msg.MEDIA_MARKS_SAVE_FAILED)),
     }
 
-    /** The caller's mark on [mediaId] flipped and the whole own set written; put back where the write did not land. */
-    override suspend fun toggle(mediaId: String): Toggled {
+    /** The caller's mark on [mediaId] flipped, [flipped] called, the whole own set written; put back where the write did not land. */
+    override suspend fun toggle(mediaId: String, flipped: () -> Unit): Toggled {
         if (!loaded) return Toggled.NOT_LOADED
         var before: MemberSet? = null
         var mine: Set<String> = emptySet()
@@ -160,6 +160,7 @@ class ItemMarks internal constructor(
         // put back: the own set as it was before, every other member's as the sets hold them now (a read may have landed)
         fun putBack() = edit { sets -> sets.filter { !it.own } + listOfNotNull(before) }
         val out = try {
+            flipped()
             write(mine.toList())
         } catch (e: CancellationException) {
             putBack()

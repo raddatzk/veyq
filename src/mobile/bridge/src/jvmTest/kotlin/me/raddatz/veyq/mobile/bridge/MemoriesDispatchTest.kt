@@ -813,8 +813,9 @@ class MemoriesDispatchTest {
         override fun markedByAnyone() = own + others
         override fun mine(): Set<String> = own
         override suspend fun load(overlay: suspend () -> Map<String, Boolean>) = reads
-        override suspend fun toggle(mediaId: String): me.raddatz.veyq.mobile.memories.ItemMarks.Toggled {
+        override suspend fun toggle(mediaId: String, flipped: () -> Unit): me.raddatz.veyq.mobile.memories.ItemMarks.Toggled {
             if (!own.remove(mediaId)) own += mediaId
+            flipped()
             return me.raddatz.veyq.mobile.memories.ItemMarks.Toggled.DONE
         }
         override fun setLocal(mediaId: String, marked: Boolean) = error("online")
