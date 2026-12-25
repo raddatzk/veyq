@@ -150,7 +150,11 @@ class MemoriesDispatchTest {
             items += item("bad", 5, blocked = true)
         }
 
+        /** The Memory's item marks, where a case reads any. */
+        var marks: GalleryModel.Marks? = null
+
         fun door(node: NodeAt, uploads: MediaUploads) = object : GalleryModel.Door {
+            override fun marks() = marks
             override suspend fun gallery(): MemoryMedia.Gallery {
                 val n = listings.incrementAndGet()
                 return MemoryMedia.Gallery(MemoryMedia.order(items.filter { it.nodeId == node.nodeId && it.mediaId !in trashed }), n, 0)
@@ -799,5 +803,40 @@ class MemoriesDispatchTest {
         assertEquals(Answer.Refused(Answer.Why.NO_SUCH_BUCKETS), b.ask(Call.BucketsCreate(id, "After")), "a Contributions view outlived its tenant")
         assertEquals(Answer.Refused(Answer.Why.NO_SUCH_CAPTURE_TIME), b.ask(Call.CaptureTimeShiftAll(second)), "a shift outlived its tenant")
         assertEquals(listOf("Sunsets"), buckets.created)
+    }
+
+    /** The marks a test plays: the caller's own and everyone's; [reads] false: they did not read. */
+    private class PlayedMarks(val own: MutableSet<String>, val others: Set<String>, var reads: Boolean = true) : GalleryModel.Marks {
+        override val personal = false
+        override fun count(mediaId: String) = (if (mediaId in own) 1 else 0) + (if (mediaId in others) 1 else 0)
+        override fun markedByMe(mediaId: String) = mediaId in own
+        override fun markedByAnyone() = own + others
+        override fun mine(): Set<String> = own
+        override suspend fun load(overlay: suspend () -> Map<String, Boolean>) = reads
+        override suspend fun toggle(mediaId: String): me.raddatz.veyq.mobile.memories.ItemMarks.Toggled {
+            if (!own.remove(mediaId)) own += mediaId
+            return me.raddatz.veyq.mobile.memories.ItemMarks.Toggled.DONE
+        }
+        override fun setLocal(mediaId: String, marked: Boolean) = error("online")
+    }
+
+    /** The marks' mode's numbers (`uc.memory.gallery` step 7): what each mode shows, under the text, following a mark. */
+    @Test
+    fun theMarksModesNumbersCrossAsTextAndFollowAMark() = runBlocking {
+        val played = PlayedMemory().apply { marks = PlayedMarks(mutableSetOf("a"), setOf("a", "clip", "a-trashed-medium")) }
+        val b = bridge(played, PlayedHost())
+        b.signedIn()
+        val g = (b.ask(Call.GalleryOpen(NodeAt("s", "m", "MEMORY", "Ostsee"))) as Answer.GalleryOpened).gallery
+        val page = b.watching(Watched.Gallery(g))
+        suspend fun until(all: Int, everyone: Int, mine: Int): FilterShown = page.until { u ->
+            (u as Update.Gallery).shown?.filter?.takeIf { it.allText?.text("en") == "$all" && it.everyoneText?.text("en") == "$everyone" && it.mineText?.text("en") == "$mine" }
+        }
+        val total = until(played.items.size, 2, 1).total
+        assertEquals(played.items.size, total)
+        assertEquals(Answer.Said(null), b.ask(Call.MarksToggle(g, "clip")))
+        until(total, 2, 2)
+        assertEquals(Answer.Done, b.ask(Call.FilterText(g, "no such name")))
+        until(0, 0, 0)
+        assertEquals(Answer.Done, b.ask(Call.GalleryClose(g)))
     }
 }
