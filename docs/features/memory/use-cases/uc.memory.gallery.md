@@ -127,6 +127,10 @@
    ([ADR 0068](../../../decisions/0068-favorites-two-confidentiality-levels.md) §6).
    A header filter narrows the grid to **everyone's favorites** or **only mine**; the grid's ordering rule is
    unchanged, the filter only removes tiles. A marked item that has since been trashed or purged simply drops.
+   Each choice (*all*, *everyone's*, *only mine*) carries the **number of media it shows**, with the chips and the text of
+   step 8 applied, so a selection is visible without trying the filter. All three stay at 0; before the marks are read,
+   only *all* has a number. The gallery always opens on *all*: marks never narrow it by themselves (owner 2026-12-25;
+   the numbers are planned, inbox #1452).
 8. **Narrow by facts.**
    - **The field:** a filter field in the gallery's header takes the search's chip grammar
      ([uc.platform.search](../../platform/use-cases/uc.platform.search.md) step 4, one component).
