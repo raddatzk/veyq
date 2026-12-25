@@ -128,9 +128,12 @@
    A header filter narrows the grid to **everyone's favorites** or **only mine**; the grid's ordering rule is
    unchanged, the filter only removes tiles. A marked item that has since been trashed or purged simply drops.
    Each choice (*all*, *everyone's*, *only mine*) carries the **number of media it shows**, with the chips and the text of
-   step 8 applied, so a selection is visible without trying the filter. All three stay at 0; before the marks are read,
-   only *all* has a number. The gallery always opens on *all*: marks never narrow it by themselves (owner 2026-12-25;
-   the numbers are planned, inbox #1452).
+   step 8 applied, so a selection is visible without trying the filter. It counts listed media, never marks: a mark on a
+   trashed or purged item does not count, nor does an upload in flight. All three choices stay at 0 (the filter's presence
+   is one of the two carriers below). Before the marks are read, or where they did not read, only *all* has a number: a 0
+   would be a false statement. The gallery always opens on *all*; marks never narrow it by themselves (owner 2026-12-25):
+   one heart would hide the rest of the Memory, another member's would change what you see, and a fresh upload nobody
+   marked yet would be invisible.
 8. **Narrow by facts.**
    - **The field:** a filter field in the gallery's header takes the search's chip grammar
      ([uc.platform.search](../../platform/use-cases/uc.platform.search.md) step 4, one component).
