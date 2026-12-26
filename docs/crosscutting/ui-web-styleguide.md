@@ -423,7 +423,15 @@ Owner 2026-10-23; the same rule holds for `src/admin-web/`'s texts.
   switch's hint says what switching it does; a dialog's body says what the step changes.
 - **It does not reassure.** "Stored as ciphertext only", "never the password itself", "nothing about your users
   leaves this server": that veyq is safe follows from using it, so a text does not keep telling the reader. How a
-  step is protected is the published Security area's job, not the screen's.
+  step is protected is the published Security area's job, not the screen's. The one place that names the encryption is
+  the first step of the welcome tour, which says what veyq is (owner 2026-12-25,
+  [uc.account.welcome](../features/account/use-cases/uc.account.welcome.md)).
+- **It is written as one would say it aloud** (owner 2026-12-25). "Together with your family, your friends or a club",
+  never "for the people you choose"; in German "mit anderen", never "die Menschen, die du auswählst". A sentence nobody
+  would say to a friend is rewritten, however correct it is.
+- **It uses the word the product already has** (owner 2026-12-25). Grep both locale blocks of the catalog before naming a
+  thing or an action: the shared space is *Geteilter Bereich*, not *Gemeinsamer Bereich*, and a link is switched off
+  (*abschalten*), not ended (*beenden*).
 - **A consequence the reader cannot see is not reassurance.** That existing links stop at once, or that nothing is
   deleted and the links work again when switched back, tells the person clicking what their click does to *others*.
   Keep it, in a clause.
