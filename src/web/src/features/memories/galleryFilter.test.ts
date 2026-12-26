@@ -17,7 +17,7 @@ import type { OpenedBlobMeta } from '../../core/blob/meta'
 import { openedBlobMeta, openedMeta } from './openedListing'
 import { PHOTO_DOCUMENT, VIDEO_DOCUMENT } from './search'
 import {
-  factPredicate, galleryChipKey, galleryFacts, galleryPredicate, suggestGalleryChips, type GalleryChip, type GalleryFacts,
+  factPredicate, galleryChipKey, galleryFacts, galleryPredicate, markFilterCounts, suggestGalleryChips, type GalleryChip, type GalleryFacts,
 } from './galleryFilter'
 
 const SCOPE = 'scope-1'
@@ -201,6 +201,20 @@ describe('the gallery\'s one predicate: the mark filter AND the facts', () => {
     expect(keep(galleryPredicate(marked(['b', 'c']), null))).toEqual(['b', 'c'])
     expect(keep(galleryPredicate(null, ofDay(['a', 'b'])))).toEqual(['a', 'b'])
     expect(keep(galleryPredicate(marked(['b', 'c']), ofDay(['a', 'b'])))).toEqual(['b'])
+  })
+})
+
+describe('the numbers on the mark filter\'s choices', () => {
+  const items = ['a', 'b', 'c'].map((id) => mediaItem({ mediaId: id }))
+  const marks = (everyone: string[], mine: string[]) => ({ everyone: (id: string) => everyone.includes(id), mine: (id: string) => mine.includes(id) })
+
+  it('count the listed media that pass the facts and the choice, never a mark on a medium that is not listed', () => {
+    expect(markFilterCounts(items, null, marks(['a', 'b', 'gone'], ['b', 'gone']))).toEqual({ all: 3, everyone: 2, mine: 1 })
+    expect(markFilterCounts(items, (it) => it.mediaId !== 'b', marks(['a', 'b', 'gone'], ['b', 'gone']))).toEqual({ all: 2, everyone: 1, mine: 0 })
+  })
+
+  it('are absent, not 0, where the marks are not read', () => {
+    expect(markFilterCounts(items, null, null)).toEqual({ all: 3, everyone: null, mine: null })
   })
 })
 

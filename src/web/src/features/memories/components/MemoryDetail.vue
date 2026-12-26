@@ -62,7 +62,7 @@ import { enqueueUploads, collectPickedFiles, inferMediaType, retryFile } from '.
 import { useMediaGalleryLive } from '../useMediaGalleryLive'
 import { useCaptureTimeShift, type CaptureTimeShift } from '../useCaptureTimeShift'
 import { useTabScroll } from '../tabScroll'
-import { isMarkedByMe, markCount, markedByAnyone, clearItemFavorites } from '../itemFavoritesStore'
+import { isMarkedByMe, itemFavoritesStore, markCount, markedByAnyone, clearItemFavorites } from '../itemFavoritesStore'
 import { ItemMarksTooMany } from '../itemFavorites'
 import MediaLightbox from './MediaLightbox.vue'
 import MemoryDateEditor from './MemoryDateEditor.vue'
@@ -76,7 +76,7 @@ import { contributeSearchDocuments } from '../../../core/search/contribution'
 import { searchOpenRequest, takeOpenRequest } from '../../../core/search/openRequest'
 import { mediaDocuments } from '../search'
 import {
-  factPredicate, galleryChipKey, galleryChipLabel, galleryFacts, galleryPredicate, narrowsByFacts, suggestGalleryChips,
+  factPredicate, galleryChipKey, galleryChipLabel, galleryFacts, galleryPredicate, markFilterCounts, narrowsByFacts, suggestGalleryChips,
   type GalleryChip, type GalleryFacts, type GallerySuggestion,
 } from '../galleryFilter'
 import ViewModeToggle from '../../../core/node/ViewModeToggle.vue'
@@ -332,9 +332,20 @@ const facts = computed(() =>
   props.memoryKey ? galleryFacts({ scopeId: props.scopeId, key: props.memoryKey, items: items.value, locale: locale.value }) : null,
 )
 const factsNarrow = computed(() => can.value.filterFacts && narrowsByFacts(factChips.value, factText.value))
-const galleryFilterPredicate = computed(() =>
-  galleryPredicate(markFilterPredicate.value, factsNarrow.value ? factPredicate(() => facts.value, factChips.value, factText.value) : null),
-)
+const factsFilterPredicate = computed(() => (factsNarrow.value ? factPredicate(() => facts.value, factChips.value, factText.value) : null))
+const galleryFilterPredicate = computed(() => galleryPredicate(markFilterPredicate.value, factsFilterPredicate.value))
+/** The numbers on the mark filter's choices; null where the filter is hidden (a guest, a personal scope). */
+const markCounts = computed(() => {
+  if (!can.value.mark || props.personalScope) return null
+  const anyone = markedByAnyone()
+  const read = itemFavoritesStore.loaded && itemFavoritesStore.nodeId === props.node.id
+  return markFilterCounts(items.value, factsFilterPredicate.value, read ? { everyone: (id) => anyone.has(id), mine: isMarkedByMe } : null)
+})
+/** A choice's number as it reads ("12.284" in German), or null where it has none yet. */
+const markCountText = (opt: 'all' | 'everyone' | 'mine') => {
+  const n = markCounts.value?.[opt]
+  return n == null ? null : new Intl.NumberFormat(locale.value).format(n)
+}
 const FACT_ICON: Record<GalleryChip['type'], VeyqIconName> = { day: 'calendar', year: 'calendar', place: 'map-marker', kind: 'tag', by: 'user' }
 const FACT_WORD: Record<GalleryChip['type'], string> = {
   day: 'media.filter.chipDay', year: 'shell.search.chipYear', place: 'shell.search.chipPlace', kind: 'shell.search.chipKind',
@@ -1048,6 +1059,7 @@ watch(
                   @click="markFilter = opt"
                 >
                   {{ t(`media.marks.filter.${opt}`) }}
+                  <span v-if="markCountText(opt) !== null" class="gallery-mark-filter-count">{{ markCountText(opt) }}</span>
                 </button>
               </div>
             </div>
@@ -1372,6 +1384,9 @@ watch(
   color: var(--app-muted);
   font-size: 0.8125rem;
   cursor: pointer;
+}
+.gallery-mark-filter-count {
+  font-variant-numeric: tabular-nums;
 }
 .gallery-mark-filter-option.is-active {
   background: var(--app-surface);

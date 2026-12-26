@@ -29,6 +29,19 @@ internal static class GalleryText
         return Words.MediaFilterEmpty(string.Join(", ", parts));
     }
 
+    /// <summary>A marks' mode as its entry and the closed control name it: the word and how many media it shows (the core's
+    /// text), in one name; the word alone while the number is not known (the marks are not read).</summary>
+    public static string ModeName(FilterShown f, MarkMode mode)
+    {
+        var (word, number) = mode switch
+        {
+            MarkMode.Everyone => (Words.MediaMarksFilterEveryone(), f.everyoneText),
+            MarkMode.Mine => (Words.MediaMarksFilterMine(), f.mineText),
+            _ => (Words.MediaMarksFilterAll(), f.allText),
+        };
+        return number is null ? word : $"{word} {number}";
+    }
+
     /// <summary>A chip as it reads: the core's label (a day chip's the web's, written by the core: Shown.dayLabel).</summary>
     public static string ChipLabel(ChipShown c) => c.label;
 

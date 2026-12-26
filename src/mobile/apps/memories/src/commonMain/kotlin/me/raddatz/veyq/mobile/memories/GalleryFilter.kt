@@ -174,17 +174,45 @@ object GalleryFilter {
      */
     fun predicate(state: State, facts: () -> Facts?, marks: GalleryModel.Marks?, personal: Boolean): ((String) -> Boolean)? {
         val mode = if (personal) Mode.ALL else state.mode
-        val markTest: ((String) -> Boolean)? = when (mode) {
-            Mode.ALL -> null
-            Mode.EVERYONE -> marks?.markedByAnyone().orEmpty().let { set -> { id: String -> id in set } }
-            Mode.MINE -> marks?.mine().orEmpty().let { set -> { id: String -> id in set } }
-        }
-        val factTest = if (state.chips.isEmpty() && state.text.isBlank()) null else factTest(facts(), state)
-        if (markTest == null && factTest == null) return null
-        return { id -> (markTest == null || markTest(id)) && (factTest == null || factTest(id)) }
+        val marked = marked(mode, marks)
+        val factTest = factTest(state, facts)
+        if (marked == null && factTest == null) return null
+        return { id -> (marked == null || id in marked) && (factTest == null || factTest(id)) }
     }
 
-    private fun factTest(all: Facts?, state: State): (String) -> Boolean {
+    /** How many media each marks' mode shows ([counts]); [everyone] and [mine] are null while the marks are not read. */
+    data class Counts(val all: Int, val everyone: Int?, val mine: Int?) {
+        /** [mode]'s number, or null where it has none yet. */
+        fun of(mode: Mode): Int? = when (mode) {
+            Mode.ALL -> all
+            Mode.EVERYONE -> everyone
+            Mode.MINE -> mine
+        }
+    }
+
+    /**
+     * The numbers on the marks' modes (the web's `markFilterCounts`): the [listed] media that pass the chips and the text and
+     * the mode's own test, so a mode's number is what choosing it shows, whatever mode [state] is in. Listed media are
+     * counted, never marks: a mark outlives its trashed medium. Without [marks] (not read yet, or the read failed) only all
+     * has a number: a 0 would be a false statement.
+     */
+    fun counts(listed: List<String>, state: State, facts: () -> Facts?, marks: GalleryModel.Marks?): Counts {
+        val kept = factTest(state, facts)?.let(listed::filter) ?: listed
+        fun of(mode: Mode) = marks?.let { marked(mode, it) }?.let { set -> kept.count { it in set } }
+        return Counts(kept.size, of(Mode.EVERYONE), of(Mode.MINE))
+    }
+
+    /** The media [mode] keeps by their marks; null: it asks for none. */
+    private fun marked(mode: Mode, marks: GalleryModel.Marks?): Set<String>? = when (mode) {
+        Mode.ALL -> null
+        Mode.EVERYONE -> marks?.markedByAnyone().orEmpty()
+        Mode.MINE -> marks?.mine().orEmpty()
+    }
+
+    /** The chips' and the text's test over a medium id; null where neither is given ([facts] is then never asked for). */
+    private fun factTest(state: State, facts: () -> Facts?): ((String) -> Boolean)? {
+        if (state.chips.isEmpty() && state.text.isBlank()) return null
+        val all = facts()
         val t = Fold.fold(state.text.trim()).replace(Regex("\\s+"), " ")
         return { id -> all?.byId?.get(id)?.let { keeps(it, state.chips, t) } == true }
     }

@@ -125,8 +125,17 @@
    members marked it — and that count is the whole of what the UI shows. **Who** marked an item is never
    displayed: no faces, no names, no per-member attribution
    ([ADR 0068](../../../decisions/0068-favorites-two-confidentiality-levels.md) §6).
+   The heart, its count and the filter's numbers change **at once**, on the web and in the apps, without waiting for the
+   server; a mark that does not land goes back (E8).
    A header filter narrows the grid to **everyone's favorites** or **only mine**; the grid's ordering rule is
    unchanged, the filter only removes tiles. A marked item that has since been trashed or purged simply drops.
+   Each choice (*all*, *everyone's*, *only mine*) carries the **number of media it shows**, with the chips and the text of
+   step 8 applied, so a selection is visible without trying the filter. It counts listed media, never marks: a mark on a
+   trashed or purged item does not count, nor does an upload in flight. All three choices stay at 0 (the filter's presence
+   is one of the two carriers below). Before the marks are read, or where they did not read, only *all* has a number: a 0
+   would be a false statement. The gallery always opens on *all*; marks never narrow it by themselves (owner 2026-12-25):
+   one heart would hide the rest of the Memory, another member's would change what you see, and a fresh upload nobody
+   marked yet would be invisible.
 8. **Narrow by facts.**
    - **The field:** a filter field in the gallery's header takes the search's chip grammar
      ([uc.platform.search](../../platform/use-cases/uc.platform.search.md) step 4, one component).
@@ -187,7 +196,8 @@
   that waits forever. Members and guests alike; the server sees the same blob ids and the same presigned reads, only
   batched and fewer at once.
 - **E8 — a mark or a pin that does not land** (inbox #500): the heart goes back to where it was and a message says
-  so. One member's marks in one Memory hold 12,284 photos ([ADR 0068](../../../decisions/0068-favorites-two-confidentiality-levels.md)
+  so. Marks set in quick succession are written one after the other, each the member's whole set, so none is lost to
+  another's write, and one that does not land takes no other with it. One member's marks in one Memory hold 12,284 photos ([ADR 0068](../../../decisions/0068-favorites-two-confidentiality-levels.md)
   §4); the next one is refused before anything is sent, and its message asks to remove a mark first.
 
 ## Quality notes

@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,12 +59,14 @@ import me.raddatz.veyq.mobile.android.R
 import me.raddatz.veyq.mobile.android.core.LocalPalette
 import me.raddatz.veyq.mobile.android.core.piece
 import me.raddatz.veyq.mobile.android.core.say
+import me.raddatz.veyq.mobile.android.core.language
 import me.raddatz.veyq.mobile.android.core.text
 import me.raddatz.veyq.mobile.android.words
 import me.raddatz.veyq.mobile.memories.GalleryFilter
 import me.raddatz.veyq.mobile.memories.GalleryModel
 import me.raddatz.veyq.mobile.search.SearchChip
 import me.raddatz.veyq.mobile.words.Msg
+import me.raddatz.veyq.mobile.words.Shown
 
 /**
  * A medium's marks on its tile (ADR 0149 decision 4): a badge, not a button — a phone's tile is one target, the mark is
@@ -172,14 +176,14 @@ internal fun GalleryFilterBar(gallery: GalleryModel, state: GalleryModel.State) 
     val suggestions = if (text.isBlank()) emptyList() else remember(filter, state.rows, contributors) { gallery.suggestions(photo, video, contributors) }
     val label = stringResource(R.string.media_filter_label)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (state.rights.filterFacts) OutlinedTextField(
+        val field: @Composable (Modifier) -> Unit = { modifier ->
+            OutlinedTextField(
                 text,
                 {
                     text = it
                     gallery.filter(gallery.current.filter.copy(text = it))
                 },
-                Modifier.weight(1f).semantics { contentDescription = label },
+                modifier.semantics { contentDescription = label },
                 singleLine = true,
                 placeholder = { Text(stringResource(R.string.media_filter_placeholder)) },
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
@@ -190,9 +194,22 @@ internal fun GalleryFilterBar(gallery: GalleryModel, state: GalleryModel.State) 
                     }
                 } },
                 shape = RoundedCornerShape(28.dp),
-            ) else androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            )
+        }
+        val controls: @Composable () -> Unit = {
             if (!state.rows.isNullOrEmpty()) SortChip(state.oldestFirst) { gallery.sort(oldestFirst = !state.oldestFirst) }
-            if (state.rights.filterFacts && gallery.marksModeOffered) MarksModeMenu(filter.mode) { mode -> gallery.filter(gallery.current.filter.copy(mode = mode)) }
+            if (state.rights.filterFacts && gallery.marksModeOffered) MarksModeMenu(filter.mode, state.counts) { mode -> gallery.filter(gallery.current.filter.copy(mode = mode)) }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // on a phone the field has a row of its own, as the web's has: beside "Newest first" and "Everyone's 1,112" it
+            // was left one letter wide (an emulator at 411 dp, 2026-12-25)
+            if (state.rights.filterFacts && maxWidth < FIELD_BESIDE_CONTROLS) Column {
+                field(Modifier.fillMaxWidth())
+                Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) { controls() }
+            } else Row(verticalAlignment = Alignment.CenterVertically) {
+                if (state.rights.filterFacts) field(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                controls()
+            }
         }
         if (filter.chips.isNotEmpty() || suggestions.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -219,6 +236,9 @@ internal fun GalleryFilterBar(gallery: GalleryModel, state: GalleryModel.State) 
     }
 }
 
+/** From this width on the filter's field stands beside the sort and the marks' mode. */
+private val FIELD_BESIDE_CONTROLS = 600.dp
+
 /** The grid's direction as an assist chip: its words the order shown (the web's toggle), a press turns it. */
 @Composable
 private fun SortChip(oldestFirst: Boolean, onTurn: () -> Unit) {
@@ -232,19 +252,22 @@ private fun SortChip(oldestFirst: Boolean, onTurn: () -> Unit) {
     )
 }
 
-/** The marks' mode as the platform's filter menu: a filter chip naming the mode, its menu the three. */
+/** The marks' mode as the platform's filter menu: a filter chip naming the mode, its menu the three, each with how many media it shows ([counts]). */
 @Composable
-private fun MarksModeMenu(mode: GalleryFilter.Mode, onMode: (GalleryFilter.Mode) -> Unit) {
+private fun MarksModeMenu(mode: GalleryFilter.Mode, counts: GalleryFilter.Counts?, onMode: (GalleryFilter.Mode) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val label = stringResource(R.string.media_marks_filter_label)
+    val language = language()
     val modeWords: @Composable (GalleryFilter.Mode) -> String = { m ->
-        stringResource(
+        val word = stringResource(
             when (m) {
                 GalleryFilter.Mode.ALL -> R.string.media_marks_filter_all
                 GalleryFilter.Mode.EVERYONE -> R.string.media_marks_filter_everyone
                 GalleryFilter.Mode.MINE -> R.string.media_marks_filter_mine
             },
         )
+        // one text, so TalkBack reads the word and its number as one name
+        counts?.of(m)?.let { "$word ${Shown.number(it.toLong(), 0, language)}" } ?: word
     }
     val shown = modeWords(mode)
     Box(Modifier.padding(start = 8.dp)) {

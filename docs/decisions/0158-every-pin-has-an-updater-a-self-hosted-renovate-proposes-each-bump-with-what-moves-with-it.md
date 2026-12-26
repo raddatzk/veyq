@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Built: yes (2026-11-23; decisions 4 and 8 amended the same day, below; proven on Renovate's own pull requests
-  2026-11-23 to 2026-11-25, § Consequences, Helm's follow excepted)
+  2026-11-23 to 2026-11-25, § Consequences, Helm's follow excepted; decisions 2 and 5 amended 2026-12-21, the merge
+  task, not yet proven on a run)
 - Date: 2026-11-22
 - Model: [release-and-deployment](../crosscutting/release-and-deployment.md)
 
@@ -112,8 +113,11 @@ archived, release 44.257.9 of 2026-11-21, and `renovatebot/github-action` v46.3.
    image digest. Renovate also proposes its own bumps.
    - **Never the Mend-hosted app.** It would give a third party write access to the repository, and it blocks the
      `postUpgradeTasks` that decision 4 needs.
-   - **Never an LLM in the update path.** A pull request carries third-party release notes, and an LLM reading them
-     is a prompt-injection path. This reason was already given in `dependabot_follow.py` and still holds.
+   - **Never an LLM that reads what an update says.** A pull request carries third-party release notes, and an LLM
+     reading them is a prompt-injection path. This reason was already given in `dependabot_follow.py` and still holds.
+     (Amended 2026-12-21, owner: an LLM may stand in the path as a gate, decision 5's merge task, because it reads
+     none of that: no body, release note, changelog, comment or log, and no research about an update. It decides
+     from CI's results, SHAs and the paths a pull request changes, and writes no commit.)
 
    As built:
    - **Renovate's config is the repository's `renovate.json5`**; the workflow's `env:` sets only the operator's part
@@ -223,7 +227,8 @@ archived, release 44.257.9 of 2026-11-21, and `renovatebot/github-action` v46.3.
    - Majors arrive one per pull request; minors and patches are grouped per ecosystem, as now.
    - A release must be a few days old before it is proposed (`minimumReleaseAge`), as a cool-down against a hijacked
      release. Security fixes are exempt (decision 6).
-   - Nothing merges by itself: a person merges after `green`.
+   - A person merges a major, and any pull request carrying a commit that is not the App's. A minor or patch only the
+     App wrote may be merged by the merge task after `green` (amended 2026-12-21, owner; below).
 
    As built:
    - **The cool-down is three days and thirty minutes**: Renovate adds its default `minimumReleaseAgeBuffer` (30
@@ -242,6 +247,33 @@ archived, release 44.257.9 of 2026-11-21, and `renovatebot/github-action` v46.3.
      (nodejs/Release `schedule.json`), and removing the rule changed no proposal.
    - **libwebp and the Emscripten image are a group of their own**, so a rebuild never holds back the images group; the
      fuzzer's Python image is held to 3.13 by `allowedVersions`, since `lock.py` hashes `cp313` wheels.
+   - **The merge task** (owner 2026-12-21) is a scheduled Claude task outside this repository, run with the owner's
+     token every two hours on Saturday and Sunday (Europe/Berlin). Its rules live in its prompt; this bullet is their
+     record, and a change to one is a change to the other.
+     - **It merges by squash**, with the head SHA it checked (`sha`), a pull request whose author and every commit's
+       author is `veyq-renovate[bot]`, that is no major (read from the changed version lines; unclear counts as
+       one), whose head has `Pipeline green` and the trust chain `success`, no other check red and no `Checks` or
+       follow run still going, and only while `main`'s newest push run of `Checks` that was not cancelled is
+       `success`. The owner's role bypasses `main`'s ruleset, so the task holds the gate itself.
+     - **Compatibility is judged by area, not by an up-to-date branch.** `main` does not require one: that would
+       re-run `Checks`, about 25 to 70 minutes on Renovate's pull requests of 2026-12-18/19
+       (`actions/workflows/checks.yml/runs`), for each bump in turn. A green run stays valid while `main` changed
+       nothing in the pull request's areas since its merge base: `js` (the pnpm workspace, `tests/e2e/`), `site`,
+       `backend` (with the root launcher), `mobile`, `workflows`, `images` (every Dockerfile, Containerfile and
+       compose file, `infra/`, `src/tools/`), `python` (`scripts/`, `tests/fuzz/`) and `renovate`; `contracts/`
+       and any path not listed is every area, docs and `*.md` none. What must move together across ecosystems is
+       one group already (above), so a transitive break lives inside one lockfile or catalog, one area. The 23
+       updater pull requests merged 2026-12-18/19 fell into those areas with overlap only inside `js`, `workflows`
+       and `backend` (`pulls/<n>/files`).
+     - **A pull request whose area moved is rebased by Renovate**, one per area at a time: the task labels it
+       `rebase` (Renovate's default `rebaseLabel`) and dispatches `renovate.yml`. Never GitHub's update-branch: its
+       merge commit is not the App's, and the follow then refuses the branch (decision 4).
+     - **What it does not see** is a runtime interplay across areas, an image beside a library. `main`'s push run
+       catches it; the task merges nothing while that run is red or running, and `publish.yml` snapshots only a green
+       run.
+     - Rejected: GitHub's merge queue, offered only in repositories an organization owns, and this one is a user's.
+       Rejected: Renovate's own `automerge`, which merges each pull request on its own green, blind to what `main`
+       took meanwhile.
 
 6. **Security updates come from Renovate too; GitHub's alerts stay.**
    - Dependabot alerts and the Gradle dependency submission (`dependency-submission.yml`) keep feeding GitHub's

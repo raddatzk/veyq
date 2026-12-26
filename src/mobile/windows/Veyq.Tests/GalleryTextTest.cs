@@ -20,6 +20,9 @@ public sealed class GalleryTextTest
         suggestions = [],
         shown = 0,
         total = 4,
+        allText = "12,284",
+        everyoneText = null,
+        mineText = "0",
     };
 
     private static GalleryRow Row(int? marks, bool mine) => new()
@@ -36,6 +39,14 @@ public sealed class GalleryTextTest
         Assert.IsTrue(GalleryText.Narrows(Filter(text: "sea")));
         Assert.IsTrue(GalleryText.Narrows(Filter(chips: "Rome")));
         Assert.IsTrue(GalleryText.Narrows(Filter(MarkMode.Mine)));
+    }
+
+    [TestMethod]
+    public void AModeCarriesItsNumberOnceKnownNeverAZeroInItsPlace()
+    {
+        Assert.AreEqual($"{Words.MediaMarksFilterAll()} 12,284", GalleryText.ModeName(Filter(), MarkMode.All));
+        Assert.AreEqual($"{Words.MediaMarksFilterMine()} 0", GalleryText.ModeName(Filter(), MarkMode.Mine));
+        Assert.AreEqual(Words.MediaMarksFilterEveryone(), GalleryText.ModeName(Filter(), MarkMode.Everyone), "not read");
     }
 
     [TestMethod]

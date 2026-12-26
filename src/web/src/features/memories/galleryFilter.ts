@@ -218,3 +218,25 @@ export function galleryPredicate(
   if (!marks && !facts) return null
   return (item) => (!marks || marks(item.mediaId)) && (!facts || facts(item))
 }
+
+/** How many media each choice of the mark filter shows; `everyone` and `mine` are null while the marks are not read. */
+export interface MarkFilterCounts {
+  all: number
+  everyone: number | null
+  mine: number | null
+}
+
+/**
+ * The numbers on the mark filter's choices: the listed `items` that pass the facts (null: none given) and the choice's own
+ * mark test, so a choice's number is what choosing it shows. Listed media are counted, never marks: a mark outlives its
+ * trashed medium. Without `marks` (not read yet, or the read failed) only `all` has a number: a 0 would be a false statement.
+ */
+export function markFilterCounts(
+  items: readonly MediaItem[],
+  facts: ((item: MediaItem) => boolean) | null,
+  marks: { everyone: (mediaId: string) => boolean; mine: (mediaId: string) => boolean } | null,
+): MarkFilterCounts {
+  const kept = facts ? items.filter(facts) : items
+  const count = (test: (mediaId: string) => boolean) => kept.reduce((n, item) => n + (test(item.mediaId) ? 1 : 0), 0)
+  return { all: kept.length, everyone: marks && count(marks.everyone), mine: marks && count(marks.mine) }
+}

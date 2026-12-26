@@ -3550,7 +3550,9 @@ internal enum class MarkMode { ALL, EVERYONE, MINE }
  * A gallery's filter as the host draws it (`GalleryFilter`, ADR 0149 decision 5): whether the field is offered at all
  * ([offered]: `rights.filterFacts`), the marks' [mode] and whether it is offered ([modeOffered]), the chips chosen and the
  * suggestions for the [text] (each by its identity, its label as the chip reads, the text that stays), and how many of [total]
- * media the grid shows now ([shown]). Stored nowhere.
+ * media the grid shows now ([shown]). Each mode's number stands beside its word as the core writes it ([allText],
+ * [everyoneText], [mineText]; `GalleryFilter.Counts`): null where the mode is not offered, and the last two while the marks
+ * are not read. Stored nowhere.
  */
 @Serializable
 @SerialName("FilterShown")
@@ -3563,6 +3565,9 @@ internal class FilterShown(
     val suggestions: List<ChipShown>,
     val shown: Int,
     val total: Int,
+    val allText: me.raddatz.veyq.mobile.words.ShownText? = null,
+    val everyoneText: me.raddatz.veyq.mobile.words.ShownText? = null,
+    val mineText: me.raddatz.veyq.mobile.words.ShownText? = null,
 )
 
 /** A filter chip: its identity [chip] (`GalleryFilter.key`, what [Call.FilterChip] and [Call.FilterRemove] name), its [label], the text that stays ([rest], a suggestion's). */

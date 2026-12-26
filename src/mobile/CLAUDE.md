@@ -254,7 +254,7 @@ A Gradle build of its own, run through its own wrapper.
   `Gallery.CreateChapter` answer `Created(node, notice)`; a list row's cover is `Shell.RowCover` (ADR 0137's
   Consequences).
   Memories' rest (ADR 0149 decision 10): a gallery row's badge (`GalleryRow.marks`, `mine`), the filter on `GalleryShown.filter`
-  (`FilterShown`: chips by identity, `GalleryShown.rows` the rows it shows) with `Filter.Text|Chip|Remove|Mode|Clear`, a
+  (`FilterShown`: chips by identity, each marks' mode's number as text, null while the marks are not read, `GalleryShown.rows` the rows it shows) with `Filter.Text|Chip|Remove|Mode|Clear`, a
   tile's mark `Marks.Toggle`, the lightbox's `Lightbox.Mark` and `Lightbox.Report` (`LightboxShown.canMark`, `marked`,
   `canReport`), the Contributions view `Buckets.Open|Pick|Create|Rename|Delete|Move|Seen|Close` (`Watched.Buckets`:
   `BucketsShown`, closed with its gallery and its tenant), the view choice `View.Set` (`ShellShown.view`, `views`; a person's

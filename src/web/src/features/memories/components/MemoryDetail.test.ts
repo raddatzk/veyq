@@ -137,7 +137,8 @@ describe('MemoryDetail (gallery grid + header)', () => {
     await flushPromises()
     await flushPromises()
     expect(group.find('.gallery-mark-filter').exists()).toBe(true)
-    expect(group.findAll('.gallery-mark-filter-option').map((o) => o.text())).toEqual([t('media.marks.filter.all'), t('media.marks.filter.everyone'), t('media.marks.filter.mine')])
+    // its numbers are `MemoryDetail.filter.test.ts`'s
+    expect(group.findAll('.gallery-mark-filter-option').map((o) => o.text().replace(/\s+\d+$/, ''))).toEqual([t('media.marks.filter.all'), t('media.marks.filter.everyone'), t('media.marks.filter.mine')])
   })
 
   /**

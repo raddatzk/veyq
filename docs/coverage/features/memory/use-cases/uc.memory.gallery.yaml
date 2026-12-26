@@ -328,12 +328,19 @@ acceptanceCriteria:
       carries the number of members who marked that item — never a name or a face. The filter is applied to
       the one sorted list the grid, each tile's index and the lightbox snapshot all derive from, so prev/next
       cannot page out of the active selection. An in-flight upload is not part of a filtered view.
+      Each choice (all, everyone's, only mine) carries the number of listed media it shows under the chips and the text
+      in force, so the chosen one's equals the listed tiles; a mark on a trashed medium does not count, all three stay at
+      0, and before the marks are read (or where they did not read) only all has a number. The numbers follow a mark, a
+      trash, a poll, a chip and the text; the gallery opens on all. In the apps the core counts: `GalleryFilterTest`,
+      `GalleryModelTest` and the bridge's `MemoriesDispatchTest` (no coverage surface, ADR 0040).
       cr-favorites-two-objects (ADR 0068 §6).
     coverage:
       web:
         unit:
           - src/features/memories/itemFavoritesStore.test.ts
+          - src/features/memories/galleryFilter.test.ts
           - src/features/memories/components/MemoryDetail.test.ts
+          - src/features/memories/components/MemoryDetail.filter.test.ts
   - id: lightbox-carries-the-mark
     text: >
       The lightbox's toolbar carries the tile's heart for the shown item (step 7, "and in the lightbox"): the caller's own

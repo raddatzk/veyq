@@ -54,7 +54,7 @@ What constrains the choice:
    remote-info --show-commit` in the builder image, from the summary Flathub's key signs), and
    `scripts/flatpak_pin_follow.py` moves each stale pin and nothing else. What moved is **copied first** — the follow
    calls `flatpak-runtime.yml` with the pins it read — and then proposed as one pull request by the Renovate App, which a
-   person merges. So a proposed commit is in the copy before Flathub can drop it, however long the merge takes; an
+   person or the merge task (ADR 0158 decision 5) merges. So a proposed commit is in the copy before Flathub can drop it, however long the merge takes; an
    unmerged proposal's copies stay, as every copy does. A read that fails or falls short is red and writes nothing.
    Only the commit moves: a person's machine runs whatever commit of branch 51 Flathub serves — the runtime's
    ABI is stable within a branch; moving to 52 is a pin bump, done by a person when 51 nears its end of life.
