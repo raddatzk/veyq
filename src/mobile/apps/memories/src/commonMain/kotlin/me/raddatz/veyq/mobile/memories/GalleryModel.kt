@@ -294,8 +294,8 @@ class GalleryModel(
         /** Every member's set read, [overlay] (the marks queued offline) laid over the own set; false where it did not read. */
         suspend fun load(overlay: suspend () -> Map<String, Boolean> = { emptyMap() }): Boolean
 
-        /** The caller's mark on [mediaId] flipped and written; put back where it did not land. */
-        suspend fun toggle(mediaId: String): ItemMarks.Toggled
+        /** The caller's mark on [mediaId] flipped, [flipped] called, then written; put back where it did not land. */
+        suspend fun toggle(mediaId: String, flipped: () -> Unit = {}): ItemMarks.Toggled
 
         /** The caller's own set as shown holding [mediaId] or not: a mark made offline, waiting to be sent. */
         fun setLocal(mediaId: String, marked: Boolean)
@@ -421,6 +421,11 @@ class GalleryModel(
         val oldestFirst: Boolean = false,
         /** The filter's predicate over a medium id, as the filter, the marks and the rows last made it; null: nothing narrows. */
         internal val keep: ((String) -> Boolean)? = null,
+        /**
+         * How many media each marks' mode shows ([GalleryFilter.counts]), made with [keep]; null before the rows are listed and
+         * where the mode is not offered ([marksModeOffered]).
+         */
+        val counts: GalleryFilter.Counts? = null,
     ) {
         /** The rows the grid and the lightbox page: [rows] narrowed by the filter (ADR 0149 decision 5). */
         val shown: List<Row>? get() = rows?.let { r -> keep?.let { k -> r.filter { k(it.mediaId) } } ?: r }
@@ -715,7 +720,10 @@ class GalleryModel(
     /** The badges and the predicate made anew from the marks, the filter and the rows as they stand. */
     private fun refilter() = _state.update { it.refiltered() }
 
-    /** [this] with its badges and predicate made anew: one state, so no host ever sees a filter without its rows. */
+    /**
+     * [this] with its badges, predicate and numbers made anew: one state, so no host ever sees a filter without its rows.
+     * Every update that changes [State.rows] ends in it, else the numbers count what the grid no longer shows.
+     */
     private fun State.refiltered(): State {
         val m = itemMarks
         return let { s ->
@@ -726,13 +734,16 @@ class GalleryModel(
                 if (mine || (count ?: 0) > 0) id to Mark(count, mine) else null
             }.toMap()
             val keep = if (s.filter.narrows && s.rights.filterFacts) GalleryFilter.predicate(s.filter, { factsOf(s.rows) }, m, m?.personal != false) else null
-            s.copy(marks = badges, keep = keep)
+            // the facts are asked for by a chip or the text only: an unfiltered gallery builds none for its numbers
+            val counts = if (s.rows == null || !s.rights.filterFacts || !s.marksModeOffered) null
+            else GalleryFilter.counts(ids, s.filter, { factsOf(s.rows) }, m.takeIf { s.marksLoaded })
+            s.copy(marks = badges, keep = keep, counts = counts)
         }
     }
 
     /**
-     * The caller's mark on [mediaId] flipped (the lightbox's heart, a tile's menu): refused before the own set was read and
-     * offline; what did not land is put back and said ([State.markSaid]).
+     * The caller's mark on [mediaId] flipped (the lightbox's heart, a tile's menu), shown before the server answered; refused
+     * before the own set was read. What did not land is put back and said ([State.markSaid]).
      */
     suspend fun toggleMark(mediaId: String): Notice? {
         val m = itemMarks ?: return null
@@ -745,8 +756,11 @@ class GalleryModel(
             refilter()
             return null
         }
-        val out = m.toggle(mediaId)
-        refilter()
+        val out = try {
+            m.toggle(mediaId, ::refilter)
+        } finally {
+            refilter() // a mark put back, a cancelled write's too
+        }
         out.notice?.let { said -> _state.update { it.copy(markSaid = said) } }
         return out.notice
     }
@@ -790,7 +804,9 @@ class GalleryModel(
     }
 
     /** Whether the marks' mode is offered (a member's, not in a personal scope, E4). */
-    val marksModeOffered: Boolean get() = current.rights.mark && itemMarks?.personal == false
+    val marksModeOffered: Boolean get() = current.marksModeOffered
+
+    private val State.marksModeOffered: Boolean get() = rights.mark && itemMarks?.personal == false
 
     /** What [State.markSaid] said was seen. */
     fun markSeen() = _state.update { it.copy(markSaid = null) }
@@ -1175,7 +1191,7 @@ class GalleryModel(
     private suspend fun trashAny(mediaId: String): Notice {
         val name = nameOf(mediaId) // before the removal: a refused restore names it
         pending += mediaId
-        _state.update { s -> s.copy(rows = s.rows?.filter { it.mediaId != mediaId }, music = s.music.filter { it.mediaId != mediaId }, tracks = s.tracks.filter { it.mediaId != mediaId }) }
+        _state.update { s -> s.copy(rows = s.rows?.filter { it.mediaId != mediaId }, music = s.music.filter { it.mediaId != mediaId }, tracks = s.tracks.filter { it.mediaId != mediaId }).refiltered() }
         val u = Undoing(mediaId, name)
         // offline the trash is queued: no Undo (a restore never queues); the tray discards it
         val queuedOffline = current.offline != null
@@ -1261,7 +1277,7 @@ class GalleryModel(
             _state.update { it.copy(said = said) }
             return said
         }
-        _state.update { s -> s.copy(rows = s.rows?.filter { it.mediaId != mediaId }, music = s.music.filter { it.mediaId != mediaId }, tracks = s.tracks.filter { it.mediaId != mediaId }) }
+        _state.update { s -> s.copy(rows = s.rows?.filter { it.mediaId != mediaId }, music = s.music.filter { it.mediaId != mediaId }, tracks = s.tracks.filter { it.mediaId != mediaId }).refiltered() }
         return null
     }
 

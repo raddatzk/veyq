@@ -51,10 +51,12 @@ struct MarkButton: View {
 }
 
 /// The marks' mode — all, everyone's, only mine — as the platform's filter menu (the filled symbol while it narrows).
-/// Shown where core offers it (a member's, not in a personal space).
+/// Shown where core offers it (a member's, not in a personal space). Each entry says how many media it shows (core's
+/// `counts`), in one text, so VoiceOver reads the word and its number as one name; none before the marks are read.
 struct MarksModeMenu: View {
     let gallery: GalleryModel
     let filter: GalleryFilter.State
+    let counts: GalleryFilter.Counts?
 
     var body: some View {
         Menu {
@@ -62,9 +64,9 @@ struct MarksModeMenu: View {
                 let f = gallery.current.filter
                 gallery.filter(filter: GalleryFilter.State(mode: mode, chips: f.chips, text: f.text))
             })) {
-                Text(say(.mediaMarksFilterAll)).tag(GalleryFilter.Mode.all)
-                Text(say(.mediaMarksFilterEveryone)).tag(GalleryFilter.Mode.everyone)
-                Text(say(.mediaMarksFilterMine)).tag(GalleryFilter.Mode.mine)
+                Text(entry(.mediaMarksFilterAll, .all)).tag(GalleryFilter.Mode.all)
+                Text(entry(.mediaMarksFilterEveryone, .everyone)).tag(GalleryFilter.Mode.everyone)
+                Text(entry(.mediaMarksFilterMine, .mine)).tag(GalleryFilter.Mode.mine)
             }
             .pickerStyle(.inline)
         } label: {
@@ -74,6 +76,11 @@ struct MarksModeMenu: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help(say(.mediaMarksFilterLabel))
+    }
+
+    private func entry(_ word: Msg, _ mode: GalleryFilter.Mode) -> String {
+        guard let n = counts?.of(mode: mode)?.int64Value else { return say(word) }
+        return say(word) + " " + Shown.shared.number(amount: n, minorUnits: 0, language: shownLanguage)
     }
 }
 

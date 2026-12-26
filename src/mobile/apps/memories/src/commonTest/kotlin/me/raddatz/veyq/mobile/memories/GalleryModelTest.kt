@@ -1,5 +1,6 @@
 package me.raddatz.veyq.mobile.memories
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -64,6 +65,10 @@ class GalleryModelTest {
         var uploads = 0
         val reach = MutableStateFlow(true)
         override val online get() = reach
+        var marks: GalleryModel.Marks? = null
+        var trashes = GalleryModel.Removal.DONE
+        override fun marks() = marks
+        override suspend fun trash(mediaId: String) = trashes
 
         override suspend fun gallery(): MemoryMedia.Gallery? {
             listings++
@@ -404,6 +409,123 @@ class GalleryModelTest {
         assertEquals(emptyMap(), solo.contributors())
         runCurrent()
         assertEquals(emptyList(), one.uploaderReads)
+    }
+
+    /** A Memory's marks as a test plays them: the caller's own, a co-member's; [reads] false: they did not read. */
+    private class PlayedMarks(own: Set<String>, val other: Set<String>, override val personal: Boolean = false, var reads: Boolean = true) : GalleryModel.Marks {
+        val own = own.toMutableSet()
+        var lands = true
+
+        /** The write waits for it, as for a slow server; null: it answers at once. */
+        var answer: CompletableDeferred<Unit>? = null
+        override fun count(mediaId: String) = listOf(own, other).count { mediaId in it }.takeIf { !personal }
+        override fun markedByMe(mediaId: String) = mediaId in own
+        override fun markedByAnyone() = own + other
+        override fun mine(): Set<String> = own
+        override suspend fun load(overlay: suspend () -> Map<String, Boolean>) = reads
+        override suspend fun toggle(mediaId: String, flipped: () -> Unit): ItemMarks.Toggled {
+            setLocal(mediaId, mediaId !in own)
+            flipped()
+            var landed = false
+            try {
+                answer?.await()
+                landed = lands
+            } finally {
+                if (!landed) setLocal(mediaId, mediaId !in own)
+            }
+            return if (landed) ItemMarks.Toggled.DONE else ItemMarks.Toggled.SAVE_FAILED
+        }
+        override fun setLocal(mediaId: String, marked: Boolean) { if (marked) own += mediaId else own -= mediaId }
+    }
+
+    // uc.memory.gallery step 7: the marks' mode's numbers follow what changes them
+    @Test
+    fun theModesNumbersFollowAMarkAChipATrashAndAPoll() = runTest {
+        val door = Door(listOf(item("a", at = 3), item("b", at = 2), item("c", at = 1))).apply { marks = PlayedMarks(setOf("a"), setOf("a", "b")) }
+        val g = open(door)
+        assertEquals(GalleryFilter.Counts(3, 2, 1), g.current.counts)
+        assertEquals(GalleryFilter.Mode.ALL, g.current.filter.mode, "the gallery opens on all, whatever is marked")
+
+        g.toggleMark("c")
+        assertEquals(GalleryFilter.Counts(3, 3, 2), g.current.counts)
+        g.toggleMark("c")
+        assertEquals(GalleryFilter.Counts(3, 2, 1), g.current.counts)
+        (door.marks as PlayedMarks).lands = false
+        g.toggleMark("c")
+        assertEquals(GalleryFilter.Counts(3, 2, 1), g.current.counts, "a mark put back")
+
+        g.filter(GalleryFilter.State(text = "b.jpg"))
+        assertEquals(GalleryFilter.Counts(1, 1, 0), g.current.counts)
+        g.filter(GalleryFilter.State(mode = GalleryFilter.Mode.MINE))
+        assertEquals(GalleryFilter.Counts(3, 2, 1), g.current.counts)
+
+        g.trash("a")
+        assertEquals(emptyList(), g.current.shown)
+        assertEquals(GalleryFilter.Counts(2, 1, 0), g.current.counts, "a mark on a trashed medium does not count")
+
+        door.items = listOf(item("b", at = 2), item("c", at = 1), item("d", at = 4))
+        g.readAnew()
+        runCurrent()
+        assertEquals(GalleryFilter.Counts(3, 1, 0), g.current.counts)
+    }
+
+    // uc.memory.gallery step 7 and E8: the heart and the numbers do not wait for the server
+    @Test
+    fun aMarkShowsBeforeTheServerAnswersAndGoesBackWhereItDidNotLand() = runTest {
+        val played = PlayedMarks(emptySet(), emptySet())
+        val g = open(Door(listOf(item("a", at = 3), item("b", at = 2))).apply { marks = played })
+        val none = GalleryFilter.Counts(2, 0, 0)
+        val one = GalleryFilter.Counts(2, 1, 1)
+
+        fun press() = CompletableDeferred<Unit>().also { played.answer = it }.let { it to backgroundScope.launch { g.toggleMark("a") } }
+        val (refused, _) = press()
+        runCurrent()
+        assertEquals(true, g.current.marks["a"]?.mine, "marked while the write is under way")
+        assertEquals(one, g.current.counts)
+        assertNull(g.current.markSaid)
+        played.lands = false
+        refused.complete(Unit)
+        runCurrent()
+        assertNull(g.current.marks["a"], "put back")
+        assertEquals(none, g.current.counts)
+        assertEquals(Msg.MEDIA_MARKS_SAVE_FAILED, g.current.markSaid?.msg)
+
+        played.lands = true
+        val (_, cancelled) = press()
+        runCurrent()
+        assertEquals(one, g.current.counts)
+        cancelled.cancel()
+        runCurrent()
+        assertEquals(none, g.current.counts, "a cancelled write leaves no heart behind")
+
+        val (landed, _) = press()
+        runCurrent()
+        landed.complete(Unit)
+        runCurrent()
+        assertEquals(one, g.current.counts)
+    }
+
+    @Test
+    fun beforeTheMarksAreReadOnlyAllHasANumber() = runTest {
+        val played = PlayedMarks(emptySet(), emptySet(), reads = false)
+        val door = Door(listOf(item("a", at = 3))).apply { marks = played }
+        val g = open(door)
+        assertEquals(GalleryFilter.Counts(1, null, null), g.current.counts, "a read that failed says no 0")
+        played.reads = true
+        g.readMarks()
+        assertEquals(GalleryFilter.Counts(1, 0, 0), g.current.counts)
+        door.items = null
+        assertNull(open(door).current.counts, "nothing listed yet: no number at all")
+    }
+
+    @Test
+    fun whereTheModeIsNotOfferedThereAreNoNumbers() = runTest {
+        val door = Door(listOf(item("a", at = 3))).apply { marks = PlayedMarks(setOf("a"), emptySet(), personal = true) }
+        val personal = open(door)
+        assertFalse(personal.marksModeOffered)
+        assertNull(personal.current.counts)
+        door.marks = null // a guest's page, the web's
+        assertNull(open(door).current.counts)
     }
 
     @Test

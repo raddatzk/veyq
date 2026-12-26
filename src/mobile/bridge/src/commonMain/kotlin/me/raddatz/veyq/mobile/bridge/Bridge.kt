@@ -3715,6 +3715,8 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
         )
     }
 
+    private fun numberText(n: Int?) = n?.let { me.raddatz.veyq.mobile.words.ShownText.number(it.toLong()) }
+
     /** A Memory's or a chapter's page as the host draws it ([GalleryShown]), each field the model's own answer. */
     private suspend fun shownGallery(g: me.raddatz.veyq.mobile.memories.GalleryModel, s: me.raddatz.veyq.mobile.memories.GalleryModel.State) = GalleryShown(
         node = g.node,
@@ -3726,6 +3728,7 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
             text = s.filter.text,
             suggestions = if (s.filter.text.isBlank()) emptyList() else suggestions(g).map { (c, rest) -> ChipShown(me.raddatz.veyq.mobile.memories.GalleryFilter.key(c), chipLabel(c), rest) },
             shown = s.shown?.size ?: 0, total = s.count,
+            allText = numberText(s.counts?.all), everyoneText = numberText(s.counts?.everyone), mineText = numberText(s.counts?.mine),
         ),
         contributions = s.rights.buckets && me.raddatz.veyq.mobile.memories.Contributions.OFFERED && tenant.value?.models?.contributions != null,
         markSaid = s.markSaid,

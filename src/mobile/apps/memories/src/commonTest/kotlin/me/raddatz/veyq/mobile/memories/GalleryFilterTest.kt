@@ -89,6 +89,37 @@ class GalleryFilterTest {
         assertEquals(items.map { it.mediaId.takeLast(1) }, shown(GalleryFilter.State(mode = GalleryFilter.Mode.MINE), m, personal = true))
     }
 
+    // uc.memory.gallery step 7: a mode's number is what choosing it shows
+    @Test
+    fun eachModesNumberIsWhatChoosingItShows() = runTest {
+        val m = marks()
+        val listed = items.map { it.mediaId }
+        val dayChip = GalleryFilter.Chip.Day("2025-05-03", "2025-05-03")
+        for (state in listOf(GalleryFilter.State(), GalleryFilter.State(chips = listOf(dayChip)), GalleryFilter.State(chips = listOf(dayChip), text = "bridge"))) {
+            for (inForce in GalleryFilter.Mode.entries) {
+                val counts = GalleryFilter.counts(listed, state.copy(mode = inForce), { facts }, m)
+                for (mode in GalleryFilter.Mode.entries) assertEquals(shown(state.copy(mode = mode), m).size, counts.of(mode), "$mode while $inForce, $state")
+            }
+        }
+        assertEquals(GalleryFilter.Counts(items.size, 3, 1), GalleryFilter.counts(listed, GalleryFilter.State(), { facts }, m))
+        assertEquals(GalleryFilter.Counts(2, 2, 1), GalleryFilter.counts(listed, GalleryFilter.State(chips = listOf(dayChip)), { facts }, m))
+        assertEquals(GalleryFilter.Counts(0, 0, 0), GalleryFilter.counts(listed, GalleryFilter.State(text = "porto"), { facts }, m), "0 for each")
+    }
+
+    @Test
+    fun theNumbersCountListedMediaNeverMarks_andNoneIsSaidBeforeTheMarksAreRead() = runTest {
+        val m = marks()
+        val listed = items.map { it.mediaId } - u("b") // trashed: its mark stands, it is listed no more
+        assertEquals(GalleryFilter.Counts(items.size - 1, 2, 0), GalleryFilter.counts(listed, GalleryFilter.State(), { facts }, m))
+        assertEquals(GalleryFilter.Counts(items.size - 1, null, null), GalleryFilter.counts(listed, GalleryFilter.State(), { facts }, null))
+    }
+
+    /** An unfiltered gallery builds no facts for its numbers. */
+    @Test
+    fun theNumbersAskForNoFactsWithoutAChipOrText() = runTest {
+        GalleryFilter.counts(items.map { it.mediaId }, GalleryFilter.State(mode = GalleryFilter.Mode.MINE), { error("facts were built") }, marks())
+    }
+
     @Test
     fun theDaysAndYearsOccurringAreOffered() {
         assertEquals(listOf("2024-03-29", "2025-05-03", "2025-05-04"), facts.days.keys.toList())

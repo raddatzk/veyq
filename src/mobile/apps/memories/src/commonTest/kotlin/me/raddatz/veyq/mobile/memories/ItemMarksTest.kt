@@ -41,6 +41,8 @@ class ItemMarksTest {
         val puts = mutableListOf<String>()
         /** The next put of each member answered with this status (a rotation, a refusal); null: taken. */
         var answer: Int? = null
+        /** Held, each put waits for its own before it answers (a slow server), in the order sent; null: answers at once. */
+        var slow: MutableList<CompletableDeferred<Unit>>? = null
     }
 
     private inner class Member(val server: Server, val name: String, personal: Boolean = false) {
@@ -62,6 +64,7 @@ class ItemMarksTest {
             override fun selfKey() = me.raddatz.veyq.mobile.crypto.ItemMarks(suite).selfKey(mk)
             override suspend fun put(request: PutItemFavoritesRequest): Int {
                 server.puts += name
+                server.slow?.let { held -> CompletableDeferred<Unit>().also { held += it }.await() }
                 val answer = server.answer
                 if (answer != null) {
                     server.answer = null
@@ -131,7 +134,9 @@ class ItemMarksTest {
         val ana = Member(server, "ana")
         ana.marks.load()
         server.answer = 500
-        assertEquals(ItemMarks.Toggled.SAVE_FAILED, ana.marks.toggle(photo))
+        var shown: Pair<Boolean, Int>? = null
+        assertEquals(ItemMarks.Toggled.SAVE_FAILED, ana.marks.toggle(photo) { shown = ana.marks.markedByMe(photo) to server.puts.size })
+        assertEquals(true to 0, shown, "flipped and said so before anything was sent")
         assertFalse(ana.marks.markedByMe(photo), "the heart back as it was")
         // a rotation between the read and the write: the put at the old epoch is refused stale, the one under the new key lands
         server.key = p.randomBytes(32)
@@ -193,6 +198,70 @@ class ItemMarksTest {
         read.join()
         assertTrue(ana.marks.markedByMe(photo), "the stale listing put the landed mark back")
         assertTrue(Member(server, "ana").marks.let { it.load(); it.markedByMe(photo) }, "control: the write landed")
+    }
+
+    /** Every put replaces the whole set, so two under way at once could land in either order and lose the later mark. */
+    @Test
+    fun aMarkMadeWhileAnotherIsWrittenWaitsForItAndIsKept() = runTest {
+        val server = Server()
+        val ana = Member(server, "ana")
+        assertTrue(ana.marks.load())
+        val puts = mutableListOf<CompletableDeferred<Unit>>().also { server.slow = it }
+        val first = launch { assertEquals(ItemMarks.Toggled.DONE, ana.marks.toggle(photo)) }
+        val second = launch { assertEquals(ItemMarks.Toggled.DONE, ana.marks.toggle(other)) }
+        runCurrent()
+        assertEquals(setOf(photo, other), ana.marks.mine(), "both show at once")
+        assertEquals(1, puts.size, "one write at a time")
+        puts[0].complete(Unit)
+        runCurrent()
+        assertEquals(2, puts.size)
+        puts[1].complete(Unit)
+        first.join()
+        second.join()
+        server.slow = null
+        assertEquals(setOf(photo, other), Member(server, "ana").marks.let { it.load(); it.mine() })
+    }
+
+    /** What did not land is put back alone, a cancelled write too: a mark made since stays, and its write leaves the lost one out. */
+    @Test
+    fun aFailedOrCancelledWriteTakesNoOtherMarkWithIt() = runTest {
+        for (cancelled in listOf(false, true)) {
+            val server = Server()
+            val ana = Member(server, "ana")
+            assertTrue(ana.marks.load())
+            val puts = mutableListOf<CompletableDeferred<Unit>>().also { server.slow = it }
+            val first = launch { ana.marks.toggle(photo) }
+            val second = launch { assertEquals(ItemMarks.Toggled.DONE, ana.marks.toggle(other)) }
+            runCurrent()
+            server.answer = 500
+            if (cancelled) { server.answer = null; first.cancel() } else puts[0].complete(Unit)
+            runCurrent()
+            assertEquals(setOf(other), ana.marks.mine(), "cancelled: $cancelled")
+            puts[1].complete(Unit)
+            second.join()
+            server.slow = null
+            assertEquals(setOf(other), ana.marks.mine())
+            assertEquals(setOf(other), Member(server, "ana").marks.let { it.load(); it.mine() }, "cancelled: $cancelled")
+        }
+    }
+
+    /** A listing taken while a put is under way is older than the set shown, whenever it lands. */
+    @Test
+    fun aReadStartedDuringAWriteKeepsTheMarkItLanded() = runTest {
+        val server = Server()
+        val ana = Member(server, "ana")
+        assertTrue(ana.marks.load())
+        val puts = mutableListOf<CompletableDeferred<Unit>>().also { server.slow = it }
+        val write = launch { ana.marks.toggle(photo) }
+        runCurrent()
+        val gate = CompletableDeferred<Unit>().also { ana.gate = it }
+        val read = launch { assertTrue(ana.marks.load()) }
+        runCurrent() // the listing taken without the mark, its answer held
+        puts[0].complete(Unit)
+        write.join()
+        gate.complete(Unit)
+        read.join()
+        assertTrue(ana.marks.markedByMe(photo), "the older listing put the landed mark back")
     }
 
     /** The offline overlay is read after the listing — a queue changed while the listing was in flight is the one shown. */

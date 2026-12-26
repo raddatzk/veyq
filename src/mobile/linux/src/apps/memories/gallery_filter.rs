@@ -1,7 +1,8 @@
 //! A gallery's filter (ADR 0149 decision 5; the web's `galleryFilter.ts`, `uc.memory.gallery` step 8), GNOME's way: a
 //! `gtk::SearchBar` over the photos — its entry the free text over the originals' names, the core's suggestions for that
 //! text as pill buttons under it (a day, a year, a place, a kind; Enter takes the first), the chips chosen as pills with their
-//! remove, and beside the entry the marks' mode as a drop-down (All | Everyone's | Only mine) where the core offers it.
+//! remove, and beside the entry the marks' mode as a drop-down (All | Everyone's | Only mine, each with how many media it
+//! shows) where the core offers it.
 //! Every rule is the core's (`Filter.Text|Chip|Remove|Mode|Clear`, `GalleryShown.filter`): the grid and the lightbox show
 //! what it keeps. It is stored nowhere; leaving the page clears it.
 use std::cell::{Cell, RefCell};
@@ -25,6 +26,8 @@ struct Inner {
     bar: gtk::SearchBar,
     entry: gtk::SearchEntry,
     mode: gtk::DropDown,
+    /// The drop-down's entries ([mode_names]), replaced as a number moves.
+    names: gtk::StringList,
     chips: gtk::FlowBox,
     suggestions: gtk::FlowBox,
     gallery: Cell<Option<i64>>,
@@ -39,8 +42,8 @@ impl FilterBar {
         let entry = gtk::SearchEntry::builder().hexpand(true).placeholder_text(words::media_filter_placeholder()).build();
         entry.update_property(&[gtk::accessible::Property::Label(&words::media_filter_label())]);
         entry.set_widget_name("gallery-filter");
-        let names = [words::media_marks_filter_all(), words::media_marks_filter_everyone(), words::media_marks_filter_mine()];
-        let mode = gtk::DropDown::from_strings(&names.iter().map(String::as_str).collect::<Vec<_>>());
+        let names = gtk::StringList::new(&[]);
+        let mode = gtk::DropDown::builder().model(&names).build();
         mode.set_tooltip_text(Some(&words::media_marks_filter_label()));
         mode.update_property(&[gtk::accessible::Property::Label(&words::media_marks_filter_label())]);
         mode.set_widget_name("gallery-marks-mode");
@@ -62,6 +65,7 @@ impl FilterBar {
             bar,
             entry,
             mode,
+            names,
             chips,
             suggestions,
             gallery: Cell::new(None),
@@ -151,6 +155,11 @@ impl Inner {
             self.entry.set_position(-1);
         }
         self.mode.set_visible(f.mode_offered);
+        let names = mode_names(f);
+        // only where one moved: replacing the entries resets the selection and an open list
+        if !names.iter().enumerate().all(|(i, n)| self.names.string(i as u32).is_some_and(|s| s == n.as_str())) {
+            self.names.splice(0, self.names.n_items(), &names.each_ref().map(String::as_str));
+        }
         self.mode.set_selected(MODES.iter().position(|m| *m == f.mode).unwrap_or(0) as u32);
         self.drawing.set(false);
         self.chips.remove_all();
@@ -204,6 +213,17 @@ impl Inner {
     }
 }
 
+/// The marks' modes as the drop-down names them, in [MODES]' order: the word and, once known, how many media it shows, in one
+/// text (a screen reader reads one name).
+fn mode_names(f: &FilterShown) -> [String; 3] {
+    [
+        (words::media_marks_filter_all(), &f.all_text),
+        (words::media_marks_filter_everyone(), &f.everyone_text),
+        (words::media_marks_filter_mine(), &f.mine_text),
+    ]
+    .map(|(word, number)| number.as_ref().map_or_else(|| word.clone(), |n| format!("{word} {n}")))
+}
+
 /// A chip as it reads: the core's label (a day written as every app writes one, ADR 0154 decision 5).
 pub fn label_of(c: &ChipShown) -> String {
     c.label.clone()
@@ -245,7 +265,20 @@ mod tests {
             suggestions: vec![],
             shown,
             total: 5,
+            all_text: Some("12,284".into()),
+            everyone_text: None,
+            mine_text: None,
         }
+    }
+
+    /// Each mode says how many media it shows; one whose number is not known (the marks are not read) says none, never 0.
+    #[test]
+    fn a_mode_carries_its_number_once_known() {
+        let mut f = filter(&[], "", MarkMode::All, 5);
+        assert_eq!(mode_names(&f), [format!("{} 12,284", words::media_marks_filter_all()), words::media_marks_filter_everyone(), words::media_marks_filter_mine()]);
+        f.everyone_text = Some("32".into());
+        f.mine_text = Some("0".into());
+        assert_eq!(mode_names(&f)[1..], [format!("{} 32", words::media_marks_filter_everyone()), format!("{} 0", words::media_marks_filter_mine())]);
     }
 
     /// A chip reads as the core labels it, a day too (the core writes it, ADR 0154 decision 5).

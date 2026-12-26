@@ -476,6 +476,7 @@ class ShownText private constructor(private val write: (language: String) -> Str
         fun memoryDay(iso: String) = ShownText { Shown.memoryDay(iso, it) }
         fun dayRange(from: String, to: String?) = ShownText { Shown.dayRange(from, to, it) }
         fun money(amount: Long, currency: String?, minorUnits: Int) = ShownText { Shown.money(amount, currency, minorUnits, it) }
+        fun number(amount: Long, minorUnits: Int = 0) = ShownText { Shown.number(amount, minorUnits, it) }
         fun length(ms: Long) = ShownText { Shown.length(ms) }
         fun distance(value: Double, kilometres: Boolean) = ShownText { Shown.distance(value, kilometres, it) }
         fun written(text: String) = ShownText { text }
