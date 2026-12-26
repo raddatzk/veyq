@@ -10,6 +10,7 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { OUT, instance, profiled, raiseResourceBuffer, signIn, spec } from './profiling'
+import { skipWelcome } from '../src/welcome'
 
 const ZIP = `${OUT}/fixtures/s4/import.zip`
 
@@ -17,6 +18,7 @@ test('S4 import: a download of a Memory of 50 photos into a folder', async ({ br
   test.setTimeout(45 * 60_000)
   const { memory } = JSON.parse(readFileSync(`${OUT}/s4-seed.json`, 'utf8')) as { memory: string }
   const context = await browser.newContext()
+  await skipWelcome(context)
   await raiseResourceBuffer(context)
   const page = await context.newPage()
   const cdp = await context.newCDPSession(page)

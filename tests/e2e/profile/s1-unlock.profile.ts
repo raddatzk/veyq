@@ -4,11 +4,13 @@
 // question is what else costs anything.
 import { test, expect } from '@playwright/test'
 import { instance, profiled } from './profiling'
+import { skipWelcome } from '../src/welcome'
 
 test('S1 unlock: a new device signs in and opens the space', async ({ browser }) => {
   const { owner, tenantDomain } = instance()
   // A fresh context is a new device: no session, no device wrap — it derives everything from the two secrets.
   const context = await browser.newContext()
+  await skipWelcome(context)
   const page = await context.newPage()
   const cdp = await context.newCDPSession(page)
 

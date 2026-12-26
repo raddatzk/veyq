@@ -96,6 +96,8 @@ describe('composition root', () => {
   // them, which rotateKeys.test.ts cannot see (it registers its own). A second registration of a registered id throws.
   it('registers the Memories lifecycle under the Memories application', () => {
     expect(registry.applications().map((a) => a.id)).toContain('memories')
+    // each says what it is for, or the welcome would leave it out silently (uc.account.welcome)
+    expect(registry.applications().filter((a) => !a.about).map((a) => a.id)).toEqual([])
     vi.mocked(memoriesLifecycle.onScopeReset!).mockClear()
     registry.scopeReset()
     expect(memoriesLifecycle.onScopeReset, 'the registry runs the hooks Memories registered').toHaveBeenCalledTimes(1)

@@ -472,6 +472,9 @@ class DeviceRegisterStore(
         val devices: Map<String, Entry> = emptyMap(),
         val families: Map<String, String> = emptyMap(),
         val wraps: Map<String, String> = emptyMap(),
+        /** What the person was introduced to on any device (`welcome`, or a platform: `web`, `ios`, …) → when
+         *  (uc.account.welcome). About the account, not a device: added to, never pruned, so every write carries it. */
+        val introduced: Map<String, Long> = emptyMap(),
     )
 
     private class Opened(val revision: Long, val plain: Plain)
@@ -529,7 +532,7 @@ class DeviceRegisterStore(
 
     /** Records this device (keeping a label it has), the [familyId] its login created and the [wrapId] it holds. */
     suspend fun remember(deviceId: String, label: String, familyId: String?, wrapId: String?, now: Long) = write(load()) { p ->
-        Plain(
+        p.copy(
             devices = p.devices + (deviceId to Entry(p.devices[deviceId]?.label ?: label, now)),
             families = if (familyId != null) p.families + (familyId to deviceId) else p.families,
             wraps = if (wrapId != null) p.wraps + (wrapId to deviceId) else p.wraps,
@@ -559,7 +562,7 @@ class DeviceRegisterStore(
         val needsDevice = deviceId !in base.plain.devices
         if (doomedFamilies.isEmpty() && doomedWraps.isEmpty() && !needsCurrent && !needsDevice) return false
         write(base) { p ->
-            Plain(
+            p.copy(
                 devices = if (needsDevice || needsCurrent) p.devices + (deviceId to Entry(p.devices[deviceId]?.label ?: label, now)) else p.devices,
                 families = (p.families - doomedFamilies) + listOfNotNull(currentFamily?.let { it to deviceId }),
                 wraps = p.wraps - doomedWraps,
@@ -597,7 +600,7 @@ class DeviceRegisterStore(
      * [VeyqAccount.removeThisDevice] leaves).
      */
     suspend fun leave(deviceId: String) = write(load()) { p ->
-        Plain(p.devices - deviceId, p.families.filterValues { it != deviceId }, p.wraps.filterValues { it != deviceId })
+        p.copy(devices = p.devices - deviceId, families = p.families.filterValues { it != deviceId }, wraps = p.wraps.filterValues { it != deviceId })
     }
 
     /** One revision-guarded write of [change] over [base]; a `409` re-reads and applies it again, bounded. */

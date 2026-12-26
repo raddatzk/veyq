@@ -14,6 +14,7 @@ import { account } from '../../app/account'
 import { signOut } from '../../features/account/login/signOut'
 import { setLocalePreference, localePreference, LOCALE_PREFERENCES, LOCALE_LABELS } from '../../i18n'
 import { useThemeState, setThemePreference, type ThemePreference } from '../../shared/state/useThemeState'
+import { openTour } from '../../features/account/welcome/welcome'
 import { openShortcuts } from '../../core/shortcuts/shortcuts'
 
 defineProps<{ showName?: boolean }>()
@@ -57,6 +58,8 @@ const menuItems = computed<VeyqMenuItem[]>(() => [
   { label: t('shell.settings'), icon: 'cog', command: () => void router.push('/settings') },
   // The keyboard shortcut overview (uc.platform.keyboard-shortcuts): `?` opens it too, this is its door for the pointer.
   { label: t('shortcuts.title'), icon: 'keyboard', command: openShortcuts },
+  // The welcome tour again (uc.account.welcome): shown once by itself, kept here.
+  { label: t('welcome.menu'), icon: 'info-circle', command: openTour },
   // Group invitations moved out of this menu into the top-bar attention badge (cr-invitations-topbar-badge,
   // InvitationsBadge.vue) — an appears-on-demand badge routing to /invitations, so it is no longer a quiet,
   // always-present menu row here.

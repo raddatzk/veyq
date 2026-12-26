@@ -7,6 +7,7 @@ import { test, expect } from '@playwright/test'
 import { readdirSync, writeFileSync } from 'node:fs'
 import { OUT, instance, signIn, uploadsSettled } from './profiling'
 import { toast } from '../src/toast'
+import { skipWelcome } from '../src/welcome'
 
 const PHOTOS = `${OUT}/fixtures/s4`
 const COUNT = 50
@@ -16,6 +17,7 @@ test('S4 seed: a Memory of 50 photos, saved as a download', async ({ browser }) 
   const files = readdirSync(PHOTOS).filter((f) => f.endsWith('.jpg')).sort().map((f) => `${PHOTOS}/${f}`)
   expect(files, 'the driver rendered the photos').toHaveLength(COUNT)
   const context = await browser.newContext({ acceptDownloads: true })
+  await skipWelcome(context)
   const page = await context.newPage()
   const { tenantDomain } = instance()
   await signIn(page, instance())

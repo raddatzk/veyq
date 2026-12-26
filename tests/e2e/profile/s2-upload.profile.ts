@@ -16,6 +16,7 @@
 import { test, expect } from '@playwright/test'
 import { readdirSync } from 'node:fs'
 import { OUT, instance, memoryWithChapter, chapterCard, profiled, raiseResourceBuffer, signIn, spec, uploadsSettled } from './profiling'
+import { skipWelcome } from '../src/welcome'
 
 const PHOTOS = `${OUT}/fixtures/s2`
 const COUNT = 50
@@ -26,6 +27,7 @@ test('S2 upload: 50 phone-sized photos into one Chapter', async ({ browser }) =>
   const files = readdirSync(PHOTOS).filter((f) => f.endsWith('.jpg')).sort().map((f) => `${PHOTOS}/${f}`)
   expect(files, 'the driver rendered the photos').toHaveLength(COUNT)
   const context = await browser.newContext()
+  await skipWelcome(context)
   await raiseResourceBuffer(context)
   const page = await context.newPage()
   const cdp = await context.newCDPSession(page)

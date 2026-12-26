@@ -8,6 +8,7 @@ const en = {
     // What a copy or an import of a Memory does not carry (core's copy dialog lists it, `copyLosses`).
     copyLoss: 'Who was there, and who added each photo.',
     memories: 'Memories',
+    about: 'Photos and videos, with the occasion they belong to.',
     memoryEmpty: 'No Memories here yet.',
     // The noun that leads a row's meta line in the unified level list (inbox #407): "Memory · 1 Jun – 30 Jun 2024".
     kindMemory: 'Memory',
@@ -441,6 +442,7 @@ const de: typeof en = {
   memory: {
     copyLoss: 'Wer dabei war und wer welches Foto hinzugefügt hat.',
     memories: 'Erinnerungen',
+    about: 'Fotos und Videos mit dem Anlass, zu dem sie gehören.',
     memoryEmpty: 'Hier gibt es noch keine Erinnerungen.',
     kindMemory: 'Erinnerung',
     kindChapter: 'Kapitel',

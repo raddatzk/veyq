@@ -20,6 +20,7 @@
 // unwindowed grid of 10,000 tiles would otherwise be measured under the harness's own layout thrash.
 import { test, type Browser, type BrowserContext, type CDPSession, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { skipWelcome } from '../src/welcome'
 
 type Account = { email: string; password: string; secretKey: string }
 type Spec = {
@@ -239,6 +240,7 @@ type Device = { context: BrowserContext; page: Page; failed: string[]; cdp: CDPS
 /** A new device, signed in and unlocked, its CPU throttled as asked; nothing opened yet. */
 async function device(browser: Browser, a: Account, throttle: number): Promise<Device> {
   const context = await browser.newContext()
+  await skipWelcome(context)
   await context.addInitScript(INIT)
   const page = await context.newPage()
   const failed: string[] = []

@@ -25,6 +25,7 @@ import KitRenewalPrompt from '../../features/account/emergencyKit/KitRenewalProm
 import OperatorIdentification from '../../core/operator/OperatorIdentification.vue'
 import DonationBanner from '../../core/project/DonationBanner.vue'
 import UnconfirmedEmailBanner from '../../features/account/email/UnconfirmedEmailBanner.vue'
+import WelcomeDialog from '../../features/account/welcome/WelcomeDialog.vue'
 import ShortcutsDialog from '../../core/shortcuts/ShortcutsDialog.vue'
 import AudioBar from '../../core/audio/AudioBar.vue'
 import OpenInAppBanner from '../../core/openInApp/OpenInAppBanner.vue'
@@ -55,6 +56,8 @@ defineProps<{ otherNoticesOn: boolean; audioBarOn: boolean }>()
     <!-- The keyboard shortcut overview (uc.platform.keyboard-shortcuts): `?` and the account menu open it; the member's
          shell only, as a share page has none. -->
     <ShortcutsDialog />
+    <!-- What veyq is and where things are, once per account and platform (uc.account.welcome); the account menu opens it again. -->
+    <WelcomeDialog />
   </div>
 </template>
 

@@ -1,0 +1,21 @@
+useCase: uc.account.welcome
+feature: account
+title: Be welcomed, and find things on each platform
+acceptanceCriteria:
+  - id: tour-once-per-account-overview-once-per-platform
+    text: "An account nobody welcomed sees the whole tour after its unlock; one welcomed on another platform sees this platform's overview alone; one that saw both sees nothing. Finishing, skipping and closing all count as seen, a failed write included; a register that cannot be read shows and marks nothing."
+    coverage:
+      web:
+        unit: [src/features/account/welcome/WelcomeDialog.test.ts]
+  - id: seen-is-sealed-and-survives-every-writer
+    text: "What was seen is a map of the sealed device register that is only added to: it survives a concurrent write, and every write of the web and of the Kotlin core carries it."
+    coverage:
+      web:
+        unit: [src/features/account/deviceRegister.test.ts]
+  - id: names-only-what-is-here
+    text: "The tour lists each application by its own sentence, without those switched off, and names groups and links only where the instance has them; the account menu opens it again."
+    coverage:
+      web:
+        unit: [src/features/account/welcome/WelcomeDialog.test.ts, src/components/app/ProfileMenu.test.ts, src/applications.test.ts]
+gaps:
+  backend: "No backend part: the server stores the sealed register it already stored."

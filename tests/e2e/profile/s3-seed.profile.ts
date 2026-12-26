@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test'
 import { readdirSync, writeFileSync } from 'node:fs'
 import { OUT, instance, memoryWithChapter, chapterCard, signIn, uploadsSettled } from './profiling'
+import { skipWelcome } from '../src/welcome'
 
 const PHOTOS = `${OUT}/fixtures/s3`
 const COUNT = 1000
@@ -16,6 +17,7 @@ test('S3 seed: a Chapter of 1,000 photos', async ({ browser }) => {
   const files = readdirSync(PHOTOS).filter((f) => f.endsWith('.jpg')).sort().map((f) => `${PHOTOS}/${f}`)
   expect(files, 'the driver rendered the photos').toHaveLength(COUNT)
   const context = await browser.newContext()
+  await skipWelcome(context)
   const page = await context.newPage()
   await signIn(page, instance())
 

@@ -16,6 +16,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname } from 'node:path'
 import { OUT, instance, profiled, spec } from './profiling'
+import { skipWelcome } from '../src/welcome'
 
 const NOBLE = dirname(createRequire(import.meta.url).resolve('@noble/ciphers/aes.js'))
 const VECTORS = JSON.parse(readFileSync(new URL('../../../contracts/crypto/vectors/v1.json', import.meta.url), 'utf8')) as {
@@ -38,6 +39,7 @@ test('crypto: AES-256-GCM through @noble/ciphers against WebCrypto, 4 MB and 64 
   const { tenantDomain } = instance()
   const origin = `https://${tenantDomain}`
   const context = await browser.newContext()
+  await skipWelcome(context)
   await context.route(`${origin}/__profile/index.html`, (route) =>
     route.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset="utf-8"><title>AEAD reading</title>' }))
   await context.route(`${origin}/__profile/noble/*.js`, (route) =>

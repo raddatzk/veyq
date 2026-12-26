@@ -211,7 +211,7 @@ const dec = new TextDecoder()
 const PINNED = { [U1]: pinOf(identityKey()), [B]: pinOf(B_PUB, 1, headOf(B_CHAIN)) }
 const sealedPins = (revision: number, pins: Record<string, ReturnType<typeof pinOf>> = PINNED, mk = MK): PinServerState =>
   sealPinStore(mk, pins, revision)
-const REGISTERED = { devices: { d1: { label: 'Work laptop', lastSeenAt: 1 } }, families: { fam1: 'd1' }, wraps: {} }
+const REGISTERED = { devices: { d1: { label: 'Work laptop', lastSeenAt: 1 } }, families: { fam1: 'd1' }, wraps: {}, introduced: {} }
 const sealedRegister = (revision: number, reg: Record<string, unknown> = REGISTERED, mk = MK) =>
   ({ blob: b64std(v1.seal(registerAt(revision), mk, enc.encode(JSON.stringify(reg)))), revision })
 
@@ -1826,7 +1826,7 @@ describe('the pin store and the register ride in the publish (ADR 0060 § Conseq
     expect(JSON.parse(dec.decode(v1.open(pinsAt(1), vault.mk!, fromB64std(req.identityPins.head))))).toMatchObject({ version: 2, count: 0 })
     expect(req.identityPins.put).toEqual([])
     expect(req.deviceRegister.revision).toBe(0)
-    expect(JSON.parse(dec.decode(v1.open(registerAt(1), vault.mk!, fromB64std(req.deviceRegister.blob))))).toEqual({ devices: {}, families: {}, wraps: {} })
+    expect(JSON.parse(dec.decode(v1.open(registerAt(1), vault.mk!, fromB64std(req.deviceRegister.blob))))).toEqual({ devices: {}, families: {}, wraps: {}, introduced: {} })
   })
 
   // ADR 0157 decision 4: the ceremony printed (and the panel had kept) the new key's kit before the publish could be

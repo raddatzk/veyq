@@ -43,9 +43,9 @@ type Served = { pins: PinServerState; register: DeviceRegister }
 const registerAt = (revision: number) => ({ purpose: 'device-register', revision }) as const
 const PLAIN = {
   pins: { [U1]: pinOf(KEY) },
-  register: { devices: { d1: { label: 'Work laptop', lastSeenAt: 1 } }, families: { fam1: 'd1' }, wraps: {} },
+  register: { devices: { d1: { label: 'Work laptop', lastSeenAt: 1 } }, families: { fam1: 'd1' }, wraps: {}, introduced: {} },
 }
-const EMPTY = { pins: {}, register: { devices: {}, families: {}, wraps: {} } }
+const EMPTY = { pins: {}, register: { devices: {}, families: {}, wraps: {}, introduced: {} } }
 
 /** A valid copy of `doc` at `revision`, sealed under the account's key. */
 function sealed<D extends Doc>(doc: D, revision: number): Served[D] {

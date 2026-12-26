@@ -49,7 +49,7 @@ function emptyText(ctx: LevelActionContext): string {
 export function registerExpenses(registry: Registry): void {
   // Expenses names itself once (its entry of the capability register, which switches its kind,
   // uc.platform.switch-application-off) and registers everything else through its registrar.
-  const app = registry.registerApplication({ id: EXPENSES, name: 'expenses.title' })
+  const app = registry.registerApplication({ id: EXPENSES, name: 'expenses.title', about: 'expenses.about' })
   app.kind(POT_KIND, {
     icon: 'wallet',
     // The header's priority (ADR 0110): favorite, sharing (a Pot is kept together), its download, then rename, move, copy.

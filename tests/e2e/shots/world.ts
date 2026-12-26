@@ -16,6 +16,7 @@ import { readKit } from '../src/accounts'
 import { confineToInstance, type Confinement } from '../src/egress'
 import { awaitMails } from '../src/mail'
 import { stack } from '../src/stack'
+import { skipWelcome } from '../src/welcome'
 
 export type Lang = 'en' | 'de'
 
@@ -91,6 +92,7 @@ export class World {
       reducedMotion: 'reduce',
     })
     const confinement = await confineToInstance(context)
+    await skipWelcome(context)
     // A page left with unsaved edits asks before it goes; the capture leaves them on purpose (a filled form is the shot).
     context.on('page', (p) => p.on('dialog', (d) => void d.accept().catch(() => undefined)))
     const device = { context, page: await context.newPage(), confinement }
