@@ -13,7 +13,7 @@ title: Tenant mail settings — the owner configures per-tenant SMTP + the invit
 # honest send-readiness indicator. So `web` is no longer a gap.
 acceptanceCriteria:
   - id: owner-configures-per-tenant-smtp
-    text: The tenant owner sets SMTP host/port/from/username/password/TLS + enabled as runtime settings, owner-gated (isOwner) — a non-owner member is refused (403 not_tenant_owner), a non-member is 404 (indistinguishable, ADR 0042). The password is write-only (a read exposes only passwordSet; it is never returned or logged). On the web the read is owner-gated too, so a 403 renders a read-only notice instead of the editor.
+    text: The tenant owner sets SMTP host/port/from/username/password/TLS as runtime settings, owner-gated (isOwner) — a non-owner member is refused (403 not_tenant_owner), a non-member is 404 (indistinguishable, ADR 0042). The password is write-only (a read exposes only passwordSet; it is never returned or logged). On the web the read is owner-gated too, so a 403 renders a read-only notice instead of the editor.
     coverage:
       backend:
         integration: [TenantMailSettingsSliceTest.ownerConfiguresSmtpAndThePasswordIsWriteOnly, TenantMailSettingsSliceTest.nonOwnerMemberIsForbidden, TenantMailSettingsSliceTest.aNonMemberIs404]
@@ -47,7 +47,7 @@ acceptanceCriteria:
     # survives — it is what the Server-Owner's bootstrap invite still uses — so its tests stay; what no longer
     # reaches it is a *member* invite.
     text: >-
-      With no SMTP configured, sending disabled, or the KEK absent, this tenant cannot admit members at all —
+      With no SMTP configured or the KEK absent, this tenant cannot admit members at all —
       inviting is refused with 503 `mail_unavailable` rather than degraded to a copy-link (ADR 0055 §2). The
       copy-link path still exists underneath, serving only the Server-Owner's bootstrap invite to a
       PENDING tenant, which by construction can have no mail settings.
@@ -60,8 +60,10 @@ acceptanceCriteria:
       web:
         unit: [src/features/tenant/TenantMailSettingsPanel.test.ts]
   - id: send-readiness-visible-in-ui
-    text: The send-gate is enabled ∧ host ∧ stored-password ∧ KEK, so ticking `enabled` alone still leaves the tenant unable to send (and therefore unable to invite members). The web form makes real send-readiness visible — a "ready to send" state when the config is complete, or an explicit list of what's still missing (sending off / no host / no password) — computed honestly from the read (a stored password already implies the KEK was present at seal time).
+    text: The send-gate is host ∧ stored-password ∧ KEK (the last two only with a username); there is no send switch, and the contract's deprecated `enabled` is ignored on write and reads `true` until the next major (ADR 0085). The web form makes real send-readiness visible — a "ready to send" state when the config is complete, or an explicit list of what's still missing (no host / no password) — computed honestly from the read (a stored password already implies the KEK was present at seal time).
     coverage:
+      backend:
+        integration: [TenantMailSettingsSliceTest.theDeprecatedSwitchIsIgnoredAndReadsAsOn]
       web:
         unit: [src/features/tenant/TenantMailSettingsPanel.test.ts]
   - id: config-secret-kek-managed-as-a-file

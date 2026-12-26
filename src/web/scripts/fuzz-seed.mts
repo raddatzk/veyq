@@ -131,7 +131,7 @@ async function birth(): Promise<void> {
   // sealed-password path (no config-secret KEK).
   await orThrow('updateTenantMailSettings', new TenantsApi(new TenantsConfiguration(tenantChannel(domain, token))).updateTenantMailSettings({
     tenantId: tenant.tenantId,
-    tenantMailSettingsUpdate: { host: domain, port: MAILPIT_SMTP_PORT, from: `noreply@${domain}`, username: null, tls: false, enabled: true },
+    tenantMailSettingsUpdate: { host: domain, port: MAILPIT_SMTP_PORT, from: `noreply@${domain}`, username: null, tls: false },
   }))
 
   // --- the owner's objects, through the client's own modules ------------------------------------------------------

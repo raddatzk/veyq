@@ -43,16 +43,16 @@ describe('tenant mail settings facade (cr-email-tenant-mail-settings-web)', () =
 
   it('updateTenantMailSettings wraps the update under tenantMailSettingsUpdate', async () => {
     const api = stubMail()
-    await updateTenantMailSettings(TENANT, { host: 'smtp.example.com', port: 587, tls: true, enabled: true, password: 'hunter2' })
+    await updateTenantMailSettings(TENANT, { host: 'smtp.example.com', port: 587, tls: true, password: 'hunter2' })
     expect(api.updateTenantMailSettings).toHaveBeenCalledWith({
       tenantId: TENANT,
-      tenantMailSettingsUpdate: { host: 'smtp.example.com', port: 587, tls: true, enabled: true, password: 'hunter2' },
+      tenantMailSettingsUpdate: { host: 'smtp.example.com', port: 587, tls: true, password: 'hunter2' },
     })
   })
 
   it('passes an update with NO password through unchanged (leave-blank-keeps: the key stays absent)', async () => {
     const api = stubMail()
-    await updateTenantMailSettings(TENANT, { host: 'smtp.example.com', tls: true, enabled: true })
+    await updateTenantMailSettings(TENANT, { host: 'smtp.example.com', tls: true })
     const sent = api.updateTenantMailSettings.mock.calls[0][0].tenantMailSettingsUpdate
     expect('password' in sent).toBe(false) // omitted, not null — the backend keeps the stored ciphertext
   })

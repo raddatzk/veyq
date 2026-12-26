@@ -273,7 +273,7 @@ class EmailConfirmationSliceTest {
                 MailSettingsRow(
                     host = "127.0.0.1", port = DEAD_SMTP_PORT, from = "noreply@${tenant.domain}",
                     username = null, passwordCiphertext = null, passwordNonce = null, passwordFingerprint = null,
-                    tls = false, enabled = true, subjectTemplate = null, bodyTemplate = null,
+                    tls = false, subjectTemplate = null, bodyTemplate = null,
                 ),
             )
         }

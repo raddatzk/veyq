@@ -136,8 +136,8 @@ class MalformedRequestSliceTest {
         val order = """"id":"${UUID.randomUUID()}","kind":"REMOVAL","shareId":"${"a".repeat(43)}","receivedAt":"2026-10-18T07:12:00Z","reference":{"epoch":2,"sealedReference":"cmVm"}"""
         val node = """"nodeId":"${UUID.randomUUID()}","kind":"FOLDER","encryptedName":"bmFtZQ==","slugToken":"c2x1Zw==","wrappedContentKey":"a2V5""""
         val coerced = mapOf(
-            "an integer for a boolean" to ("""{"tls":1,"enabled":true}""" to TenantMailSettingsUpdate::class.java),
-            "a string for a boolean" to ("""{"tls":"true","enabled":true}""" to TenantMailSettingsUpdate::class.java),
+            "an integer for a boolean" to ("""{"tls":1}""" to TenantMailSettingsUpdate::class.java),
+            "a string for a boolean" to ("""{"tls":"true"}""" to TenantMailSettingsUpdate::class.java),
             "a string for an integer" to ("""{$node,"orderIndex":"0"}""" to CreateNodeRequest::class.java),
             "a fraction for an integer" to ("""{$node,"orderIndex":1.5}""" to CreateNodeRequest::class.java),
             "a number for a date-time" to ("""{$order,"deferStatementUntil":0}""" to AuthorityOrderRequest::class.java),
@@ -150,7 +150,7 @@ class MalformedRequestSliceTest {
             assertThrows<MismatchedInputException>(what) { mapper.readValue(case.first, case.second) }
         }
         // The control: the same documents with the declared types bind.
-        mapper.readValue("""{"tls":true,"enabled":true}""", TenantMailSettingsUpdate::class.java)
+        mapper.readValue("""{"tls":true}""", TenantMailSettingsUpdate::class.java)
         mapper.readValue("""{$node,"orderIndex":0}""", CreateNodeRequest::class.java)
         mapper.readValue("""{$order,"deferStatementUntil":"2026-10-20T00:00:00Z"}""", AuthorityOrderRequest::class.java)
         assertEquals("Fuzz", mapper.readValue("""{"tenantName":" Fuzz ","domain":"a.example","ownerEmail":"a@b.example"}""", CreateTenantRequest::class.java).tenantName)

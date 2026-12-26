@@ -234,12 +234,24 @@ val fetchQrCorpus = tasks.register("fetchQrCorpus") {
         val commit = lines.first().removePrefix("commit ").trim()
         val out = qrCorpus.get().asFile
         fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+        // GitHub answers a stray 503 now and then, and one of these many files would fail the whole test job on it.
+        fun fetched(url: java.net.URL): ByteArray {
+            for (waitSeconds in listOf(2L, 5L, 15L)) {
+                try {
+                    return url.openStream().use { it.readBytes() }
+                } catch (e: java.io.IOException) {
+                    logger.warn("$url: ${e.message}; again in $waitSeconds s")
+                    Thread.sleep(waitSeconds * 1000)
+                }
+            }
+            return url.openStream().use { it.readBytes() }
+        }
         lines.drop(1).forEach { line ->
             val (hash, path) = line.split(Regex("\\s+"), limit = 2)
             val target = out.resolve(path)
             if (target.isFile && sha256(target.readBytes()) == hash) return@forEach
             val url = URI("https://raw.githubusercontent.com/zxing/zxing/$commit/core/src/test/resources/blackbox/$path").toURL()
-            val bytes = url.openStream().use { it.readBytes() }
+            val bytes = fetched(url)
             if (sha256(bytes) != hash) throw GradleException("$path: SHA-256 ${sha256(bytes)}, pinned $hash")
             target.parentFile.mkdirs()
             target.writeBytes(bytes)

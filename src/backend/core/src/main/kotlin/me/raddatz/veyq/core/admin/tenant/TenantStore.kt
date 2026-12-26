@@ -129,7 +129,6 @@ data class MailSettingsRow(
     /** The fingerprint of the key that sealed the password (ADR 0089 decision 4); non-null iff it is stored. */
     val passwordFingerprint: String?,
     val tls: Boolean,
-    val enabled: Boolean,
     val subjectTemplate: String?,
     val bodyTemplate: String?,
 ) {
@@ -796,7 +795,6 @@ class TenantStore(
         e.passwordNonce = row.passwordNonce
         e.passwordFingerprint = row.passwordFingerprint
         e.tls = row.tls
-        e.enabled = row.enabled
         e.subjectTemplate = row.subjectTemplate
         e.bodyTemplate = row.bodyTemplate
         e.persist()
@@ -805,7 +803,7 @@ class TenantStore(
     private fun TenantMailSettingsEntity.toRow() = MailSettingsRow(
         host = host, port = port, from = fromAddress, username = username,
         passwordCiphertext = passwordCiphertext, passwordNonce = passwordNonce, passwordFingerprint = passwordFingerprint,
-        tls = tls, enabled = enabled, subjectTemplate = subjectTemplate, bodyTemplate = bodyTemplate,
+        tls = tls, subjectTemplate = subjectTemplate, bodyTemplate = bodyTemplate,
     )
 
     // --- scheduled cleanup (see TenantInvitePurge) ---

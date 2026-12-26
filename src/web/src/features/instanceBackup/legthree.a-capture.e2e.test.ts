@@ -38,7 +38,6 @@ describe.skipIf(!process.env.VEYQ_E2E)('leg-3 rehearsal — capture', () => {
       username: 'veyq',
       password: `smtp-${stamp}`,
       tls: false,
-      enabled: true,
     })
 
     const before = await getTenantMailSettings(tenant.tenantId)

@@ -2,7 +2,7 @@
 // uc.admin.tenant-mail-settings (web, cr-email-tenant-mail-settings-web) — the owner-gated Email rubric. Covers the
 // four behaviours the CR names: the write-only password "leave blank to keep" pattern (omit vs send, then clear),
 // the closed-variable-set template rejection surfaced understandably (400 invalid_mail_template), the honest
-// KEK-unavailable message (503 mail_secret_unavailable), and honest send-readiness (enabled alone doesn't send —
+// KEK-unavailable message (503 mail_secret_unavailable), and honest send-readiness (a half-filled form doesn't send —
 // show what's missing). Plus the owner gate: a 403 read renders a read-only notice, not the editor.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { httpError } from '../../test/httpError'
@@ -133,7 +133,7 @@ describe('TenantMailSettingsPanel (uc.admin.tenant-mail-settings, web)', () => {
     expect(wrapper.text()).not.toContain(t('mail.saveFailed'))
   })
 
-  it('shows the config is send-ready when enabled + host + a stored password are all present', async () => {
+  it('shows the config is send-ready when host + a stored password are all present', async () => {
     vi.mocked(getTenantMailSettings).mockResolvedValue(READY_VIEW)
     const wrapper = await mountPanel()
     expect(wrapper.text()).toContain(t('mail.sendReady'))
@@ -154,19 +154,18 @@ describe('TenantMailSettingsPanel (uc.admin.tenant-mail-settings, web)', () => {
     expect(wrapper.text()).not.toContain(t('mail.sendReady'))
   })
 
-  it('is honest that enabled alone does not send — it lists what is still missing', async () => {
-    // enabled is ticked, but no host and no stored password ⇒ nothing can be sent, and inviting is refused.
+  it('is honest that an incomplete config does not send — it lists what is still missing', async () => {
+    // No host and no stored password ⇒ nothing can be sent, and inviting is refused.
     vi.mocked(getTenantMailSettings).mockResolvedValue({ ...READY_VIEW, host: null, passwordSet: false })
     const wrapper = await mountPanel()
     expect(wrapper.text()).toContain(t('mail.notSendReady'))
     expect(wrapper.text()).toContain(t('mail.missingHost'))
     expect(wrapper.text()).toContain(t('mail.missingPassword'))
-    expect(wrapper.text()).not.toContain(t('mail.missingEnabled')) // enabled IS on
     expect(wrapper.text()).not.toContain(t('mail.sendReady'))
   })
 
   it('shows an auth-less host (no username, no password) as send-ready and never demands a password', async () => {
-    // A legit auth-less MTA: enabled + host but NO username ⇒ the backend sends with no login (SmtpTenantInviteMailer
+    // A legit auth-less MTA: a host but NO username ⇒ the backend sends with no login (SmtpTenantInviteMailer
     // keys auth on `username`), so the panel must mirror that — send-ready, and a password is NOT listed as missing.
     vi.mocked(getTenantMailSettings).mockResolvedValue({ ...READY_VIEW, username: null, passwordSet: false })
     const wrapper = await mountPanel()
@@ -207,7 +206,7 @@ describe('TenantMailSettingsPanel (uc.admin.tenant-mail-settings, web)', () => {
   })
 
   it('does not offer it after a save that cannot send', async () => {
-    const notReady = { ...READY_VIEW, enabled: false }
+    const notReady = { ...READY_VIEW, host: null }
     vi.mocked(getTenantMailSettings).mockResolvedValue(notReady)
     vi.mocked(updateTenantMailSettings).mockResolvedValue(notReady)
     const wrapper = await mountPanel()

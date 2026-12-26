@@ -579,7 +579,7 @@ async function create(): Promise<void> {
   if (await mailpitReachable()) {
     await orThrow('updateTenantMailSettings', new TenantsApi(new TenantsConfiguration(tenantChannel(o.domain, ownerToken))).updateTenantMailSettings({
       tenantId: o.tenantId,
-      tenantMailSettingsUpdate: { host: SMTP_HOST, port: MAILPIT_SMTP_PORT, from: `noreply@${o.domain}`, username: null, tls: false, enabled: true },
+      tenantMailSettingsUpdate: { host: SMTP_HOST, port: MAILPIT_SMTP_PORT, from: `noreply@${o.domain}`, username: null, tls: false },
     }))
     console.log(`mail: ${o.domain} sends via Mailpit`)
   } else if (withMember) {

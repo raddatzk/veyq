@@ -1834,10 +1834,10 @@ paths:
       operationId: getTenantMailSettings
       summary: Read a tenant's SMTP + invite-template settings (owner-gated; password never returned).
       description: >
-        Returns the tenant's per-tenant mail configuration — SMTP host/port/from/username/TLS, whether sending is
-        `enabled`, whether a password is stored (`passwordSet`), and the owner-authored invite subject/body
-        templates (null ⇒ veyq's bilingual EN+DE default is used). The SMTP **password is never returned** — only
-        `passwordSet` ([ADR 0050](../../docs/decisions/0050-operator-config-secret-encryption.md)). Owner-gated: a
+        Returns the tenant's per-tenant mail configuration — SMTP host/port/from/username/TLS, whether a
+        password is stored (`passwordSet`), and the owner-authored invite subject/body templates (null ⇒
+        veyq's bilingual EN+DE default is used). The SMTP **password is never returned** — only `passwordSet`
+        ([ADR 0050](../../docs/decisions/0050-operator-config-secret-encryption.md)). Owner-gated: a
         member who is not the owner gets `403 not_tenant_owner`, a non-member `404` (indistinguishable, ADR 0042).
         Enforced by code (ADR 0008, [ADR 0048](../../docs/decisions/0048-provider-neutral-smtp-mail-transport.md)).
       security:
@@ -1917,7 +1917,6 @@ paths:
               username: family
               password: hunter2
               tls: true
-              enabled: true
               subjectTemplate: "You're invited to {{domain}}"
               bodyTemplate: "You've been invited to {{domain}}. Accept: {{link}} (expires {{expiry}})."
       responses:
@@ -3664,7 +3663,7 @@ components:
     TenantMailSettings:
       type: object
       description: >
-        A tenant's mail configuration as **read back**: the SMTP transport fields, the send toggle, whether a
+        A tenant's mail configuration as **read back**: the SMTP transport fields, whether a
         password is stored (never the password itself, ADR 0050), and the owner-authored invite templates. The
         transport fields and templates are operator-authored config (`public`), not user data.
       required: [tls, enabled, passwordSet, configSecretState]
@@ -3701,9 +3700,10 @@ components:
         enabled:
           x-veyq-visibility: flag
           type: boolean
+          deprecated: true
           description: >
-            Whether email sending is enabled. Off (or incomplete) means this tenant cannot admit members at all
-            — inviting is refused rather than degraded to a copy-link (ADR 0048/0055).
+            Always `true`. There is no send switch: a tenant sends as soon as its relay is complete (ADR 0055 § 1).
+            Goes with the next major (ADR 0085 decision 2).
           example: true
         passwordSet:
           x-veyq-visibility: flag
@@ -3750,7 +3750,7 @@ components:
         `400 mail_password_required`); every other field is a full replace. The template fields are optional (null ⇒ veyq's
         EN+DE default) and validated against the closed variable set at write time (an unknown `{{tag}}` ⇒
         `400 invalid_mail_template`).
-      required: [tls, enabled]
+      required: [tls]
       properties:
         host:
           x-veyq-visibility: public
@@ -3802,13 +3802,12 @@ components:
           x-field-extra-annotation: '@field:jakarta.validation.constraints.NotNull'
         enabled:
           x-veyq-visibility: flag
-          # nullable type + @NotNull: a required primitive binds a missing field to 0/false (src/backend/CLAUDE.md)
           type: [boolean, "null"]
+          deprecated: true
           description: >
-            Whether email sending is enabled. Off means member invites and password recovery are refused on this
-            tenant, not degraded to a copy-link (ADR 0055).
+            Accepted and ignored. There is no send switch: to stop sending, clear `host`. Goes with the next major
+            (ADR 0085 decision 2).
           example: true
-          x-field-extra-annotation: '@field:jakarta.validation.constraints.NotNull'
         subjectTemplate:
           x-veyq-visibility: public
           type: [string, "null"]

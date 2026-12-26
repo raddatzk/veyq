@@ -31,7 +31,8 @@ Two facts shape the answer:
 
 **1. Mail is a base function of a veyq instance, not an optional feature.** No capability, no manifest entry, nothing
 for a client to ask in advance. Since no startup check can see tenant mail, each action that needs it refuses loudly
-at the moment it cannot work.
+at the moment it cannot work. Nor is there a send switch: a tenant whose relay is complete sends, and clearing the host
+stops it. The switch there was started off, so a finished setup sent nothing (removed 2026-12-25, owner).
 
 **2. A member invite is mail-only.** The invite response carries no `bootstrapSecret` and no member surface offers a
 link to copy. Inviting — first mint and re-issue — is refused before any mint when the tenant cannot send, rather than

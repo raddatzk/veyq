@@ -156,7 +156,7 @@ async function configureMail(): Promise<boolean> {
   try {
     await tenantsApi.updateTenantMailSettings({
       tenantId,
-      tenantMailSettingsUpdate: { host: SMTP_HOST, port: MAILPIT_SMTP_PORT, from: `noreply@${domain}`, username: null, tls: false, enabled: true },
+      tenantMailSettingsUpdate: { host: SMTP_HOST, port: MAILPIT_SMTP_PORT, from: `noreply@${domain}`, username: null, tls: false },
     })
   } catch (e) {
     console.warn(`mail: updateTenantMailSettings failed: ${await describeFailure(e)}`)

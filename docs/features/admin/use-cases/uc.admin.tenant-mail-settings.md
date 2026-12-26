@@ -13,8 +13,8 @@
   without it the password cannot be sealed — unless the relay needs no login at all, in which case no password and
   no KEK are required.
 - **Postconditions (success):** the tenant's mail settings row is stored — the SMTP password **sealed at rest**
-  (ciphertext + nonce, never plaintext), the templates stored as owner-authored text (null ⇒ veyq's default). Once
-  `enabled` with a complete, openable config, member invites and password recovery start working; until then both
+  (ciphertext + nonce, never plaintext), the templates stored as owner-authored text (null ⇒ veyq's default). With
+  a complete, openable config, member invites and password recovery start working; until then both
   are refused.
 
 ## What these settings are here
@@ -37,7 +37,8 @@ channel, stated honestly.
 ## Main flow
 
 1. The owner opens the **mail settings** editor (admin/settings), owner-gated.
-2. They enter SMTP host, port, from-address, username, password, and toggle TLS + `enabled`.
+2. They enter SMTP host, port, from-address, username, password, and toggle TLS. There is no send switch:
+   complete settings send, and clearing the host stops it.
 3. Optionally they edit the invite **subject/body** template, using `{{link}}`, `{{domain}}`, `{{expiry}}`.
 4. On **save** the server validates the template against the closed variable set (an unknown `{{tag}}` ⇒
    `400 invalid_mail_template`), **seals** the password under the config-secret KEK (ADR 0050), and stores the
@@ -57,7 +58,7 @@ channel, stated honestly.
   (indistinguishable, ADR 0042). The settings rail lists the **mail** section for the tenant's owner only, and its address leads a member
   back to `/settings` without mounting the page, so a member is not offered a page that can only refuse them (the
   server's refusal stays the gate).
-- **No SMTP configured, or `enabled` off, or the KEK absent** → inviting a member is refused with
+- **No SMTP configured, or the KEK absent** → inviting a member is refused with
   `503 mail_unavailable` and a recovery request with the same code. It is not degraded to a copy-link: a token
   minted for a named other person must not be routed through the owner
   ([ADR 0055](../../../decisions/0055-mail-is-a-precondition-not-a-capability.md)). The bar is deliberately low —

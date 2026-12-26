@@ -294,7 +294,7 @@ class InstanceNoticeMailSliceTest {
                 MailSettingsRow(
                     host = "127.0.0.1", port = port, from = "noreply@tenant.example.com",
                     username = null, passwordCiphertext = null, passwordNonce = null, passwordFingerprint = null,
-                    tls = false, enabled = true, subjectTemplate = null, bodyTemplate = null,
+                    tls = false, subjectTemplate = null, bodyTemplate = null,
                 ),
             )
         }

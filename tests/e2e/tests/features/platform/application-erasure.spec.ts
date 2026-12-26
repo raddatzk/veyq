@@ -261,7 +261,6 @@ test(
     await page.getByRole('textbox', { name: /^Port/ }).fill(RELAY.port)
     await page.getByRole('textbox', { name: /^From address/ }).fill(`space-mail@${domain()}`)
     await page.getByRole('switch', { name: /^Use STARTTLS/ }).uncheck()
-    await page.getByRole('switch', { name: /^Send invitations by email/ }).check()
     await page.getByRole('button', { name: 'Save email settings' }).click()
     await expect(toast(page, 'Email settings saved.')).toBeVisible()
 

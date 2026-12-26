@@ -202,7 +202,7 @@ async function birth(): Promise<void> {
   // birthInstance points the tenant at a mailbox on the instance's own domain; the app reaches this recipe's relay by
   // its name on the compose network instead.
   const [smtpHost, smtpPort] = need('VEYQ_MEASURE_SMTP').split(':')
-  await updateTenantMailSettings(tenant.tenantId, { host: smtpHost, port: Number(smtpPort), from: `noreply@${HOST}`, username: null, tls: false, enabled: true })
+  await updateTenantMailSettings(tenant.tenantId, { host: smtpHost, port: Number(smtpPort), from: `noreply@${HOST}`, username: null, tls: false })
   writeJson('accounts.json', {
     owner: { email: owner.email, password: owner.password, username: owner.username, secretKey: owner.built.emergencyKit.secretKey, userId: owner.userId },
     tenantId: tenant.tenantId,

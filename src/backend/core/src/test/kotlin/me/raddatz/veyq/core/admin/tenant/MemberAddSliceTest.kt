@@ -248,7 +248,7 @@ class MemberAddSliceTest {
             TenantInviteEntity.count("tenantId = ?1 and status = ?2", tenantId, TenantInviteEntity.ACTIVE).toInt()
         }
 
-    /** Complete, enabled SMTP settings pointing at a port nothing ever binds: the sendability gate passes and the
+    /** Complete SMTP settings pointing at a port nothing ever binds: the sendability gate passes and the
      *  send then fails — the only way to reach the compensation path (ADR 0055 §6). */
     private fun pointAtDeadSmtp(tenantId: String, domain: String) =
         QuarkusTransaction.requiringNew().run {
@@ -257,7 +257,7 @@ class MemberAddSliceTest {
                 MailSettingsRow(
                     host = "127.0.0.1", port = DEAD_SMTP_PORT, from = "noreply@$domain",
                     username = null, passwordCiphertext = null, passwordNonce = null, passwordFingerprint = null,
-                    tls = false, enabled = true, subjectTemplate = null, bodyTemplate = null,
+                    tls = false, subjectTemplate = null, bodyTemplate = null,
                 ),
             )
         }
