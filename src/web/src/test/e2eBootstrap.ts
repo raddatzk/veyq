@@ -196,7 +196,6 @@ export async function birthInstance(tenantName: string): Promise<BirthedInstance
     from: `noreply@${HOST}`,
     username: null,
     tls: false,
-    enabled: true,
   })
   return { owner, tenant, salt }
 }

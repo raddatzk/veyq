@@ -245,7 +245,7 @@ AUTH over plain (dev only) and exposes an HTTP API, so a harness can read what a
 - **SMTP** → `localhost:11025`; **web UI + HTTP API** → `http://localhost:18025` (nothing persists across
   restarts — a test mailbox, by design).
 - **Smoke the send path**: bring the profile up, then (as a tenant owner) `PUT /api/tenants/{id}/mail-settings`
-  with `host=mailpit.localhost`, `port=11025`, `enabled=true`, `tls=false`. The next
+  with `host=mailpit.localhost`, `port=11025`, `tls=false`. The next
   **member** invite is emailed; read it at `http://localhost:18025` or fetch it from the API
   (`GET http://localhost:18025/api/v1/messages`). **The host must be a dotted name** — `TenantMailSettingsUpdate.host`
   is pinned to `^([a-z0-9](-?[a-z0-9])*\.)+[a-z]{2,}$`, so a bare `localhost` is a `400`, while any `*.localhost`

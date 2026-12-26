@@ -42,7 +42,6 @@ const port = ref('')
 const from = ref('')
 const username = ref('')
 const tls = ref(true)
-const enabled = ref(false)
 // Write-only password: starts empty; `passwordSet` reflects the STORED one (never the value). Cleared after save.
 const password = ref('')
 const passwordSet = ref(false)
@@ -60,7 +59,6 @@ function applyView(s: TenantMailSettings) {
   from.value = s.from ?? ''
   username.value = s.username ?? ''
   tls.value = s.tls
-  enabled.value = s.enabled
   passwordSet.value = s.passwordSet
   subjectTemplate.value = s.subjectTemplate ?? ''
   bodyTemplate.value = s.bodyTemplate ?? ''
@@ -83,19 +81,17 @@ const needsAuth = computed(() => username.value.trim().length > 0)
 // nothing is stored). A freshly typed (unsaved) password counts — it stores on save (the KEK reality surfaces as
 // the 503 below).
 const hasPassword = computed(() => passwordSet.value || password.value.trim().length > 0)
-// Auth-less ⇒ send-ready on `enabled ∧ host` alone. Authenticating ⇒ also needs a password AND a KEK that can open
+// Auth-less ⇒ send-ready on the host alone. Authenticating ⇒ also needs a password AND a KEK that can open
 // it (`configSecretState === 'OK'`, ADR 0050 amendment); ABSENT/MISMATCH there ⇒ not send-ready (their own banners).
 const sendReady = computed(
   () =>
-    enabled.value &&
     host.value.trim().length > 0 &&
     (!needsAuth.value || (hasPassword.value && configSecretState.value === 'OK')),
 )
-// What still blocks sending, in order — so an owner who only ticked `enabled` sees why no real mail goes out. A
+// What still blocks sending, in order — so an owner sees why no real mail goes out. A
 // password only blocks an AUTHENTICATING host (one with a username); an auth-less host never lists it.
 const missing = computed(() => {
   const m: string[] = []
-  if (!enabled.value) m.push(t('mail.missingEnabled'))
   if (!host.value.trim()) m.push(t('mail.missingHost'))
   if (needsAuth.value && !hasPassword.value) m.push(t('mail.missingPassword'))
   return m
@@ -109,7 +105,6 @@ const { run: runSave, pending: saving } = useAsyncAction(
       from: from.value.trim() || null,
       username: username.value.trim() || null,
       tls: tls.value,
-      enabled: enabled.value,
       subjectTemplate: subjectTemplate.value.trim() || null,
       bodyTemplate: bodyTemplate.value.trim() || null,
     }
@@ -193,7 +188,7 @@ async function save() {
         <VeyqMessage v-if="needsAuth && configSecretState === 'MISMATCH'" tone="error" class="mail-readiness">{{ t('mail.keyMismatch') }}</VeyqMessage>
         <VeyqMessage v-else-if="needsAuth && configSecretState === 'ABSENT'" tone="warn" class="mail-readiness">{{ t('mail.kekUnavailable') }}</VeyqMessage>
         <template v-else>
-          <!-- Send-readiness (the brief's point 2): `enabled` alone doesn't send — make what's still missing visible. -->
+          <!-- Send-readiness (the brief's point 2): make what's still missing visible. -->
           <VeyqMessage v-if="sendReady" tone="success" class="mail-readiness">{{ t('mail.sendReady') }}</VeyqMessage>
           <VeyqMessage v-else tone="warn" class="mail-readiness">
             <div>{{ t('mail.notSendReady') }}</div>
@@ -233,13 +228,6 @@ async function save() {
           <label class="mail-toggle-label" for="mail-tls">
             <span>{{ t('mail.tls') }}</span>
             <small class="field-hint">{{ t('mail.tlsHint') }}</small>
-          </label>
-        </div>
-        <div class="mail-toggle-row">
-          <VeyqSwitch v-model="enabled" input-id="mail-enabled" />
-          <label class="mail-toggle-label" for="mail-enabled">
-            <span>{{ t('mail.enabled') }}</span>
-            <small class="field-hint">{{ t('mail.enabledHint') }}</small>
           </label>
         </div>
 

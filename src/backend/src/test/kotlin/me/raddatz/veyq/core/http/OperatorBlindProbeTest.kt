@@ -320,7 +320,7 @@ class OperatorBlindProbeTest {
         "acceptTenantTerms" to Probe(Address.TENANT) { s -> Call("POST", "/api/tenants/${s.tenantId}/terms/accept", """{"revision":1,"operatorRevision":1,"variant":"FULL"}""") },
         "getTenantMailSettings" to Probe(Address.TENANT) { s -> Call("GET", "/api/tenants/${s.tenantId}/mail-settings") },
         "updateTenantMailSettings" to Probe(Address.TENANT) { s ->
-            Call("PUT", "/api/tenants/${s.tenantId}/mail-settings", """{"tls":false,"enabled":false}""")
+            Call("PUT", "/api/tenants/${s.tenantId}/mail-settings", """{"tls":false}""")
         },
         "getTenantCapabilities" to Probe(Address.TENANT) { s -> Call("GET", "/api/tenants/${s.tenantId}/capabilities") },
         "listTenantCapabilitySwitches" to Probe(Address.TENANT) { s -> Call("GET", "/api/tenants/${s.tenantId}/capability-switches") },

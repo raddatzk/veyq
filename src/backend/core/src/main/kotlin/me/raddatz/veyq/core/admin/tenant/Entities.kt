@@ -102,9 +102,6 @@ class TenantMailSettingsEntity : PanacheEntityBase {
     @Column(name = "tls", nullable = false)
     var tls: Boolean = true
 
-    @Column(name = "enabled", nullable = false)
-    var enabled: Boolean = false
-
     @Column(name = "subject_template", length = 200)
     var subjectTemplate: String? = null
 

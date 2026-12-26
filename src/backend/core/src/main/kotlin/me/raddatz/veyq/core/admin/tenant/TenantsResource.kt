@@ -564,7 +564,6 @@ class TenantsResource(
                 username = tenantMailSettingsUpdate.username,
                 password = tenantMailSettingsUpdate.password,
                 tls = tenantMailSettingsUpdate.tls.validated(),
-                enabled = tenantMailSettingsUpdate.enabled.validated(),
                 subjectTemplate = tenantMailSettingsUpdate.subjectTemplate,
                 bodyTemplate = tenantMailSettingsUpdate.bodyTemplate,
             )
@@ -575,7 +574,7 @@ class TenantsResource(
 
     private fun MailSettingsView.toDto() = TenantMailSettings(
         tls = tls,
-        enabled = enabled,
+        enabled = true, // no send switch; the field goes with the next major (ADR 0085 decision 2)
         passwordSet = passwordSet,
         configSecretState = when (configSecretState) {
             ConfigSecretKeyState.OK -> TenantMailSettings.ConfigSecretState.OK
