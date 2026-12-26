@@ -44,7 +44,7 @@ describe('registerExpenses', () => {
       copyLosses: ['expenses.copyLoss', 'expenses.copyLossCover'],
     })
     expect(r.applicationOf(POT_KIND)).toBe(EXPENSES)
-    expect(r.applications()).toEqual([{ id: EXPENSES, name: 'expenses.title' }])
+    expect(r.applications()).toEqual([{ id: EXPENSES, name: 'expenses.title', about: 'expenses.about' }])
     expect(r.routeOf(POT_KIND)).toEqual({ slug: 'expenses', group: 'application:expenses' })
     expect(r.itemReviews()).toHaveLength(1)
     expect(await loaded(r.itemReviews()[0])).toBe(PotEntryReview)

@@ -8,6 +8,7 @@ const en = {
   // and replace of a file, its download and delete. `errors` is keyed by the upload's failure code.
   depot: {
     title: 'Depot',
+    about: 'Documents, PDFs and any other file.',
     upload: 'Upload files',
     // "Upload folder…" (inbox #424): a picked directory uploaded as its tree. What is said when the tree is not sent is the
     // apps' notices' words (`words.depot_folder_*`, ADR 0161 § The web's words).
@@ -196,6 +197,7 @@ const en = {
 const de: typeof en = {
   depot: {
     title: 'Depot',
+    about: 'Dokumente, PDFs und jede andere Datei.',
     upload: 'Dateien hochladen',
     uploadFolder: 'Ordner hochladen…',
     empty: 'Noch keine Dateien — mit „Neu“ lädst du die erste hoch.',

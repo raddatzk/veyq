@@ -13,6 +13,7 @@ import { useThemeState, setThemePreference } from '../../shared/state/useThemeSt
 import { localePreference, setLocalePreference } from '../../i18n'
 import { realI18n, t } from '../../test/i18n'
 import { shortcutsOpen } from '../../core/shortcuts/shortcuts'
+import { tour } from '../../features/account/welcome/welcome'
 
 
 // A pass-through stub for the teleporting VeyqMenu: renders the items' top rows and, one level
@@ -126,5 +127,15 @@ describe('ProfileMenu sign-out (uc.account.sign-out)', () => {
     await item.trigger('click')
 
     expect(signOut).toHaveBeenCalledExactlyOnceWith()
+  })
+})
+
+describe('ProfileMenu introduction', () => {
+  it('opens the whole welcome tour again (uc.account.welcome)', async () => {
+    tour.value = null
+    const w = mountMenu()
+    await w.findAll('.menu-item').find((b) => b.text() === t('welcome.menu'))!.trigger('click')
+    expect(tour.value).toBe('full')
+    tour.value = null
   })
 })

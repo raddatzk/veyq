@@ -48,7 +48,7 @@ export function registerMemories(registry: Registry): void {
   // Memories names itself once (its entry of the capability register, which switches its kinds as one,
   // uc.platform.switch-application-off) and registers everything else through the registrar it is answered: its kinds are
   // the ones registered here.
-  const app = registry.registerApplication({ id: MEMORIES, name: 'memory.memories' })
+  const app = registry.registerApplication({ id: MEMORIES, name: 'memory.memories', about: 'memory.about' })
   // A Memory (cr-0104) and a chapter (ADR 0080 Decision 13) are both share roots for every role — the backend's
   // `MemoryShareRoots` — and both open the same detail, to the gallery (cr-0060). A chapter's share wraps its own
   // `K_node`: its guest holds nothing of the Memory above it.

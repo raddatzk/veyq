@@ -7,6 +7,7 @@
 const en = {
   expenses: {
     title: 'Expenses',
+    about: 'Shared costs in a pot: who paid what, and who owes whom.',
     kindPot: 'Pot',
     aPot: 'a Pot',
     open: 'Open {name}',
@@ -255,6 +256,7 @@ const en = {
 const de: typeof en = {
   expenses: {
     title: 'Ausgaben',
+    about: 'Gemeinsame Kosten in einer Kasse: wer was bezahlt hat und wer wem etwas schuldet.',
     kindPot: 'Kasse',
     aPot: 'eine Kasse',
     open: '{name} öffnen',

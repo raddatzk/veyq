@@ -40,13 +40,15 @@ A single **register blob**, sealed under the Master Key (`symWrap(masterKey, blo
 stores + relays **one opaque ciphertext** plus a cleartext monotonic `revision`, and never interprets either. It is
 the shape the pin store had before it became one entry per pin under a sealed head
 ([en.account.identity-pinning](en.account.identity-pinning.md)); the register stays one blob because a person's
-devices, unlike their contacts, stay few (its `maxLength` is 65,532). The plaintext is three maps:
+devices, unlike their contacts, stay few (its `maxLength` is 65,532). The plaintext is three maps about
+devices and one about the person:
 
 ```
 {
   devices:  { <deviceId>: { label, lastSeenAt } },
   families: { <familyId>: <deviceId> },
-  wraps:    { <wrapId>:   <deviceId> }
+  wraps:    { <wrapId>:   <deviceId> },
+  introduced: { <what>: <when> }
 }
 ```
 
@@ -64,10 +66,17 @@ devices, unlike their contacts, stay few (its `maxLength` is 65,532). The plaint
   remember record), so no other client could ever derive this mapping; the register is the only place it can be
   shared, and it is shared sealed.
 
+- **`introduced`** — what the person has been shown once ([uc.account.welcome](../use-cases/uc.account.welcome.md)):
+  `welcome`, and each platform whose overview they saw (`web`, `android`, `ios`, `macos`, `windows`, `linux`). It is
+  about the account and not a device, and lives here because it needs exactly what this blob already has: sealed, synced,
+  merged under a revision, rotated and erased with the account. It is only ever added to, so the union merge holds
+  without a rule of its own. A client that does not name the map drops it on its next write, so a map is added to the
+  web's and the core's register in one change.
+
 **The `revision` lives on the wire, not in the plaintext** — it is the optimistic-concurrency counter the
 server compares, so it must be readable by a server that cannot open the blob.
 
-**Three maps, not one, because they decay at completely different rates.** A family dies at every logout,
+**Three device maps, not one, because they decay at completely different rates.** A family dies at every logout,
 expiry and revoke; a wrap dies at every re-enrolment, including re-enrolling at the *same* tier
 ([ADR 0005 §9](../../../decisions/0005-unlock-methods-and-device-trust.md)); a device persists across all of
 them. Folding either join into the device entry would tie the device's lifetime to its most recent family or

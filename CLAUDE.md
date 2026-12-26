@@ -113,6 +113,11 @@ The server is **operator-blind**: it stores and serves only ciphertext.
   and a cheap safe-side alternative exists; then the safe side is built.
 - **Every claim is `measured` or `remembered`**; a measured one names the command that proves it
   ([ADR 0046](docs/decisions/0046-operative-lore-in-skills-and-agents.md), the `trust-chain` skill).
+- **Before writing any text a person reads** (UI, mail, site; EN and DE), read
+  [the copy rules](docs/crosscutting/ui-web-styleguide.md#copy-short-and-it-says-what-happens) and, for German,
+  [inclusive language](docs/crosscutting/cc.inclusive-language.md). Say what happens, in one sentence if possible; do not
+  reassure. Write as one would say it aloud: "mit anderen", not "die Menschen, die du auswählst". Grep the catalog for
+  the word the product already uses ("Geteilter Bereich", "abschalten") before choosing one.
 - Scripts and utilities in **Python** (bash only for thin CI/hook glue).
 - **No deprecated / unmaintained dependencies.** Never add — and don't keep — a dependency that is EOL,
   archived, or abandoned by its maintainers, or whose only living successor is commercial/closed (that breaks

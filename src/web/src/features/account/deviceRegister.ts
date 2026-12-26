@@ -6,9 +6,10 @@
 // device name, no device count, and above all no device<->family and no device<->wrap link — the links the
 // unnamed families and the anonymous wraps exist to withhold. The sealed plaintext is
 // `{ devices: { <deviceId>: { label, lastSeenAt } }, families: { <familyId>: <deviceId> },
-//    wraps: { <wrapId>: <deviceId> } }`; `revision` is the cleartext wire counter, NOT part of the plaintext.
+//    wraps: { <wrapId>: <deviceId> }, introduced: { <what>: <when> } }`; `revision` is the cleartext wire counter, NOT
+// part of the plaintext.
 //
-// Three maps rather than one because they decay at completely different rates: a family dies at every logout,
+// Three device maps rather than one because they decay at completely different rates: a family dies at every logout,
 // expiry and revoke; a wrap dies at every re-enrolment, including re-enrolling at the SAME tier (ADR 0005 §9);
 // a device persists across all of them. Folding either join into the device entry would tie a device's lifetime
 // to its newest family or wrap — the exact bug the register exists to avoid. It also keeps a device entry
@@ -19,6 +20,10 @@
 // client could ever derive this mapping — the register is the only place it can be shared, and it is shared
 // sealed. Note the direction of the dependency: the enrolment modules know nothing about this file. They RETURN
 // the new id and their caller records it, which is what keeps the register off every unlock path.
+//
+// `introduced` is about the account, not a device: which introductions the person has seen (uc.account.welcome) - the
+// welcome, and the overview of each platform. It only ever grows, so the merge needs no rule of its own, and it lives here
+// because the register is already sealed, synced, rotated and erased with the account: the operator learns nothing of it.
 //
 // Every open — before a read and before every write — goes through this device's trust-state marks exactly as
 // the pin store's does (`trustMarks.ts`, ADR 0028 Decision 7): an older register, a missing one after this device
@@ -49,6 +54,8 @@ export interface RegisterPlain {
   families: Record<string, string>
   /** wrapId → deviceId. The join that lets ONE device retire ANOTHER's convenience wrap (ADR 0058). */
   wraps: Record<string, string>
+  /** What the person was introduced to (`welcome`, or a platform: `web`, `ios`, …) → when. Added to, never pruned. */
+  introduced: Record<string, number>
 }
 
 /** What the sessions view reads back — the annotation layer over the two server-authoritative lists it holds. */
@@ -97,15 +104,16 @@ export const MAX_DEVICES = 32
  *  whose seal is longer is refused here with `device_register_full`, not sent for the server's `400`. */
 export const MAX_BLOB_CHARS = 65532
 
-const empty = (): RegisterPlain => ({ devices: {}, families: {}, wraps: {} })
+const empty = (): RegisterPlain => ({ devices: {}, families: {}, wraps: {}, introduced: {} })
 
-const mapOr = (value: unknown): Record<string, string> =>
-  value && typeof value === 'object' ? (value as Record<string, string>) : {}
+const mapOr = <T = string>(value: unknown): Record<string, T> =>
+  value && typeof value === 'object' ? (value as Record<string, T>) : {}
 
-// NOTE for anyone adding a fourth map: [unsealRegister] and [sealRegister] enumerate the maps BY NAME. A map
+// NOTE for anyone adding a fifth map: the Kotlin core's `DeviceRegisterStore.Plain` names them too, and drops on its next
+// write what it does not name. And here, [unsealRegister] and [sealRegister] enumerate the maps BY NAME. A map
 // added to `RegisterPlain`, `empty`, `evict` and `mutateAndSave`'s spread but not to these two is dropped
 // silently on write — and an in-memory test stays green, because the object it asserts on never went through
-// the seal. `the sealed round-trip carries all three maps` is the test that pins it.
+// the seal. `a sealed round-trip carries every map` is the test that pins it.
 
 /** Decrypt the register from a sealed blob. Throws when it does not open; the caller refuses it as unreadable
  *  (ADR 0028 Decision 7). A map missing from a register that did open reads as empty — an older writer's shape. */
@@ -116,6 +124,7 @@ function unsealRegister(mk: Uint8Array, blobB64: string, revision: number): Regi
     devices: parsed.devices && typeof parsed.devices === 'object' ? parsed.devices : {},
     families: mapOr(parsed.families),
     wraps: mapOr(parsed.wraps),
+    introduced: mapOr<number>(parsed.introduced),
   }
 }
 
@@ -128,7 +137,7 @@ function openRegister(mk: Uint8Array, served: { blob: string | null; revision: n
 /** Seal a register under the Master Key for the revision it will be stored at — the PUT's `revision + 1`, since the
  *  server bumps the revision it accepts by one → the opaque base64 blob to PUT. */
 function sealRegister(mk: Uint8Array, reg: RegisterPlain, storedRevision: number): string {
-  const json = encoder.encode(JSON.stringify({ devices: reg.devices, families: reg.families, wraps: reg.wraps }))
+  const json = encoder.encode(JSON.stringify({ devices: reg.devices, families: reg.families, wraps: reg.wraps, introduced: reg.introduced }))
   return b64std(v1.seal(registerContext(storedRevision), mk, json))
 }
 
@@ -202,6 +211,7 @@ async function mutateAndSave(base: OpenedRegister, apply: (reg: RegisterPlain) =
       devices: { ...current.devices },
       families: { ...current.families },
       wraps: { ...current.wraps },
+      introduced: { ...current.introduced },
     }
     apply(next)
     evict(next) // internal truth ⇒ recomputed on the merged map, every attempt
@@ -427,5 +437,20 @@ export async function renameDeviceOfFamily(familyId: string, label: string): Pro
   await mutateAndSave(base, (reg) => {
     const prior = reg.devices[target]
     if (prior) reg.devices[target] = { ...prior, label }
+  })
+}
+
+/** What the person was introduced to on any device of the account (uc.account.welcome). Rejects when the register cannot
+ *  be read or is refused: the caller then introduces nothing, rather than again. */
+export async function readIntroduced(): Promise<ReadonlySet<string>> {
+  return new Set(Object.keys((await loadRegister()).introduced))
+}
+
+/** Record that the person has now seen `what`. Purely additive; the first time it was seen stands. */
+export async function markIntroduced(what: readonly string[], now: number = Date.now()): Promise<void> {
+  const base = await loadRegister()
+  if (what.every((w) => w in base.introduced)) return
+  await mutateAndSave(base, (reg) => {
+    for (const w of what) reg.introduced[w] ??= now
   })
 }

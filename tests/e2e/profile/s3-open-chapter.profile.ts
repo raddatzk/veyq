@@ -9,6 +9,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { OUT, chapterCard, instance, profiled, raiseResourceBuffer, signIn } from './profiling'
+import { skipWelcome } from '../src/welcome'
 
 interface Seed {
   memory: string
@@ -53,6 +54,7 @@ const armViewportComplete = (page: Page) => page.evaluate(() => {
 test('S3 open a large Chapter: a new device opens 1,000 photos', async ({ browser }) => {
   const seed = JSON.parse(readFileSync(`${OUT}/s3-seed.json`, 'utf8')) as Seed
   const context = await browser.newContext()
+  await skipWelcome(context)
   await raiseResourceBuffer(context)
   const page = await context.newPage()
   const cdp = await context.newCDPSession(page)

@@ -10,6 +10,7 @@ import me.raddatz.veyq.mobile.crypto.V1
 import me.raddatz.veyq.mobile.navigation.Connection
 import me.raddatz.veyq.mobile.navigation.TenantRef
 import me.raddatz.veyq.mobile.words.Msg
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -379,6 +380,26 @@ class AccountSettingsTest {
         assertEquals(setOf("dev-laptop", "dev-new"), plain.devices.keys)
         assertEquals(mapOf("f-laptop" to "dev-laptop", "f-new" to "dev-new"), plain.families)
         assertEquals(mapOf("w-laptop" to "dev-laptop", "w-new" to "dev-new"), plain.wraps)
+    }
+
+    @Test
+    fun everyWriteCarriesWhatThePersonWasIntroducedTo() = runTest {
+        val s = Server()
+        val store = s.register()
+        // the web's write (uc.account.welcome): a map this core once did not name, and dropped on its next write
+        val seen = mapOf("welcome" to 1L, "web" to 2L)
+        val plain = DeviceRegisterStore.Plain(families = mapOf("f-old" to "dev-old"), introduced = seen)
+        val json = DeviceRegisterStore.JSON.encodeToString(DeviceRegisterStore.Plain.serializer(), plain)
+        s.register.blob = Base64.encode(suite.seal(DeviceRegisterStore.context(1), masterKey, json.encodeToByteArray()))
+        s.register.revision = 1
+        store.remember(s.deviceId, "Pixel", "f-here", "w-here", 3)
+        assertEquals(seen, store.read().introduced, "remember")
+        assertTrue(store.reconcile(listOf("f-here"), listOf("w-here"), s.deviceId, "Pixel", "f-here", 4))
+        assertEquals(seen, store.read().introduced, "reconcile")
+        store.rename(s.deviceId, "Kevin's phone", 5)
+        assertEquals(seen, store.read().introduced, "rename")
+        store.leave(s.deviceId)
+        assertEquals(seen, store.read().introduced, "leave")
     }
 
     // en.account.device-register § Growth: a device a family or wrap row still names is in use; eviction never takes its name.

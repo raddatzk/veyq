@@ -18,6 +18,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { toast } from '../src/toast'
+import { skipWelcome } from '../src/welcome'
 
 type Lang = 'en' | 'de'
 type Account = { email: string; password: string; secretKey: string }
@@ -45,6 +46,7 @@ const record = () => writeFileSync(`${OUT}/pass-result.json`, JSON.stringify(see
 /** A new device in `lang`, signed in and unlocked with password and Secret Key at the tenant's root. */
 async function device(browser: Browser, a: Account, lang: Lang): Promise<Page> {
   const context = await browser.newContext({ locale: lang === 'de' ? 'de-DE' : 'en-US' })
+  await skipWelcome(context)
   const page = await context.newPage()
   await page.goto(`${origin}/`)
   await page.locator('input[autocomplete="username"]').fill(a.email)

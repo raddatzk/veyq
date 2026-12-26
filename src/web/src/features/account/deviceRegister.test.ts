@@ -12,6 +12,8 @@ vi.mock('../../app/sessionRefresh', () => ({ withRefresh: (f: () => unknown) => 
 vi.mock('../../app/vault', () => ({ masterKey: vi.fn() }))
 
 import {
+  markIntroduced,
+  readIntroduced,
   readRegisterView,
   rememberThisDevice,
   rememberThisDeviceWrap,
@@ -43,7 +45,8 @@ const reg = (
   devices: RegisterPlain['devices'],
   families: RegisterPlain['families'],
   wraps: RegisterPlain['wraps'] = {},
-): RegisterPlain => ({ devices, families, wraps })
+  introduced: RegisterPlain['introduced'] = {},
+): RegisterPlain => ({ devices, families, wraps, introduced })
 const dev = (label: string, lastSeenAt = 1_000) => ({ label, lastSeenAt })
 
 /** The names half of the view, which is what most of these tests are about. */
@@ -513,8 +516,9 @@ describe('what never reaches the server', () => {
   // sealRegister and unsealRegister enumerate the maps BY NAME, so a map that reaches `RegisterPlain` and the
   // spread but not those two is dropped silently on write — and every in-memory assertion above stays green,
   // because none of them goes through the seal twice. This one does.
-  it('a sealed round-trip carries all three maps', async () => {
+  it('a sealed round-trip carries every map', async () => {
     const server = fakeServer()
+    await markIntroduced(['welcome'], 4_000)
     await rememberThisDevice('me', 'Firefox · macOS', 'famA', 'w1', 5_000)
     // The second write re-reads what the server stored, through the real unseal, and bases itself on it — while
     // supplying NEITHER famA nor w1 again. So each of those can only be in the final blob by having survived a
@@ -524,6 +528,33 @@ describe('what never reaches the server', () => {
     expect(stored.devices.me.label).toBe('Firefox · macOS')
     expect(stored.families).toEqual({ famA: 'me', famB: 'me' })
     expect(stored.wraps).toEqual({ w1: 'me' })
+    expect(stored.introduced).toEqual({ welcome: 4_000 })
+  })
+})
+
+describe('what the person was introduced to (uc.account.welcome)', () => {
+  it('a register written before the map existed reads as introduced to nothing', async () => {
+    const { introduced: _none, ...older } = reg({ d1: dev('Work laptop') }, {})
+    fakeServer({ blob: seal(older as RegisterPlain, 1), revision: 1 })
+    expect([...(await readIntroduced())]).toEqual([])
+  })
+
+  it('adds what was seen, keeps when it was first seen, and writes nothing when all of it is known', async () => {
+    const server = fakeServer({ blob: seal(reg({}, {}, {}, { welcome: 1_000 }), 1), revision: 1 })
+    await markIntroduced(['welcome', 'web'], 2_000)
+    expect(open(server.state.blob!, server.state.revision).introduced).toEqual({ welcome: 1_000, web: 2_000 })
+    expect([...(await readIntroduced())].sort()).toEqual(['web', 'welcome'])
+    await markIntroduced(['web'], 3_000)
+    expect(server.putDeviceRegister).toHaveBeenCalledTimes(1)
+  })
+
+  it('a platform another device added between the read and the write survives the retry', async () => {
+    const server = fakeServer()
+    interposeWrites(server, [reg({ d2: dev('Phone') }, {}, {}, { ios: 1_500 })])
+    await markIntroduced(['web'], 2_000)
+    const stored = open(server.state.blob!, server.state.revision)
+    expect(stored.introduced).toEqual({ ios: 1_500, web: 2_000 })
+    expect(stored.devices.d2.label).toBe('Phone')
   })
 })
 

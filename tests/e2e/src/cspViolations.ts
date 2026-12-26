@@ -15,6 +15,7 @@
 // Bite (snapshot-and-restore, never `git checkout`): add `document.body.innerHTML = location.hash` to src/web's
 // `main.ts`, build the images, run one spec - RED, naming `require-trusted-types-for`; restore - green.
 import { test as base, expect, type Browser, type BrowserContext, type ConsoleMessage, type Page } from '@playwright/test'
+import { skipWelcome } from './welcome'
 
 /** One violation as the page saw it (`SecurityPolicyViolationEvent`), or a console report of one. */
 export interface Violation {
@@ -68,6 +69,7 @@ export async function armContext(context: BrowserContext): Promise<void> {
     page.on('console', (m) => fromConsole(m, page.url()))
     page.on('worker', (worker) => worker.on('console', (m) => fromConsole(m, worker.url())))
   }
+  await skipWelcome(context)
   for (const page of context.pages()) watchPage(page)
   context.on('page', watchPage)
 }

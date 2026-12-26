@@ -18,6 +18,7 @@
 // search opened (the driver checks that, then judges the second focus by the same counter).
 import { test, type Browser, type CDPSession, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { skipWelcome } from '../src/welcome'
 
 type Account = { email: string; password: string; secretKey: string }
 type Spec = {
@@ -229,6 +230,7 @@ const answered = (responses: Response[], wall: number) => {
 
 async function measure(browser: Browser, throttle: number, run: number): Promise<Record<string, unknown>> {
   const context = await browser.newContext()
+  await skipWelcome(context)
   await context.addInitScript(INIT)
   const page = await context.newPage()
   const responses: Response[] = []

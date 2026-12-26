@@ -640,6 +640,9 @@ export interface ApplicationInfo {
   id: string
   /** The i18n key, of the application's own namespace, of its name (`memory.memories`). */
   name: string
+  /** The i18n key, of the application's own namespace, of the one sentence saying what it is for: the welcome lists the
+   *  application by it (uc.account.welcome). Omitted: the welcome does not name the application. */
+  about?: string
 }
 
 /**
@@ -923,9 +926,9 @@ export function createRegistry(): Registry {
   }
   return {
     registerCoreKind: (kind, registration) => registerKind(null, kind, registration),
-    registerApplication({ id, name }) {
+    registerApplication({ id, name, about }) {
       if (applications.some((a) => a.id === id)) throw new Error(`application ${id} is already registered`)
-      applications.push({ id, name })
+      applications.push(about === undefined ? { id, name } : { id, name, about })
       return registrar(id)
     },
     applications: () => applications.map((a) => ({ ...a })),

@@ -69,7 +69,7 @@ function depotEmptyText(ctx: LevelActionContext): string {
 export function registerDepot(registry: Registry): void {
   // Depot names itself once (its entry of the capability register, which switches its kinds as one,
   // uc.platform.switch-application-off) and registers everything else through its registrar.
-  const app = registry.registerApplication({ id: DEPOT, name: 'depot.title' })
+  const app = registry.registerApplication({ id: DEPOT, name: 'depot.title', about: 'depot.about' })
   // A file is a READ / READ_WRITE share root (the backend's `DepotShareRoots`), and is also shared through its folder.
   // Its name folds by `fileNameSlug` (inbox #350: `Foto.JPG` and `foto.jpg` collide, `Day1.md` and `Day1 md` do not) — frozen
   // into every stored slug token from the first `FILE` on, and pinned by `name_folding` in `contracts/crypto/vectors/v1.json`.
