@@ -7,7 +7,7 @@
 # TraceCov is ever imported.
 #
 # CPython 3.13: Schemathesis needs 3.11 or newer, which the host scripts (3.9) are not — hence an image at all.
-FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime-fuzz
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS runtime-fuzz
 
 COPY requirements.txt /tmp/requirements.txt
 RUN python -m pip install --no-cache-dir --disable-pip-version-check --require-hashes --only-binary :all: \

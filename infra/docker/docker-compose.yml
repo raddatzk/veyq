@@ -77,7 +77,7 @@ services:
   # socket. The Vite dev server proxies `/blobs/` itself, so nothing in the dev loop reads this route — a broken one
   # stays silent; `curl -sI http://localhost:18080/blobs/` answering from Garage is the check.
   traefik:
-    image: traefik:v3.8@sha256:2726607832a1f9475c4b011547ccc27bba3d29bca70841696e46fd3f3cdaf267
+    image: traefik:v3.8@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
     container_name: veyq-traefik
     profiles: ["s3"]
     restart: unless-stopped
@@ -95,7 +95,7 @@ services:
   # same host as the API, so never 0.0.0.0) and Vite (its source, its dev credentials) stay on loopback. Published on
   # loopback like every port here: the network reaches it only while `scripts/lan_tunnel.py` runs in the foreground.
   traefik-lan:
-    image: traefik:v3.8@sha256:2726607832a1f9475c4b011547ccc27bba3d29bca70841696e46fd3f3cdaf267
+    image: traefik:v3.8@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09
     container_name: veyq-traefik-lan
     profiles: ["lan"]
     restart: unless-stopped
