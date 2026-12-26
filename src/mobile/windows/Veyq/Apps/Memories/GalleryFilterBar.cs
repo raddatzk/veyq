@@ -1,7 +1,7 @@
 // A Memory's filter above its photos (ADR 0149 decision 5; the web's MemoryDetail filter; Linux's gtk::SearchBar), Fluent's
 // way: an AutoSuggestBox whose suggestions are the chips the core offers for the text typed (a day, a year, a place, a kind:
 // FilterShown.suggestions), the chips chosen as a row of buttons under it — each pressed to take it back —, the marks'
-// mode as a DropDownButton of radio items (All, Everyone's, Only mine; where FilterShown.modeOffered: a member's, in a shared
+// mode as a DropDownButton of radio items (All, Everyone's, Only mine, each with how many media it shows; where FilterShown.modeOffered: a member's, in a shared
 // space), and Clear filter while anything narrows. The grid and the lightbox then page the rows the filter shows
 // (GalleryShown.rows). Every state is the core's (FilterShown), every action one call (Filter.*); stored nowhere — leaving
 // the Memory clears it.
@@ -66,9 +66,9 @@ internal sealed class GalleryFilterBar
                 Act.Send(new Call.FilterRemove { gallery = _gallery, chip = s.chips[^1].chip });
             }
         };
-        foreach (var (mode, word) in new[] { (MarkMode.All, Words.MediaMarksFilterAll()), (MarkMode.Everyone, Words.MediaMarksFilterEveryone()), (MarkMode.Mine, Words.MediaMarksFilterMine()) })
+        foreach (var mode in new[] { MarkMode.All, MarkMode.Everyone, MarkMode.Mine })
         {
-            var item = new RadioMenuFlyoutItem { Text = word, GroupName = "marks-mode", Tag = mode };
+            var item = new RadioMenuFlyoutItem { GroupName = "marks-mode", Tag = mode }; // its text with its number: Show
             AutomationProperties.SetAutomationId(item, $"memory-filter-mode:{mode}");
             var chosen = mode;
             item.Click += (_, _) =>
@@ -121,9 +121,13 @@ internal sealed class GalleryFilterBar
         if (before is null || !before.chips.Select(c => c.chip).SequenceEqual(f.chips.Select(c => c.chip))) DrawChips(f.chips);
         if (before is null || !before.suggestions.Select(c => c.chip).SequenceEqual(f.suggestions.Select(c => c.chip))) DrawSuggestions(f.suggestions);
         _mode.Visibility = f.modeOffered ? Visibility.Visible : Visibility.Collapsed;
-        _mode.Content = ModeWord(f.mode);
-        AutomationProperties.SetName(_mode, $"{Words.MediaMarksFilterLabel()}: {ModeWord(f.mode)}");
-        foreach (var item in _modes.Items.OfType<RadioMenuFlyoutItem>()) item.IsChecked = (MarkMode)item.Tag == f.mode;
+        _mode.Content = GalleryText.ModeName(f, f.mode);
+        AutomationProperties.SetName(_mode, $"{Words.MediaMarksFilterLabel()}: {GalleryText.ModeName(f, f.mode)}");
+        foreach (var item in _modes.Items.OfType<RadioMenuFlyoutItem>())
+        {
+            item.Text = GalleryText.ModeName(f, (MarkMode)item.Tag);
+            item.IsChecked = (MarkMode)item.Tag == f.mode;
+        }
         _clear.Visibility = GalleryText.Narrows(f) ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -162,11 +166,4 @@ internal sealed class GalleryFilterBar
         _box.ItemsSource = items.Count > 0 ? items : null;
         _box.IsSuggestionListOpen = items.Count > 0 && _box.FocusState != FocusState.Unfocused;
     }
-
-    private static string ModeWord(MarkMode mode) => mode switch
-    {
-        MarkMode.Everyone => Words.MediaMarksFilterEveryone(),
-        MarkMode.Mine => Words.MediaMarksFilterMine(),
-        _ => Words.MediaMarksFilterAll(),
-    };
 }

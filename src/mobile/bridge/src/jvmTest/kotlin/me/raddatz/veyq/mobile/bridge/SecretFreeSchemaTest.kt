@@ -258,7 +258,7 @@ class SecretFreeSchemaTest {
             listOf("mediaId", "name", "mediaType", "video", "blocked", "tile", "picture", "capturedAt", "width", "height", "said", "canDelete", "marks", "mine", "tileActions"),
             of("GalleryRow"), "a gallery row says more than its medium's facts and its badge",
         )
-        assertEquals(listOf("offered", "mode", "modeOffered", "chips", "text", "suggestions", "shown", "total"), of("FilterShown"))
+        assertEquals(listOf("offered", "mode", "modeOffered", "chips", "text", "suggestions", "shown", "total", "allText", "everyoneText", "mineText"), of("FilterShown"))
         assertEquals(listOf("chip", "label", "rest"), of("ChipShown"))
         assertEquals(listOf("rows", "selected", "media", "createsSub", "renames", "moveTargets", "loading", "failed", "refused", "picked", "shifts"), of("BucketsShown"))
         assertEquals(listOf("bucketId", "label", "depth", "mediaCount", "isPrimary", "own"), of("BucketRowShown"))

@@ -11,6 +11,7 @@ import me.raddatz.veyq.mobile.words.Piece
 import kotlinx.serialization.builtins.ListSerializer
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * What a host reads of a notice and a line (ADR 0154 decisions 4 and 5): its kind, its words and strings — every size,
@@ -70,6 +71,11 @@ class ShownWireTest {
         assertEquals("1:00" to "1:02:05", field(clocks, "positionText") to field(clocks, "durationText"))
         val chip = ChipShown("day:2026-11-20", me.raddatz.veyq.mobile.words.ShownText.day("2026-11-20"))
         assertEquals("""{"chip":"day:2026-11-20","label":"20.11.2026","rest":null}""", de.encodeToString(ChipShown.serializer(), chip))
+        val filter = FilterShown(true, MarkMode.ALL, true, emptyList(), "", emptyList(), 12_284, 12_284, me.raddatz.veyq.mobile.words.ShownText.number(12_284), me.raddatz.veyq.mobile.words.ShownText.number(0))
+        assertEquals("12,284", field(en.encodeToString(FilterShown.serializer(), filter), "allText"))
+        assertEquals("12.284", field(de.encodeToString(FilterShown.serializer(), filter), "allText"))
+        assertEquals("0", field(de.encodeToString(FilterShown.serializer(), filter), "everyoneText"))
+        assertTrue("\"mineText\":null" in de.encodeToString(FilterShown.serializer(), filter), "a number not known is said as none, never as 0")
         val total = me.raddatz.veyq.mobile.words.ShownText.money(-123_456, "EUR", 2)
         assertEquals("-€1,234.56", en.encodeToString(me.raddatz.veyq.mobile.words.ShownText.serializer(), total).removeSurrounding("\""))
     }

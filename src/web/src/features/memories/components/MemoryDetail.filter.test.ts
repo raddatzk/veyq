@@ -2,7 +2,8 @@
 // The gallery's filter by facts on the member's Memory detail (uc.memory.gallery step 8): the field in the gallery's
 // toolbar (the shell search's field), a day chip chosen by the keyboard narrowing the grid and the lightbox together, the
 // text over the original's name, the combination with each mark filter, the empty state naming every filter in force, the
-// state dropped when another Memory opens, and nothing written to any storage. The field's absence for a share guest is
+// state dropped when another Memory opens, nothing written to any storage, and the numbers on the mark filter's choices
+// (step 7, over the real marks store). The field's absence for a share guest is
 // `MemoryDetail.guest.test.ts`'s (its member-only list), with this file's first test as its positive control.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
@@ -10,15 +11,18 @@ vi.mock('../../../api/client', () => ({ blobApi: vi.fn(), contentApi: vi.fn(), l
 vi.mock('../api', () => ({ mediaApi: vi.fn() }))
 vi.mock('../../../shared/state/useToast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), showUndo: vi.fn(), dismissUndo: vi.fn() }) }))
 vi.mock('../../../shared/image/exifTags', () => ({ readExifTags: vi.fn() }))
-// The marks are the store's (`itemFavoritesStore.test.ts`); here they are a set the test names.
+// The marks are the store's (`itemFavoritesStore.test.ts`); here they are a set the test names - but in the numbers' suite,
+// which runs the store's own readers (`realStore`) over marks it loads, and whose one write is `saveItemFavorites`.
+const realStore = vi.hoisted(() => ({}) as typeof import('../itemFavoritesStore'))
 const marks = vi.hoisted(() => ({ mine: new Set<string>(), anyone: new Set<string>() }))
 vi.mock('../itemFavoritesStore', async (orig) => ({
-  ...(await orig<object>()),
+  ...Object.assign(realStore, await orig<typeof import('../itemFavoritesStore')>()),
   isMarkedByMe: vi.fn(),
   markedByAnyone: vi.fn(),
   markCount: vi.fn(),
   loadItemFavoritesFor: vi.fn(),
 }))
+vi.mock('../itemFavorites', async (orig) => ({ ...(await orig<object>()), saveItemFavorites: vi.fn() }))
 
 import { flushPromises } from '@vue/test-utils'
 import * as v1 from '@veyq/crypto/v1'
@@ -35,7 +39,8 @@ import { galleryFakeStore } from './galleryFakeStore'
 import { realI18n, t } from '../../../test/i18n'
 import { treeNode, memberMemoryRights } from '../../../test/models'
 import { MEMORY_KIND } from '../kinds'
-import { isMarkedByMe, loadItemFavoritesFor, markCount, markedByAnyone } from '../itemFavoritesStore'
+import { clearItemFavorites, isMarkedByMe, itemFavoritesStore, loadItemFavoritesFor, markCount, markedByAnyone } from '../itemFavoritesStore'
+import { saveItemFavorites } from '../itemFavorites'
 
 const SCOPE_ID = '11111111-1111-1111-1111-111111111111'
 const NODE_ID = '22222222-2222-2222-2222-222222222222'
@@ -51,7 +56,7 @@ const deriver = (): MediaDeriver => ({
 /** Three photos: two on 3 May, one on 4 May. Their ids by name. */
 async function threePhotos(): Promise<{ key: Uint8Array; id: Record<string, string> }> {
   const store = galleryFakeStore()
-  fakeApi(mediaApi, store.api)
+  fakeApi(mediaApi, { ...store.api, deleteMedia: vi.fn(async () => {}) })
   fakeApi(blobApi, store.blob)
   vi.stubGlobal('fetch', store.fetchStub)
   const key = v1.randomBytes(32)
@@ -64,11 +69,11 @@ async function threePhotos(): Promise<{ key: Uint8Array; id: Record<string, stri
   return { key, id: Object.fromEntries(listed.map((m, i) => [names[i], m.mediaId])) }
 }
 
-function mountDetail(key: Uint8Array) {
+function mountDetail(key: Uint8Array, personalScope = false) {
   return mountWithHeader(MemoryDetail, {
     props: {
       source: memberMemorySource({ scopeId: () => SCOPE_ID }), node: treeNode({ id: NODE_ID, kind: MEMORY_KIND, name: 'Rom 2024' }),
-      scopeId: SCOPE_ID, memoryKey: key, scopeKey: v1.randomBytes(32), personalScope: false, rights: memberMemoryRights({ publicShares: false }),
+      scopeId: SCOPE_ID, memoryKey: key, scopeKey: v1.randomBytes(32), personalScope, rights: memberMemoryRights({ publicShares: false }),
     },
     global: { plugins: [realI18n()] },
     attachTo: document.body,
@@ -102,14 +107,14 @@ async function chooseDay(text: string, label: string) {
 }
 const tiles = (w: Page) => w.findAll('[data-media-id]').map((e) => e.attributes('data-media-id'))
 async function markFilter(w: Page, opt: 'all' | 'everyone' | 'mine') {
-  await w.findAll('.gallery-mark-filter-option').find((b) => b.text() === t(`media.marks.filter.${opt}`))!.trigger('click')
+  await w.findAll('.gallery-mark-filter-option').find((b) => b.text().startsWith(t(`media.marks.filter.${opt}`)))!.trigger('click')
   await flushPromises()
 }
 const empty = (w: Page) => w.find('.gallery-filter-empty')
 
-async function opened(): Promise<{ w: Page; id: Record<string, string> }> {
+async function opened(personalScope = false): Promise<{ w: Page; id: Record<string, string> }> {
   const { key, id } = await threePhotos()
-  const w = mountDetail(key)
+  const w = mountDetail(key, personalScope)
   await flushPromises()
   await flushPromises()
   await vi.waitFor(() => expect(w.findAll('[data-media-id]')).toHaveLength(3))
@@ -230,6 +235,101 @@ describe('the gallery\'s filter by facts (uc.memory.gallery step 8)', () => {
     expect(writes[3]).toHaveBeenCalledWith('probe', '1')
     localStorage.removeItem('probe')
     sessionStorage.removeItem('probe')
+    w.unmount()
+  })
+})
+
+describe('the numbers on the mark filter\'s choices (uc.memory.gallery step 7)', () => {
+  /** The marks as a read hands them over, by photo name: the caller's own set and one co-member's. */
+  const readMarks = async (id: Record<string, string>, mine: string[], other: string[]) => {
+    const ids = (names: string[]) => new Set(names.map((n) => id[n]!))
+    Object.assign(itemFavoritesStore, { nodeId: NODE_ID, loaded: true, marks: [{ own: true, ids: ids(mine) }, { own: false, ids: ids(other) }] })
+    await flushPromises()
+  }
+  /** Each choice as a screen reader names it: the button's whole text. */
+  const choices = (w: Page) => w.findAll('.gallery-mark-filter-option').map((b) => b.element.textContent!.trim().replace(/\s+/g, ' '))
+  const reads = (all: number, everyone: number | null, mine: number | null) =>
+    ([['all', all], ['everyone', everyone], ['mine', mine]] as const).map(([opt, n]) => t(`media.marks.filter.${opt}`) + (n === null ? '' : ` ${n}`))
+
+  beforeEach(() => {
+    vi.mocked(isMarkedByMe).mockImplementation(realStore.isMarkedByMe)
+    vi.mocked(markedByAnyone).mockImplementation(realStore.markedByAnyone)
+    vi.mocked(markCount).mockImplementation(realStore.markCount)
+    vi.mocked(saveItemFavorites).mockResolvedValue(undefined)
+    clearItemFavorites()
+  })
+
+  it('each choice says how many media it shows, and choosing it shows that many; the gallery opens on All', async () => {
+    const { w, id } = await opened()
+    await readMarks(id, ['kolosseum.jpg'], ['kolosseum.jpg', 'forum.jpg'])
+    // two members marked kolosseum.jpg: one medium, never two
+    expect(choices(w)).toEqual(reads(3, 2, 1))
+    expect(w.find('.gallery-mark-filter-option.is-active').text()).toContain(t('media.marks.filter.all'))
+    for (const [opt, n] of [['everyone', 2], ['mine', 1], ['all', 3]] as const) {
+      await markFilter(w, opt)
+      expect(tiles(w), opt).toHaveLength(n)
+      expect(choices(w), 'the choice in force changes no number').toEqual(reads(3, 2, 1))
+    }
+    w.unmount()
+  })
+
+  it('counts under the chips and the text in force', async () => {
+    const { w, id } = await opened()
+    await readMarks(id, ['kolosseum.jpg'], ['kolosseum.jpg', 'forum.jpg'])
+    await chooseDay('may 3', 'May 3')
+    expect(choices(w)).toEqual(reads(2, 1, 1))
+    await type('strand')
+    expect(choices(w)).toEqual(reads(1, 0, 0))
+    w.unmount()
+  })
+
+  it('follows a mark at once, and back where it was not saved', async () => {
+    const { w, id } = await opened()
+    await readMarks(id, [], ['forum.jpg'])
+    expect(choices(w)).toEqual(reads(3, 1, 0))
+    let refuse!: (e: Error) => void
+    vi.mocked(saveItemFavorites).mockReturnValueOnce(new Promise((_, no) => { refuse = no }))
+    await w.find(`[data-media-id="${id['strand.jpg']}"] .media-tile-mark`).trigger('click')
+    await flushPromises()
+    expect(choices(w), 'before the write lands').toEqual(reads(3, 2, 1))
+    refuse(new Error('network'))
+    await flushPromises()
+    expect(choices(w)).toEqual(reads(3, 1, 0))
+    w.unmount()
+  })
+
+  it('does not count a mark whose medium was trashed', async () => {
+    const { w, id } = await opened()
+    await readMarks(id, ['kolosseum.jpg'], ['kolosseum.jpg', 'forum.jpg'])
+    await w.find(`[data-media-id="${id['kolosseum.jpg']}"] .media-tile-open`).trigger('click')
+    await flushPromises()
+    w.findComponent(MediaLightbox).vm.$emit('delete', { mediaId: id['kolosseum.jpg'] })
+    await flushPromises()
+    expect(tiles(w)).toEqual([id['forum.jpg'], id['strand.jpg']])
+    expect(realStore.isMarkedByMe(id['kolosseum.jpg']!), 'the mark outlives the medium').toBe(true)
+    expect(choices(w)).toEqual(reads(2, 1, 0))
+    w.unmount()
+  })
+
+  it('gives only All a number until this Memory\'s marks are read, then a 0 where nothing is marked', async () => {
+    const { w, id } = await opened() // the read never answered (or failed): the store holds nothing
+    expect(choices(w)).toEqual(reads(3, null, null))
+    Object.assign(itemFavoritesStore, { nodeId: 'another-memory', loaded: true, marks: [] }) // a late read of the one left
+    await flushPromises()
+    expect(choices(w)).toEqual(reads(3, null, null))
+    await readMarks(id, [], [])
+    expect(choices(w), 'all three stay at 0').toEqual(reads(3, 0, 0))
+    await type('zzz')
+    expect(choices(w)).toEqual(reads(0, 0, 0))
+    w.unmount()
+  })
+
+  it('has no numbers where the filter is hidden: a personal scope', async () => {
+    const { w, id } = await opened(true)
+    await readMarks(id, ['kolosseum.jpg'], [])
+    expect(w.find('.gallery-toolbar').exists(), 'control: the toolbar is there').toBe(true)
+    expect(w.find('.gallery-mark-filter-count').exists()).toBe(false)
+    expect(w.find('.gallery-mark-filter').exists()).toBe(false)
     w.unmount()
   })
 })
