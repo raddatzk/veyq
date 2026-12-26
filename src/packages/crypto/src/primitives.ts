@@ -28,7 +28,8 @@ export function concat(...arrs: Uint8Array[]): Uint8Array {
 
 export const u32be = (n: number): Uint8Array => {
   const b = new Uint8Array(4)
-  new DataView(b.buffer).setUint32(0, n >>> 0, false)
+  // No `n >>> 0`: setUint32 takes its value modulo 2^32 itself, so the shift would be an equivalent mutant.
+  new DataView(b.buffer).setUint32(0, n, false)
   return b
 }
 /** length-prefixed: u32(len) || bytes */
