@@ -28,6 +28,9 @@ menu's entry, the e2e suite's skip (`tests/e2e/src/welcome.ts`).
 **Done when:** `pnpm run check` in `src/web`, `AccountSettingsTest`, the trust chain; a browser pass in both languages,
 wide and narrow; one lane L1 run, since the tour stands over every first sign-in there.
 
+**Open:** the browser pass from a real sign-in, in both languages. Lane L1's 195 tests passed locally on 2026-12-26
+(measured: `scripts/run_stack_e2e.py`), its traces holding the skip click in 13 of them.
+
 ## Phase 2 — the apps
 
 The core holds the steps, their words (from `words.json`, the web's sentences where they are the same), when to show them
