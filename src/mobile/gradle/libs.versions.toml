@@ -6,18 +6,18 @@ agp = "9.5.3"
 android-compileSdk = "37.1"
 android-minSdk = "31"
 android-targetSdk = "37"
-ktor = "3.6.2"
+ktor = "3.6.3"
 coroutines = "1.11.0"
 serialization = "1.13.0"
 bouncycastle = "1.87"
 kotlincrypto-sha3 = "0.8.0"
 # The version the core already resolved through Ktor (gradle/verification-metadata.xml): Linux's `localWallClock` names it,
 # and adds no library.
-kotlinx-datetime = "0.8.0-0.6.x-compat"
+kotlinx-datetime = "0.9.1-0.6.x-compat"
 compose-bom = "2026.12.00"
-activity-compose = "1.13.0"
+activity-compose = "1.13.1"
 lifecycle = "2.11.1"
-core-ktx = "1.19.1"
+core-ktx = "1.20.0"
 # CameraX (AndroidX, Apache-2.0): the Android app's camera for a QR scan (the QR CR, D4). Checked 2026-11-13 on Google's
 # Maven: 1.6.2 is the latest stable of an actively released library (its metadata updated 2026-11-04 with 1.7.0-rc02),
 # nothing in it relocated or deprecated; Google Play services and ML Kit are not pulled in (`camera-mlkit-vision` is a separate artifact, unused).
