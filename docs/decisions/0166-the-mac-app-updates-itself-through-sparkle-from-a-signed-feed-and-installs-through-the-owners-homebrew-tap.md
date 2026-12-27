@@ -1,7 +1,8 @@
 # ADR 0166 — The Mac app updates itself through Sparkle from a signed feed, and installs through the owner's Homebrew tap
 
 - Status: Accepted
-- Built: no
+- Built: partly (decision 7 without `auto_updates`, never run: the cask's template, `scripts/homebrew_cask.py` and
+  `app-release.yml`'s `cask`; the environment `homebrew-tap` is the owner's. Not built: Sparkle, decisions 1 to 6)
 - Date: 2026-12-21
 - Model: [native-apps](../crosscutting/native-apps.md)
 
@@ -87,6 +88,9 @@ tap needs one `brew trust`. A self-submitted cask enters `homebrew/cask` only fr
    (ADR 0164 decision 6). A person runs `brew trust --cask raddatzk/tap/veyq` once, then
    `brew install --cask raddatzk/tap/veyq`. `homebrew/cask` is a later step, open once veyq meets its notability rule.
    The cask then moves there (`cask_renames.json`).
+   **It comes before Sparkle** (owner 2026-12-27): until the app updates itself the cask says no `auto_updates`, so
+   `brew upgrade` brings the next release; Sparkle's build adds the line. A cask never goes back to a lower version, so a
+   fix on an older major's branch leaves it alone.
 
 ## Consequences
 

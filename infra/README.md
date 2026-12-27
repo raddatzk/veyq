@@ -387,6 +387,12 @@ gh workflow run publish.yml --ref main               # the tip's snapshot now, a
   Consequences). **Rotation:** a new certificate of the same team replaces its two secrets, a new API key its three;
   another team is another signer, so `release-signer.json` changes with it, and the Keychain items an installed app keeps
   belong to the old team's app (remembered from Apple's Keychain access groups, not measured).
+- **The Mac app in the Homebrew tap** (built, never run: [ADR 0166](../docs/decisions/0166-the-mac-app-updates-itself-through-sparkle-from-a-signed-feed-and-installs-through-the-owners-homebrew-tap.md)
+  decision 7). After an Apple release, `app-release.yml`'s `cask` job writes `Casks/veyq.rb` into `raddatzk/homebrew-tap`
+  (`scripts/homebrew_cask.py`). If it fails the release stands: run the failed job again. **Setting it up — the owner's,
+  once:** a fine-grained personal access token with access to `raddatzk/homebrew-tap` only and *Contents: Read and write*;
+  the environment `homebrew-tap` (**Selected branches**: `main` and `release/*`) with the token as its secret
+  `HOMEBREW_TAP_TOKEN`. The token expires; a new one replaces the secret.
 - **The iPhone and iPad app in TestFlight** (built, never run: [ADR 0164](../docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md)
   decisions 4 to 6). `testflight.yml` takes the package of `main`'s newest snapshot, signs it (`scripts/ipa_sign.py`) and
   hands it to App Store Connect; it needs no release, and submits nothing to a review:
