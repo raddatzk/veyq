@@ -825,7 +825,7 @@ Restore. The Use pages:
 - **Android's and Apple's distribution** is decided ([ADR 0164](../decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md), inbox #884): Android's release APK is built (its Built line), and so is the Mac's DMG
   (unsigned in Checks, signed and notarized at promotion by `dmg-sign`, never run: the environment `apple-signing` is the owner's); for
   iPhone and iPad `testflight.yml` (never run: the environment `app-store` is the owner's); nothing for Apple TV, and no
-  other store. The Mac's updates through Sparkle and its Homebrew cask are decided, not built
+  other store. The Mac's Homebrew cask is built (`app-release.yml`'s `cask`, never run), its updates through Sparkle are decided, not built
   ([ADR 0166](../decisions/0166-the-mac-app-updates-itself-through-sparkle-from-a-signed-feed-and-installs-through-the-owners-homebrew-tap.md)).
 - **The core's own tests on the JVM** run in Checks' `kotlin-core` (every module but `:bridge`, a JDK alone) and the
   bridge's in `core-test-binaries` (inbox #1085): written, measured only by running their commands locally, never run on GitHub.
