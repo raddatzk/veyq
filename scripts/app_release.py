@@ -21,7 +21,7 @@ workflow with the family. The tag does not exist until the workflow sets it.
   3. **The version is the commit's count** (`app_family.version`, read from that commit's own families' file) and
      **newer than the family's last release** of the major (`app_family.newer`). A path that left the families' file and
      took its commits with it is stopped here.
-  4. **The family has packages** at that commit. One without (ADR 0164 is not built for it yet) has no release.
+  4. **The family has packages** at that commit, but those a store alone gets (`store` in the families' file). One without (ADR 0164 is not built for it yet) has no release.
   5. **Each package is the snapshot's**: `veyq-apps:sha-<commit>-<platform>` is one artifact of
      `snapshot.APP_ARTIFACT_TYPE`, made from that commit (its revision annotation), carrying exactly the file of this
      version, and signed under the SNAPSHOT identity (`publish.yml`). `publish.yml` signs only what a green Checks run
@@ -103,6 +103,33 @@ def choose_draft(releases: list[dict], family: str) -> dict:
     return drafts[0]
 
 
+def snapshot_package(host, *, at: str, commit: str, platform: str, want: str, repository: str) -> tuple[str, str]:
+    """The snapshot's one artifact of `platform` at `commit`: its digest and its file's, refused unless it carries exactly
+    `want`, was made from that commit and is signed as a snapshot (check 5)."""
+    raw = host.inspect(f"{at}:sha-{commit}-{platform}")
+    if raw is None:
+        raise Refused(f"{at}:sha-{commit}-{platform} does not exist — {commit} has no snapshot, which publish.yml's "
+                      f"weekly schedule or a dispatch of it makes")
+    digest = promote.digest_of(raw)
+    try:
+        doc = json.loads(raw)
+    except ValueError:
+        doc = {}
+    doc = doc if isinstance(doc, dict) else {}
+    layers = doc.get("layers") or []
+    titles = [str(((x or {}).get("annotations") or {}).get("org.opencontainers.image.title")) for x in layers]
+    if doc.get("artifactType") != snapshot.APP_ARTIFACT_TYPE or titles != [want]:
+        raise Refused(f"{at}@{digest} is a `{doc.get('artifactType')}` carrying {titles}, not one "
+                      f"`{snapshot.APP_ARTIFACT_TYPE}` carrying `{want}`")
+    revision = (doc.get("annotations") or {}).get("org.opencontainers.image.revision")
+    if revision != f"sha-{commit}":
+        raise Refused(f"{at}@{digest} was made from `{revision}`, not from {commit}")
+    if not host.verify_signature(f"{at}@{digest}", promote.snapshot_identity(repository)):
+        raise Refused(f"{at}@{digest} does not verify as a snapshot of this repository (`publish.yml` on a "
+                      f"publishing branch), so nothing says it was tested")
+    return digest, str(layers[0].get("digest"))
+
+
 def check(host, *, family: str, releases: list[dict], ref: str, repository: str, registry: str) -> Plan:
     draft = choose_draft(releases, family)
     try:
@@ -132,38 +159,17 @@ def _check(host, draft: dict, *, family: str, ref: str, repository: str, registr
     packages = host.family_packages(family, commit)
     if not packages:
         raise Refused(f"{family} has no package at {commit} ({app_family.FILE}), so there is nothing to release")
-    snapshot_identity = promote.snapshot_identity(repository)
     digests: dict[str, str] = {}
     files: dict[str, str] = {}
     for platform, want in packages.items():
         at = f"{registry}/{snapshot.APP_PACKAGE}"
-        raw = host.inspect(f"{at}:sha-{commit}-{platform}")
-        if raw is None:
-            raise Refused(f"{at}:sha-{commit}-{platform} does not exist — {commit} has no snapshot, which publish.yml's "
-                          f"weekly schedule or a dispatch of it makes")
-        digest = promote.digest_of(raw)
-        try:
-            doc = json.loads(raw)
-        except ValueError:
-            doc = {}
-        doc = doc if isinstance(doc, dict) else {}
-        layers = doc.get("layers") or []
-        titles = [str(((x or {}).get("annotations") or {}).get("org.opencontainers.image.title")) for x in layers]
-        if doc.get("artifactType") != snapshot.APP_ARTIFACT_TYPE or titles != [want]:
-            raise Refused(f"{at}@{digest} is a `{doc.get('artifactType')}` carrying {titles}, not one "
-                          f"`{snapshot.APP_ARTIFACT_TYPE}` carrying `{want}`")
-        revision = (doc.get("annotations") or {}).get("org.opencontainers.image.revision")
-        if revision != f"sha-{commit}":
-            raise Refused(f"{at}@{digest} was made from `{revision}`, not from {commit}")
-        if not host.verify_signature(f"{at}@{digest}", snapshot_identity):
-            raise Refused(f"{at}@{digest} does not verify as a snapshot of this repository (`publish.yml` on a "
-                          f"publishing branch), so nothing says it was tested")
+        digest, layer = snapshot_package(host, at=at, commit=commit, platform=platform, want=want, repository=repository)
         taken = host.inspect(f"{at}:{version}-{platform}")
         if taken is not None and promote.digest_of(taken) != digest:
             raise Refused(f"{at}:{version}-{platform} already names {promote.digest_of(taken)}, not this snapshot's — a "
                           f"release name is never replaced")
         digests[platform] = digest
-        files[want] = str(layers[0].get("digest"))
+        files[want] = layer
     if any(name.endswith(".msix") for name in files):
         host.signer()
     if any(name.endswith(".apk") for name in files):
@@ -212,7 +218,7 @@ class Host(promote.Host):
         return app_family.families(ROOT, commit)["families"][family]["name"]
 
     def family_packages(self, family: str, commit: str) -> dict[str, str]:
-        return {platform: file for platform, (file, _) in app_family.packages(family, ROOT, commit).items()}
+        return {platform: file for platform, (file, _) in app_family.packages(family, ROOT, commit, store=False).items()}
 
     def signer(self) -> None:
         import msix_sign

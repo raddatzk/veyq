@@ -394,6 +394,27 @@ gh workflow run publish.yml --ref main               # the tip's snapshot now, a
   the same team replaces the two secrets; another team is another signer, so `release-signer.json` changes with it, and
   the Keychain items an installed app keeps belong to the old team's app (remembered from Apple's Keychain access
   groups, not measured).
+- **The iPhone and iPad app in TestFlight** (built, never run: [ADR 0164](../docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md)
+  decisions 4 to 6). `testflight.yml` takes the package of `main`'s newest snapshot, signs it (`scripts/ipa_sign.py`) and
+  hands it to App Store Connect; it needs no release, and submits nothing to a review:
+  ```sh
+  gh workflow run testflight.yml --ref main
+  ```
+  App Store Connect then asks once per build which encryption it uses (ADR 0164 decision 8), before anyone can install
+  it. **Setting it up — the owner's, once:**
+  1. An **Apple Distribution** certificate (Xcode → Settings → Accounts → the team → Manage Certificates → +), exported
+     with its private key from Keychain Access as a `.p12` with a password.
+  2. At developer.apple.com → Identifiers, `app.veyq` and `app.veyq.share` each with the capability **App Groups** and the
+     group `group.app.veyq`. Then Profiles → + → **App Store Connect**, one per identifier, with that certificate.
+  3. In App Store Connect → Users and Access → Integrations, a team API key with the role **Developer**. Its `.p8` can be
+     downloaded once.
+  4. The environment: GitHub → Settings → Environments → **New environment** `app-store`; under *Deployment branches and
+     tags*, **Selected branches**: `main`.
+  5. Its seven secrets (environment secrets, never repository ones): `APP_STORE_P12_BASE64` (`base64 -i <file>.p12`),
+     `APP_STORE_P12_PASSWORD`, `APP_STORE_PROFILE_APP_BASE64` and `APP_STORE_PROFILE_SHARE_BASE64` (`base64 -i
+     <file>.mobileprovision`, the app's and the share extension's), `APP_STORE_KEY_P8` (the file's text),
+     `APP_STORE_KEY_ID` and `APP_STORE_ISSUER_ID`. Then delete the files, or keep them offline.
+  Certificate and profiles run out after a year: make them anew and replace their four secrets together.
 - **The Android app's signer** (built, never run: [ADR 0164](../docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md)
   decisions 2, 4 and 5). `app-release.yml`'s `apk-sign` job signs the staged APK with **the project's own release key**,
   schemes v2 and v3 alone, and refuses unless every ZIP entry is the staged one's byte for byte and the signer is the

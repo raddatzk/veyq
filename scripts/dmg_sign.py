@@ -12,9 +12,9 @@ but the signature's" (ADR 0139 decision 7) is restated (ADR 0164 decision 4, mea
 this tree): **compare** refuses unless the signed bundle has every path of the staged one with the same kind, mode and
 symlink target; adds only a bundle's `_CodeSignature/` and, in the app, `Contents/embedded.provisionprofile`; every file
 that is no Mach-O is byte-identical; and every Mach-O is equal once its signature is removed — both sides read up to
-the signature's offset, with the code-signature load command's two fields and `__LINKEDIT`'s two sizes zeroed (the
-fields a signature of another size moves). The staged app carries the linker's ad-hoc signature, which the same rule
-removes. A universal binary is refused: the app is arm64 alone (`project.yml` `ARCHS`), and a fat file's rule is not
+the signature's offset, without the code-signature load command and with `__LINKEDIT`'s two sizes zeroed (the fields a
+signature of another size moves). The staged Mac app carries the linker's ad-hoc signature, which the same rule
+removes; the iPhone's carries none. A universal binary is refused: the app is arm64 alone (`project.yml` `ARCHS`), and a fat file's rule is not
 measured.
 
 **The signer is pinned in the tree, its key is not.** `src/mobile/apple/release-signer.json` names the Apple team whose
@@ -87,8 +87,11 @@ def macho_kind(data: bytes) -> str | None:
 
 
 def unsigned_image(data: bytes, name: str) -> bytes:
-    """A thin Mach-O as it is without its signature: read up to the signature's offset, the code-signature command's
-    `dataoff`/`datasize` and `__LINKEDIT`'s `vmsize`/`filesize` zeroed. A file without a signature comes back whole."""
+    """A thin Mach-O as it is without its signature: read up to the signature's offset, the code-signature command taken
+    out of the load commands and `__LINKEDIT`'s `vmsize`/`filesize` zeroed. Either form is filled with zeros to the 16
+    bytes a signature starts at. An iPhone executable built unsigned carries no signature at all where a Mac's has the
+    linker's, so signing it adds that command (the last, 16 bytes in the room behind the others) and that filling
+    (measured 2026-12-27, Xcode 27.3)."""
     ncmds, sizeofcmds = struct.unpack_from("<II", data, 16)
     out = bytearray(data)
     end = len(data)
@@ -103,37 +106,40 @@ def unsigned_image(data: bytes, name: str) -> bytes:
             dataoff, datasize = struct.unpack_from("<II", data, offset + 8)
             if dataoff + datasize != len(data):
                 raise Refused(f"{name}: its signature ({dataoff}+{datasize}) does not end the file ({len(data)})")
+            if size != 16 or offset + size != 32 + sizeofcmds:
+                raise Refused(f"{name}: its signature's load command is not the last one, whose rule is not measured")
             end = dataoff
-            struct.pack_into("<II", out, offset + 8, 0, 0)
+            struct.pack_into("<II", out, 16, ncmds - 1, sizeofcmds - size)
+            out[offset:offset + size] = bytes(size)
         elif cmd == LC_SEGMENT_64 and data[offset + 8:offset + 24].rstrip(b"\0") == b"__LINKEDIT":
             # segment_command_64: vmaddr +24, vmsize +32, fileoff +40, filesize +48
             struct.pack_into("<Q", out, offset + 32, 0)
             struct.pack_into("<Q", out, offset + 48, 0)
         offset += size
-    return bytes(out[:end])
+    return bytes(out[:end]) + bytes(-end % 16)
 
 
 def _entries(root: pathlib.Path) -> dict[str, os.stat_result]:
     return {p.relative_to(root).as_posix(): p.lstat() for p in sorted(root.rglob("*"))}
 
 
-def _added_by_signing(rel: str) -> bool:
-    parts = rel.split("/")
-    return SIGNATURE_DIR in parts or rel == PROFILE
+def _added_by_signing(rel: str, profiles: frozenset[str]) -> bool:
+    return SIGNATURE_DIR in rel.split("/") or rel in profiles
 
 
-def compare(unsigned: pathlib.Path, signed: pathlib.Path) -> int:
-    """Refused unless `signed` is `unsigned` with signatures added and nothing else changed; returns the Mach-O count."""
+def compare(unsigned: pathlib.Path, signed: pathlib.Path, profiles: frozenset[str] = frozenset({PROFILE})) -> int:
+    """Refused unless `signed` is `unsigned` with signatures and the named provisioning `profiles` added and nothing else
+    changed; returns the Mach-O count."""
     if not unsigned.is_dir() or not signed.is_dir():
         raise Refused(f"both must be app bundles: {unsigned}, {signed}")
     staged, made = _entries(unsigned), _entries(signed)
-    already = sorted(r for r in staged if _added_by_signing(r))
+    already = sorted(r for r in staged if _added_by_signing(r, profiles))
     if already:
         raise Refused(f"the staged app is signed already: {', '.join(already[:3])}")
     missing = sorted(set(staged) - set(made))
     if missing:
         raise Refused(f"signing removed {', '.join(missing[:5])}")
-    extra = sorted(r for r in set(made) - set(staged) if not _added_by_signing(r))
+    extra = sorted(r for r in set(made) - set(staged) if not _added_by_signing(r, profiles))
     if extra:
         raise Refused(f"signing added {', '.join(extra[:5])}, which is no signature")
     machos = 0
@@ -180,8 +186,9 @@ def team(path: pathlib.Path = SIGNER) -> str:
 
 # ---- signing (macOS) -------------------------------------------------------------------------------------------------
 
-def _run(*args: str, quiet: bool = False) -> str:
-    done = subprocess.run(list(args), capture_output=True, text=True)
+def _run(*args: str, quiet: bool = False, piped: bytes | None = None) -> str:
+    done = subprocess.run(list(args), capture_output=True, input=piped)
+    done.stdout, done.stderr = done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace")
     if done.returncode != 0:
         raise Refused(f"`{' '.join(args[:3])} …` failed: {(done.stderr or done.stdout).strip()[-600:]}")
     return done.stdout if quiet else done.stdout + done.stderr
@@ -202,8 +209,10 @@ class Keychain:
         self.searched = re.findall(r'"([^"]+)"', _run("security", "list-keychains", "-d", "user", quiet=True))
         _run("security", "list-keychains", "-d", "user", "-s", str(self.path), *self.searched)
 
-    def take(self, p12: pathlib.Path, password: str) -> str:
-        _run("security", "import", str(p12), "-k", str(self.path), "-P", password, "-T", "/usr/bin/codesign", quiet=True)
+    def take(self, p12: pathlib.Path, password: str, piped: bytes | None = None) -> str:
+        """The one identity of the PKCS#12 at `p12`, or of `piped` where `p12` is `/dev/stdin`."""
+        _run("security", "import", str(p12), "-k", str(self.path), "-P", password, "-f", "pkcs12", "-T", "/usr/bin/codesign",
+             quiet=True, piped=piped)
         _run("security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s", "-k", self.password,
              str(self.path), quiet=True)
         found = re.findall(r"^\s*\d+\) ([0-9A-F]{40}) \"([^\"]+)\"", _run("security", "find-identity", "-p", "codesigning",

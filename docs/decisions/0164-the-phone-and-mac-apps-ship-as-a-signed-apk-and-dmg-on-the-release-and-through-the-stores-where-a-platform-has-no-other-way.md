@@ -6,9 +6,11 @@
   Checks and staged, and `app-release.yml`'s `apk-sign`, written and never run: the key, its certificate and the
   environment `android-signing` are the owner's; for Apple decision 3 (the version and build number from the tree) and
   decision 4 for the Mac — the DMG built unsigned in Checks (`dmg`) and staged, signed at promotion by `app-release.yml`'s
-  `dmg-sign` in `apple-signing`, never run: the team's pin waits for notarization, so every Apple release is refused at `check`; not built:
-  the Mac's notarization and stapling and its provisioning profile, nothing for iPhone, iPad or Apple TV, the stores'
-  jobs and environments (decisions 5 and 6), decision 8)
+  `dmg-sign` in `apple-signing`, never run: the team's pin waits for notarization, so every Apple release is refused at `check`;
+  for iPhone and iPad the app built unsigned in Checks and staged, signed and handed to TestFlight by `testflight.yml` in
+  `app-store`, never run; not built:
+  the Mac's notarization and stapling and its provisioning profile, nothing for Apple TV, Google Play's job and
+  environment (decisions 5 and 6), decision 8)
 - Date: 2026-12-16
 - Model: [native-apps](../crosscutting/native-apps.md)
 - Replaced in part: the Consequences' updates, for the Mac, by ADR 0166 (not built)
@@ -88,8 +90,9 @@ the signer pinned in the tree. What differs:
    - The APK and the DMG are listed in their family's signed manifest and get a `cosign sign-blob` bundle.
 
 5. **Each key in a GitHub environment only its own job names:** `android-signing` (the release key), `play-store` (the
-   upload key and a service account) and `apple-signing` (the certificates and an App Store Connect API key), each open
-   to `main` and `release/*` alone. **The Android release key is also kept offline in two places:** lost, no installed APK
+   upload key and a service account), `apple-signing` (the Developer ID certificate) and `app-store` (the Apple
+   Distribution certificate, the App Store profiles and an App Store Connect API key), each open to `main` and `release/*`
+   alone, `app-store` to `main` only (decision 3). **The Android release key is also kept offline in two places:** lost, no installed APK
    can ever be updated again, and the package cannot be registered with Google.
 
 6. **A store never holds up a release.** The upload runs after the promotion, in jobs of their own. Every release goes to
@@ -171,6 +174,18 @@ the signer pinned in the tree. What differs:
   the owner commits it, `app-release.yml` refuses an Android release at `check`, and the manifest holds the signed APK to
   the staged bytes and that certificate once more, outside the job that held the key. The APK is about 83 MB: no
   shrinking (R8) runs, which a later step may weigh against what it changes in the bytes Checks tests.
+- **As built for iPhone and iPad** (2026-12-27): Checks' `dmg` job also builds the app for `iphoneos` unsigned
+  (`src/mobile/apple/run.py ipa --smoke`, on the same Mac, since GitHub has few) and signs a copy with a throwaway
+  certificate under the payload rule of decision 4; `families.json` marks the package `store`, so it is staged and signed
+  with the snapshot and no release carries it. `testflight.yml` is started by hand and takes the newest snapshot of `main`,
+  released or not: a TestFlight build is how a release is tried on a real device, and the first ones come before the Apple
+  family's first release, which waits for notarization. That every release goes there by itself (decision 6) follows once
+  an Apple release has run. `scripts/ipa_sign.py` refuses a profile that is not the bundle's own App Store one. An iPhone executable built unsigned carries
+  no signature, not even the linker's: signing adds one load command and up to 15 zero bytes, which the rule now removes
+  too (measured on this build, Xcode 27.3). The team
+  that signs is `release-signer.json`'s `store_team`, apart from `team`, whose emptiness holds the DMG back. The app
+  declares why it calls the APIs Apple asks a reason for (`Veyq/PrivacyInfo.xcprivacy`) and turns every way on an iPad;
+  App Store Connect is remembered to refuse a build without either. Apple's own checks have seen no build yet.
 - **What the docs site says.** [Verify it yourself](../../site/src/content/docs/security/verify-it-yourself.md) gives how
   an APK's file and its signer are checked. Install the app offers no APK yet: that waits for the first Android release
   and for inbox #1441 (above).

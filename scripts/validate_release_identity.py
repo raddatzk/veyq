@@ -192,7 +192,9 @@ manifests, the image signatures, the predicates and the tag each name it.
      `scripts/apk_sign.py sign` that receives exactly `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
      `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`; `apple-signing` by `dmg-sign` alone, only for a release with a DMG,
      on macOS, in one step running `scripts/dmg_sign.py sign` that receives exactly `APPLE_DEVELOPER_ID_P12_BASE64` and
-     `APPLE_DEVELOPER_ID_P12_PASSWORD`. None uses an action but checkout and the artifact actions, nothing else in any
+     `APPLE_DEVELOPER_ID_P12_PASSWORD`. `testflight.yml` is dispatched only, builds and publishes nothing, and names the
+     environment `app-store` in its job `upload` alone, whose two steps running `scripts/ipa_sign.py` receive exactly their
+     own secrets. None uses an action but checkout and the artifact actions, nothing else in any
      workflow names their secrets, and no step puts a secret on its command line. What a release refuses is
      `scripts/app_release_selftest.py`'s, what the signing refuses `scripts/msix_sign_selftest.py`'s,
      `scripts/apk_sign_selftest.py`'s and `scripts/dmg_sign_selftest.py`'s.
@@ -3316,7 +3318,9 @@ if any(len(v) != 1 for v in app_order) or app_order != sorted(app_order) \
 
 # ORAS: one pin, verified before it runs.
 pins: dict[str, tuple] = {}
-for path, doc in ((CHECKS, checks_doc), (WORKFLOW, publish_doc), (APP_RELEASE_FILE, app_doc)):
+TESTFLIGHT = ROOT / ".github/workflows/testflight.yml"
+store_doc = (yaml.safe_load(TESTFLIGHT.read_text()) or {}) if TESTFLIGHT.is_file() else {}
+for path, doc in ((CHECKS, checks_doc), (WORKFLOW, publish_doc), (APP_RELEASE_FILE, app_doc), (TESTFLIGHT, store_doc)):
     for job_name, job in (doc.get("jobs") or {}).items():
         if not isinstance(job, dict):
             continue
@@ -3384,6 +3388,46 @@ for path in sorted(WORKFLOW.parent.glob("*.y*ml")):
             if re.search(rule["names"], dumped):
                 fail(f"{rel_of(path)}: job `{name}` names {signer}'s secrets outside `{signer}`'s signing step — only "
                      f"that step receives them")
+# TestFlight (ADR 0164 decision 6): started by hand, building and publishing nothing, the App Store's secrets in the two
+# steps of its one job that sign and upload, and nowhere else in any workflow.
+STORE_STEPS = {
+    "scripts/ipa_sign.py sign": {"APP_STORE_P12_BASE64", "APP_STORE_P12_PASSWORD", "APP_STORE_PROFILE_APP_BASE64",
+                                 "APP_STORE_PROFILE_SHARE_BASE64"},
+    "scripts/ipa_sign.py upload": {"APP_STORE_KEY_P8", "APP_STORE_KEY_ID", "APP_STORE_ISSUER_ID"},
+}
+STORE_JOBS = {"check": {"contents": "read", "packages": "read"}, "pull": {"packages": "read"}, "upload": {"contents": "read"}}
+store_jobs = store_doc.get("jobs") or {}
+if set(store_doc.get("on", store_doc.get(True)) or {}) != {"workflow_dispatch"} or store_doc.get("permissions") != {} \
+        or {n: (j or {}).get("permissions") for n, j in store_jobs.items()} != STORE_JOBS:
+    fail(f"{rel_of(TESTFLIGHT)} is not started by `workflow_dispatch` alone with `permissions: {{}}` and exactly the jobs "
+         f"{STORE_JOBS} — it signs what a snapshot holds and writes nothing here")
+if "scripts/testflight.py check" not in run_of(store_doc, "check") or BUILD_RUN.search(
+        "\n".join(run_of(store_doc, job) for job in store_jobs)):
+    fail(f"{rel_of(TESTFLIGHT)} does not take the package `scripts/testflight.py check` decides, or builds one")
+for s in job_steps(store_doc, "check"):
+    if str(s.get("uses") or "").startswith(COSIGN_INSTALLER) and (s.get("with") or {}).get("cosign-release") != signing_cosign:
+        fail(f"{rel_of(TESTFLIGHT)} verifies with cosign {(s.get('with') or {}).get('cosign-release')}, not {signing_cosign}")
+store_secret_steps = [s for s in job_steps(store_doc, "upload") if any(c in str(s.get("run") or "") for c in STORE_STEPS)]
+for command, secrets in STORE_STEPS.items():
+    got = [set(re.findall(r"secrets\.(\w+)", yaml.safe_dump(s.get("env") or {}))) for s in store_secret_steps
+           if command in str(s.get("run") or "")]
+    if got != [secrets]:
+        fail(f"{rel_of(TESTFLIGHT)}: `upload` does not run `{command}` in one step that receives exactly {sorted(secrets)} "
+             f"through its env (it receives {got})")
+for s in job_steps(store_doc, "upload"):
+    if (uses := str(s.get("uses") or "").split("@", 1)[0]) and uses not in SIGNING_ACTIONS:
+        fail(f"{rel_of(TESTFLIGHT)}: `upload` uses `{uses}` — the job that holds the signing key runs no action but "
+             f"{sorted(SIGNING_ACTIONS)}")
+for path in sorted(WORKFLOW.parent.glob("*.y*ml")):
+    doc = store_doc if path == TESTFLIGHT else yaml.safe_load(path.read_text()) or {}
+    for name, job in (doc.get("jobs") or {}).items():
+        here = path == TESTFLIGHT and name == "upload"
+        env_name = (job or {}).get("environment")
+        env_name = env_name.get("name") if isinstance(env_name, dict) else env_name
+        rest = {**(job or {}), "steps": [s for s in (job or {}).get("steps") or [] if not any(s is k for k in store_secret_steps)]}
+        if (env_name == "app-store") != here or re.search(r"APP_STORE_|VEYQ_STORE_|VEYQ_ASC_", yaml.safe_dump(rest)):
+            fail(f"{rel_of(path)}: job `{name}` names the environment `app-store` or its secrets — only "
+                 f"{rel_of(TESTFLIGHT)}'s `upload` runs in it, and only its signing and upload steps receive them")
 # The page a person checks a package by pins the very identity that signs it, and never the server's.
 APP_PAGE = ROOT / "site/src/content/docs/security/verify-it-yourself.md"
 if upstream is not None:

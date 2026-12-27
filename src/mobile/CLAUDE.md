@@ -203,6 +203,8 @@ A Gradle build of its own, run through its own wrapper.
   throwaway certificate (`scripts/dmg_sign.py`, the payload rule) and opens it until it shows its sign-in — through
   LaunchServices: started from a shell, the app stays in the background, opens no window and never leaves `gate
   Starting` (measured 2026-12-17). Its defaults are the `app.veyq` domain whatever `CFFIXED_USER_HOME` says.
+  `ipa [--smoke]` builds the iPhone and iPad app unsigned into `build/apple/ipa/`, which `testflight.yml` signs and uploads
+  (`scripts/ipa_sign.py`). A new use of an API Apple asks a reason for goes into `Veyq/PrivacyInfo.xcprivacy`.
   `generate_plans.py` (a pre-build step of both targets) writes `build/generated/<target>/Plans.swift`: each core `@Plan`
   enum's exhaustive Swift mirror (`HeaderAction.Entry`, read as `action.entry`), its entries and order from the core's
   sources and their Swift names from the framework's `VeyqCore.h`, checked equal or the build stops. A Swift `switch`
