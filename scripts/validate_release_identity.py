@@ -191,8 +191,8 @@ manifests, the image signatures, the predicates and the tag each name it.
      `android-signing` by `apk-sign` alone, only for a release with an APK, on Linux, in one step running
      `scripts/apk_sign.py sign` that receives exactly `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
      `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`; `apple-signing` by `dmg-sign` alone, only for a release with a DMG,
-     on macOS, in one step running `scripts/dmg_sign.py sign` that receives exactly `APPLE_DEVELOPER_ID_P12_BASE64` and
-     `APPLE_DEVELOPER_ID_P12_PASSWORD`. `testflight.yml` is dispatched only, builds and publishes nothing, and names the
+     on macOS, in one step running `scripts/dmg_sign.py sign` that receives exactly `APPLE_DEVELOPER_ID_P12_BASE64`,
+     `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY_P8`, `APPLE_NOTARY_KEY_ID` and `APPLE_NOTARY_ISSUER_ID`. `testflight.yml` is dispatched only, builds and publishes nothing, and names the
      environment `app-store` in its job `upload` alone, whose two steps running `scripts/ipa_sign.py` receive exactly their
      own secrets. None uses an action but checkout and the artifact actions, nothing else in any
      workflow names their secrets, and no step puts a secret on its command line. What a release refuses is
@@ -3168,8 +3168,9 @@ SIGNERS = {
                   "secrets": {"MSIX_PFX_BASE64", "MSIX_PFX_PASSWORD"}, "names": r"MSIX_PFX"},
     "dmg-sign": {"environment": "apple-signing", "if": "needs.check.outputs.dmg == 'true'", "runs-on": "macos-",
                  "why": "codesign signs on macOS", "step": "scripts/dmg_sign.py sign",
-                 "secrets": {"APPLE_DEVELOPER_ID_P12_BASE64", "APPLE_DEVELOPER_ID_P12_PASSWORD"},
-                 "names": r"APPLE_DEVELOPER_ID|VEYQ_APPLE_P12"},
+                 "secrets": {"APPLE_DEVELOPER_ID_P12_BASE64", "APPLE_DEVELOPER_ID_P12_PASSWORD", "APPLE_NOTARY_KEY_P8",
+                             "APPLE_NOTARY_KEY_ID", "APPLE_NOTARY_ISSUER_ID"},
+                 "names": r"APPLE_DEVELOPER_ID|VEYQ_APPLE_P12|APPLE_NOTARY|VEYQ_NOTARY"},
     "apk-sign": {"environment": "android-signing", "if": "needs.check.outputs.apk == 'true'", "runs-on": "ubuntu-",
                  "why": "the Android SDK's build tools sign on Linux", "step": "scripts/apk_sign.py sign",
                  "secrets": {"ANDROID_KEYSTORE_BASE64", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS",

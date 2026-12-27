@@ -367,8 +367,8 @@ that signature lives inside the app's executable, so signing changes it. Checks 
 the release signs the staged app and refuses unless every file but the signatures is byte for byte the tested one's,
 the executable equal to it once its signature is removed, and unless the signer is a Developer ID of the team the
 repository names in `src/mobile/apple/release-signer.json`
-([`scripts/dmg_sign.py`](https://github.com/raddatzk/veyq/blob/main/scripts/dmg_sign.py)); then it packs a new DMG
-around that app. So the DMG's sha256 under `files` is the release's image, not the staged one, and what makes it the
+([`scripts/dmg_sign.py`](https://github.com/raddatzk/veyq/blob/main/scripts/dmg_sign.py)); then it has
+Apple notarize the app, which adds Apple's ticket as one file, and packs a new, notarized DMG around it. So the DMG's sha256 under `files` is the release's image, not the staged one, and what makes it the
 tested app is that rule. That an unsigned build can be signed this way was measured with a self-made certificate standing
 in for a Developer ID; Apple's own certificate, its timestamp and notarization have not signed anything yet. To check a
 downloaded app's signer: `codesign -dv --verbose=4 /Volumes/<the DMG>/veyq.app` names `Developer ID Application: …` and

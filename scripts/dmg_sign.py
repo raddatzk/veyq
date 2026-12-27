@@ -18,8 +18,8 @@ removes; the iPhone's carries none. A universal binary is refused: the app is ar
 measured.
 
 **The signer is pinned in the tree, its key is not.** `src/mobile/apple/release-signer.json` names the Apple team whose
-Developer ID signs a release (`team`, empty until the owner's account exists: **team** refuses then, and so does every
-release of the Apple family). The certificate and its password reach the signing job only as secrets of the GitHub
+Developer ID signs a release (`team`; while it is empty **team** refuses, and so does every release of the Apple
+family). The certificate and its password reach the signing job only as secrets of the GitHub
 environment `apple-signing` (VEYQ_APPLE_P12_BASE64, VEYQ_APPLE_P12_PASSWORD); without them **sign** refuses before it
 touches anything. After signing it refuses unless `codesign` verifies the app strictly, the leaf is a `Developer ID
 Application` certificate and the app's `TeamIdentifier` is the pinned team.
@@ -28,9 +28,13 @@ Application` certificate and the app's `TeamIdentifier` is the pinned team.
 bundle (the embedded `VeyqCore.framework`) then the app with `src/mobile/apple/Veyq/Veyq.entitlements`, each
 with the hardened runtime and a secure timestamp — in a keychain of its own made for this one run and deleted after,
 holds it to the other copy by **compare**, and packs `<out>/<the DMG's name>`: the signed app beside an `Applications`
-link, the image itself signed. Notarization and stapling are the owner's later pass (ADR 0164's Consequences). With
-`--throwaway` the identity is a self-made code-signing certificate, made for the run and trusted nowhere, no timestamp
-and no team check: Checks' smoke start, and the stand-in the measurement used. What that proves and what it does not is
+link, the image itself signed. A release's app is **notarized** before it is packed and the image after: Apple's notary
+service accepts each (`notarytool`, with an App Store Connect API key: VEYQ_NOTARY_KEY_P8, VEYQ_NOTARY_KEY_ID,
+VEYQ_NOTARY_ISSUER_ID), its ticket is stapled, so both open without the network, and Gatekeeper is asked. The app gets a
+ticket of its own because a person drags it out of the image. Stapling adds `Contents/CodeResources` to it, which
+**compare** then allows and nothing else. With
+`--throwaway` the identity is a self-made code-signing certificate, made for the run and trusted nowhere, no timestamp,
+no notarization and no team check: Checks' smoke start, and the stand-in the measurement used. What that proves and what it does not is
 ADR 0164 decision 4's.
 
 `scripts/dmg_sign_selftest.py` drives every refusal of **compare** and **team** on synthetic bundles, on any host.
@@ -59,6 +63,7 @@ SIGNER = repo_layout.MOBILE_APPLE / "release-signer.json"
 ENTITLEMENTS = repo_layout.MOBILE_APPLE / "Veyq" / "Veyq.entitlements"
 APP = "veyq.app"
 PROFILE = "Contents/embedded.provisionprofile"
+TICKET = "Contents/CodeResources"  # what stapling a notarization adds to an app
 SIGNATURE_DIR = "_CodeSignature"
 TEAM = re.compile(r"^[A-Z0-9]{10}$")
 
@@ -304,6 +309,43 @@ def unpack(dmg: pathlib.Path, into: pathlib.Path) -> pathlib.Path:
         subprocess.run(["hdiutil", "detach", "-quiet", str(mount)], capture_output=True)
 
 
+class Notary:
+    """Apple's notary service through `notarytool`, asked with an App Store Connect API key, a file for this run alone."""
+
+    def __init__(self, directory: pathlib.Path):
+        key, key_id, issuer = (os.environ.get(f"VEYQ_NOTARY_{n}", "") for n in ("KEY_P8", "KEY_ID", "ISSUER_ID"))
+        if not key or not key_id or not issuer:
+            raise Refused("no notary key: VEYQ_NOTARY_KEY_P8, VEYQ_NOTARY_KEY_ID and VEYQ_NOTARY_ISSUER_ID are secrets of the "
+                          "environment `apple-signing`, which the owner makes (infra/README.md § Cutting a release)")
+        path = directory / "notary.p8"
+        path.touch(mode=0o600)
+        path.write_text(key.strip() + "\n", encoding="utf-8")
+        self.access = ["--key", str(path), "--key-id", key_id, "--issuer", issuer]
+
+    def _ask(self, *args: str) -> str:
+        done = subprocess.run(["xcrun", "notarytool", *args, *self.access], capture_output=True, text=True)
+        return done.stdout or done.stderr
+
+    def accept(self, file: pathlib.Path) -> None:
+        """Refused unless Apple accepts `file`; a refusal carries the service's own log."""
+        said = self._ask("submit", str(file), "--wait", "--timeout", "30m", "--output-format", "json")
+        try:
+            answer = json.loads(said)
+        except ValueError:
+            answer = {}
+        if answer.get("status") == "Accepted":
+            print(f"dmg sign: Apple notarized {file.name} ({answer.get('id')})", flush=True)
+            return
+        log = self._ask("log", answer["id"]) if answer.get("id") else said
+        raise Refused(f"Apple did not notarize {file.name}: {answer.get('status') or 'no answer'}\n{log.strip()[-3000:]}")
+
+
+def staple(target: pathlib.Path, *gatekeeper: str) -> None:
+    """The notarization's ticket fixed to `target`, so it opens without the network, and Gatekeeper's own word on it."""
+    _run("xcrun", "stapler", "staple", "-q", str(target))
+    _run("spctl", "--assess", *gatekeeper, str(target))
+
+
 def sign(dmg: pathlib.Path, out: pathlib.Path, throwaway: bool) -> pathlib.Path:
     if sys.platform != "darwin":
         raise Refused("signing runs on macOS (codesign, hdiutil)")
@@ -318,25 +360,32 @@ def sign(dmg: pathlib.Path, out: pathlib.Path, throwaway: bool) -> pathlib.Path:
     with tempfile.TemporaryDirectory() as tmp:
         work = pathlib.Path(tmp)
         staged = unpack(dmg, work)
+        notary = None if throwaway else Notary(work)
         signed = work / "signed" / APP
         _run("ditto", str(staged), str(signed))
         keychain = Keychain(work)
         try:
             if throwaway:
                 p12, password = throwaway_p12(work)
-            else:
-                p12 = work / "id.p12"
-                p12.write_bytes(base64.b64decode(blob, validate=True))
-            identity = keychain.take(p12, password)
-            p12.unlink()
+                identity = keychain.take(p12, password)
+            else:  # through a pipe: the certificate's key is never a file here
+                identity = keychain.take(pathlib.Path("/dev/stdin"), password, base64.b64decode(blob, validate=True))
             sign_app(signed, keychain, identity, throwaway)
             machos = compare(staged, signed)
             if pinned is not None:
                 hold_signer(signed, pinned)
+                sent = work / "veyq.zip"
+                _run("ditto", "-c", "-k", "--keepParent", str(signed), str(sent))
+                notary.accept(sent)
+                staple(signed, "--type", "execute")
+                compare(staged, signed, frozenset({PROFILE, TICKET}))
             target = out / dmg.name
             pack(signed, target, dmg.stem)
             _run("codesign", "--force", "--keychain", str(keychain.path), "--sign", identity,
                  "--timestamp=none" if throwaway else "--timestamp", str(target))
+            if notary is not None:
+                notary.accept(target)
+                staple(target, "--type", "open", "--context", "context:primary-signature")
         finally:
             keychain.close()
         version = plistlib.loads((signed / "Contents" / "Info.plist").read_bytes())
