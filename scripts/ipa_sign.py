@@ -31,7 +31,6 @@ from __future__ import annotations  # `X | None` — the repo's scripts run on P
 
 import argparse
 import base64
-import datetime
 import os
 import pathlib
 import plistlib
@@ -65,33 +64,6 @@ def entitlements(bundle_id: str, committed: bytes, team_: str) -> dict:
         raise Refused(f"{bundle_id}'s entitlements hold a build setting nobody filled in")
     return {**asked, "application-identifier": f"{team_}.{bundle_id}", "com.apple.developer.team-identifier": team_,
             "get-task-allow": False, "beta-reports-active": True}
-
-
-def _grants(granted: object, asked: object) -> bool:
-    if isinstance(asked, list):
-        return isinstance(granted, list) and all(any(_grants(g, a) for g in granted) for a in asked)
-    if isinstance(asked, str) and isinstance(granted, str) and granted.endswith("*"):
-        return asked.startswith(granted[:-1])
-    return type(granted) is type(asked) and granted == asked
-
-
-def hold_profile(profile: dict, bundle_id: str, team_: str, signer: bytes, asked: dict, now: datetime.datetime) -> None:
-    """Refused unless `profile` is this bundle's App Store profile, of the team, for `signer`, the certificate that signed."""
-    name = f"the profile `{profile.get('Name')}` for {bundle_id}"
-    if profile.get("TeamIdentifier") != [team_]:
-        raise Refused(f"{name} is of team {profile.get('TeamIdentifier')}, not `{team_}`")
-    granted = profile.get("Entitlements") or {}
-    if granted.get("application-identifier") != f"{team_}.{bundle_id}":
-        raise Refused(f"{name} is made for `{granted.get('application-identifier')}`")
-    if "ProvisionedDevices" in profile or profile.get("ProvisionsAllDevices") or granted.get("get-task-allow"):
-        raise Refused(f"{name} is no App Store profile (it names devices, all devices or a debugger)")
-    if profile.get("ExpirationDate") is None or profile["ExpirationDate"] <= now:
-        raise Refused(f"{name} expired on {profile.get('ExpirationDate')}: make it anew (infra/README.md § Cutting a release)")
-    if signer not in (profile.get("DeveloperCertificates") or []):
-        raise Refused(f"{name} does not name the certificate that signs")
-    missing = sorted(k for k, v in asked.items() if not (k == "get-task-allow" and not v) and not _grants(granted.get(k), v))
-    if missing:
-        raise Refused(f"{name} does not grant {', '.join(missing)}")
 
 
 def unpack(ipa: pathlib.Path, into: pathlib.Path) -> pathlib.Path:
@@ -154,10 +126,8 @@ def sign(ipa: pathlib.Path, out: pathlib.Path, throwaway: bool) -> pathlib.Path:
                 dmg_sign._run("codesign", "--force", "--keychain", str(keychain.path), "--sign", identity,
                               "--timestamp=none", "--generate-entitlement-der", "--entitlements", str(wants), str(target))
                 if not throwaway:  # held once the bundle names its signer: nothing leaves before
-                    dmg_sign._run("codesign", "-d", f"--extract-certificates={work}/signer", str(target))
-                    profile = plistlib.loads(dmg_sign._run("security", "cms", "-D", "-i", str(target / PROFILE), quiet=True).encode())
-                    hold_profile(profile, bundle_id, team_, (work / "signer0").read_bytes(), asked,
-                                 datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None))
+                    dmg_sign.hold_profile(dmg_sign.read_profile(target / PROFILE), bundle_id, team_,
+                                          dmg_sign.leaf_of(target, work), asked, dmg_sign.STORE)
             dmg_sign._run("codesign", "--verify", "--strict", "--deep", "--verbose=2", str(signed))
             machos = dmg_sign.compare(staged, signed, frozenset() if throwaway else PROFILES)
             if not throwaway:

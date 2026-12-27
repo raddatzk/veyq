@@ -21,7 +21,8 @@ measured.
 Developer ID signs a release (`team`; while it is empty **team** refuses, and so does every release of the Apple
 family). The certificate and its password reach the signing job only as secrets of the GitHub
 environment `apple-signing` (VEYQ_APPLE_P12_BASE64, VEYQ_APPLE_P12_PASSWORD); without them **sign** refuses before it
-touches anything. After signing it refuses unless `codesign` verifies the app strictly, the leaf is a `Developer ID
+touches anything. A release also carries the team's Developer ID provisioning profile (VEYQ_APPLE_PROFILE_BASE64), which
+grants the Keychain group the device trust is kept in; **hold_profile** refuses one that is not this app's. After signing it refuses unless `codesign` verifies the app strictly, the leaf is a `Developer ID
 Application` certificate and the app's `TeamIdentifier` is the pinned team.
 
 **sign** mounts the staged DMG read-only, copies its one `veyq.app` out twice, signs one copy inside out — every nested
@@ -43,6 +44,8 @@ from __future__ import annotations  # `X | None` — the repo's scripts run on P
 
 import argparse
 import base64
+import dataclasses
+import datetime
 import json
 import os
 import pathlib
@@ -62,6 +65,7 @@ import repo_layout  # noqa: E402 - where the signer's pin and the entitlements l
 SIGNER = repo_layout.MOBILE_APPLE / "release-signer.json"
 ENTITLEMENTS = repo_layout.MOBILE_APPLE / "Veyq" / "Veyq.entitlements"
 APP = "veyq.app"
+BUNDLE_ID = "app.veyq"
 PROFILE = "Contents/embedded.provisionprofile"
 TICKET = "Contents/CodeResources"  # what stapling a notarization adds to an app
 SIGNATURE_DIR = "_CodeSignature"
@@ -189,6 +193,69 @@ def team(path: pathlib.Path = SIGNER) -> str:
     return value
 
 
+# ---- the provisioning profile ------------------------------------------------------------------------------------
+
+@dataclasses.dataclass(frozen=True)
+class Kind:
+    """What a profile is made for: a store's names no device, a Developer ID's names every Mac."""
+    name: str
+    id_key: str  # the entitlement that names the app: the Mac's has Apple's prefix
+    all_devices: bool
+
+
+STORE = Kind("App Store", "application-identifier", False)
+DEVELOPER_ID = Kind("Developer ID", "com.apple.application-identifier", True)
+KEYCHAIN_GROUP = "app.veyq.shared"  # the group iOS shares with its extension, so both say one name
+
+
+def team_entitlements(team_: str) -> dict:
+    """What a release of the Mac app is signed with: the committed entitlements, and those the team's profile grants. The
+    Keychain gives an app without them nothing, so it forgets the device at every start (ADR 0164's Consequences)."""
+    return {**plistlib.loads(ENTITLEMENTS.read_bytes()), DEVELOPER_ID.id_key: f"{team_}.{BUNDLE_ID}",
+            "com.apple.developer.team-identifier": team_, "keychain-access-groups": [f"{team_}.{KEYCHAIN_GROUP}"]}
+
+
+def _grants(granted: object, asked: object) -> bool:
+    if isinstance(asked, list):
+        return isinstance(granted, list) and all(any(_grants(g, a) for g in granted) for a in asked)
+    if isinstance(asked, str) and isinstance(granted, str) and granted.endswith("*"):
+        return asked.startswith(granted[:-1])
+    return type(granted) is type(asked) and granted == asked
+
+
+def hold_profile(profile: dict, bundle_id: str, team_: str, signer: bytes, asked: dict, kind: Kind,
+                 now: datetime.datetime | None = None) -> None:
+    """Refused unless `profile` is this bundle's profile of `kind`, of the team, for `signer`, the certificate that signed.
+    An entitlement under `com.apple.security.` is the app's own to claim, but for the app groups; no profile lists it."""
+    now = now or datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
+    name = f"the profile `{profile.get('Name')}` for {bundle_id}"
+    if profile.get("TeamIdentifier") != [team_]:
+        raise Refused(f"{name} is of team {profile.get('TeamIdentifier')}, not `{team_}`")
+    granted = profile.get("Entitlements") or {}
+    if granted.get(kind.id_key) != f"{team_}.{bundle_id}":
+        raise Refused(f"{name} is made for `{granted.get(kind.id_key)}`")
+    if "ProvisionedDevices" in profile or bool(profile.get("ProvisionsAllDevices")) != kind.all_devices or granted.get("get-task-allow"):
+        raise Refused(f"{name} is no {kind.name} profile")
+    if profile.get("ExpirationDate") is None or profile["ExpirationDate"] <= now:
+        raise Refused(f"{name} expired on {profile.get('ExpirationDate')}: make it anew (infra/README.md § Cutting a release)")
+    if signer not in (profile.get("DeveloperCertificates") or []):
+        raise Refused(f"{name} does not name the certificate that signs")
+    missing = sorted(k for k, v in asked.items() if not (k == "get-task-allow" and not v) and not _grants(granted.get(k), v)
+                     and (not k.startswith("com.apple.security.") or k == "com.apple.security.application-groups"))
+    if missing:
+        raise Refused(f"{name} does not grant {', '.join(missing)}")
+
+
+def read_profile(path: pathlib.Path) -> dict:
+    return plistlib.loads(_run("security", "cms", "-D", "-i", str(path), quiet=True).encode())
+
+
+def leaf_of(bundle: pathlib.Path, work: pathlib.Path) -> bytes:
+    """The certificate that signed `bundle`."""
+    _run("codesign", "-d", f"--extract-certificates={work}/signer", str(bundle))
+    return (work / "signer0").read_bytes()
+
+
 # ---- signing (macOS) -------------------------------------------------------------------------------------------------
 
 def _run(*args: str, quiet: bool = False, piped: bytes | None = None) -> str:
@@ -256,12 +323,12 @@ def nested_bundles(app: pathlib.Path) -> list[pathlib.Path]:
     return sorted(found, key=lambda p: len(p.parts), reverse=True)
 
 
-def sign_app(app: pathlib.Path, keychain: Keychain, identity: str, throwaway: bool) -> None:
+def sign_app(app: pathlib.Path, keychain: Keychain, identity: str, throwaway: bool, entitlements: pathlib.Path) -> None:
     common = ["codesign", "--force", "--keychain", str(keychain.path), "--sign", identity, "--options", "runtime",
               "--timestamp=none" if throwaway else "--timestamp"]
     for bundle in nested_bundles(app):
         _run(*common, str(bundle))
-    _run(*common, "--entitlements", str(ENTITLEMENTS), str(app))
+    _run(*common, "--entitlements", str(entitlements), str(app))
     _run("codesign", "--verify", "--strict", "--deep", "--verbose=2", str(app))
 
 
@@ -354,9 +421,10 @@ def sign(dmg: pathlib.Path, out: pathlib.Path, throwaway: bool) -> pathlib.Path:
     pinned = None if throwaway else team()
     if not throwaway:
         blob, password = os.environ.get("VEYQ_APPLE_P12_BASE64", ""), os.environ.get("VEYQ_APPLE_P12_PASSWORD", "")
-        if not blob or not password:
-            raise Refused("no Developer ID certificate: VEYQ_APPLE_P12_BASE64 and VEYQ_APPLE_P12_PASSWORD are secrets of "
-                          "the environment `apple-signing`, which the owner makes (infra/README.md § Cutting a release)")
+        profile = os.environ.get("VEYQ_APPLE_PROFILE_BASE64", "")
+        if not blob or not password or not profile:
+            raise Refused("no Developer ID: VEYQ_APPLE_P12_BASE64, VEYQ_APPLE_P12_PASSWORD and VEYQ_APPLE_PROFILE_BASE64 are "
+                          "secrets of the environment `apple-signing`, which the owner makes (infra/README.md § Cutting a release)")
     with tempfile.TemporaryDirectory() as tmp:
         work = pathlib.Path(tmp)
         staged = unpack(dmg, work)
@@ -370,10 +438,17 @@ def sign(dmg: pathlib.Path, out: pathlib.Path, throwaway: bool) -> pathlib.Path:
                 identity = keychain.take(p12, password)
             else:  # through a pipe: the certificate's key is never a file here
                 identity = keychain.take(pathlib.Path("/dev/stdin"), password, base64.b64decode(blob, validate=True))
-            sign_app(signed, keychain, identity, throwaway)
+            entitlements = ENTITLEMENTS
+            if not throwaway:
+                asked = team_entitlements(pinned)
+                entitlements = work / "entitlements.plist"
+                entitlements.write_bytes(plistlib.dumps(asked))
+                (signed / PROFILE).write_bytes(base64.b64decode(profile, validate=True))
+            sign_app(signed, keychain, identity, throwaway, entitlements)
             machos = compare(staged, signed)
             if pinned is not None:
                 hold_signer(signed, pinned)
+                hold_profile(read_profile(signed / PROFILE), BUNDLE_ID, pinned, leaf_of(signed, work), asked, DEVELOPER_ID)
                 sent = work / "veyq.zip"
                 _run("ditto", "-c", "-k", "--keepParent", str(signed), str(sent))
                 notary.accept(sent)

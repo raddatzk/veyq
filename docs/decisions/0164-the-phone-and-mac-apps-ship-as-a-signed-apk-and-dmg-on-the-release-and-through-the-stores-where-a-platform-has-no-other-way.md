@@ -9,7 +9,7 @@
   `dmg-sign` in `apple-signing` and notarized, never run: the environment is the owner's;
   for iPhone and iPad the app built unsigned in Checks and staged, signed and handed to TestFlight by `testflight.yml` in
   `app-store`, never run; not built:
-  the Mac's provisioning profile, nothing for Apple TV, Google Play's job and
+  nothing for Apple TV, Google Play's job and
   environment (decisions 5 and 6), decision 8)
 - Date: 2026-12-16
 - Model: [native-apps](../crosscutting/native-apps.md)
@@ -90,7 +90,7 @@ the signer pinned in the tree. What differs:
    - The APK and the DMG are listed in their family's signed manifest and get a `cosign sign-blob` bundle.
 
 5. **Each key in a GitHub environment only its own job names:** `android-signing` (the release key), `play-store` (the
-   upload key and a service account), `apple-signing` (the Developer ID certificate and the notary's API key) and `app-store` (the Apple
+   upload key and a service account), `apple-signing` (the Developer ID certificate, its provisioning profile and the notary's API key) and `app-store` (the Apple
    Distribution certificate, the App Store profiles and an App Store Connect API key), each open to `main` and `release/*`
    alone, `app-store` to `main` only (decision 3). **The Android release key is also kept offline in two places:** lost, no installed APK
    can ever be updated again, and the package cannot be registered with Google.
@@ -147,11 +147,12 @@ the signer pinned in the tree. What differs:
   Play, Google signs them. Neither is the instance's operator, so [ADR 0026](0026-client-trust-tiers.md)'s tier stands,
   but a person trusts the store as well. *Known limitations* names it with the first listing. Who wants no store on an
   iPhone builds the app with their own Apple account, or uses the web client.
-- **The Mac app can enrol the device trust only once a team signs it**: the ad-hoc build never does (native-apps
-  § Platforms), so its first Developer ID build is also the first pass of that. The Keychain's access group needs the
-  team's entitlements and a Developer ID provisioning profile in the app (`Contents/embedded.provisionprofile`), which
-  decision 4's rule already allows; the release signs with `Veyq/Veyq.entitlements` (the camera, under the hardened
-  runtime) until they are added.
+- **The Mac app keeps the device trust only in a team's build**: the ad-hoc build never does (native-apps § Platforms),
+  since the Keychain gives an app without an access group nothing. A release is therefore signed with the team's
+  entitlements beside the committed ones — the app's and the team's identifier and the Keychain group `app.veyq.shared` —
+  and carries the Developer ID provisioning profile that grants them (`Contents/embedded.provisionprofile`; built
+  2026-12-27). `dmg_sign.py` refuses a profile of another app, team, certificate or kind. The committed file stays without
+  them, because macOS does not start an app that claims them with no profile, which a self-built one has not.
 - **The Mac app is notarized twice** (built 2026-12-27, no real run yet): `dmg-sign` submits the signed app, staples its
   ticket, packs the DMG around it, then submits and staples the DMG, and asks Gatekeeper about each. The app carries a
   ticket of its own because a person drags it out of the image. The ticket is one file, `Contents/CodeResources`, which

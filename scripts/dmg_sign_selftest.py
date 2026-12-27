@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import pathlib
@@ -143,6 +144,29 @@ with tempfile.TemporaryDirectory() as tmp:
         refused(f"the answer {answer}", lambda: notary.accept(t / "veyq.zip"), says)
     notary._ask = lambda *a: '{"id": "1", "status": "Accepted"}'
     notary.accept(t / "veyq.zip")
+
+    # the Mac's profile and the entitlements a release adds
+    asked = ds.team_entitlements("ABCDE12345")
+    if asked != {"com.apple.security.device.camera": True, "com.apple.application-identifier": "ABCDE12345.app.veyq",
+                 "com.apple.developer.team-identifier": "ABCDE12345", "keychain-access-groups": ["ABCDE12345.app.veyq.shared"]}:
+        failures.append(f"a release is signed with {asked}")
+    now = datetime.datetime(2027, 1, 1)
+    good = {"Name": "veyq", "TeamIdentifier": ["ABCDE12345"], "ProvisionsAllDevices": True, "DeveloperCertificates": [b"cert"],
+            "ExpirationDate": datetime.datetime(2028, 1, 1), "Entitlements": {
+                "com.apple.application-identifier": "ABCDE12345.app.veyq", "com.apple.developer.team-identifier": "ABCDE12345",
+                "keychain-access-groups": ["ABCDE12345.*"]}}
+
+    def hold(**changed) -> str:
+        ds.hold_profile({**good, **changed}, ds.BUNDLE_ID, "ABCDE12345", b"cert", asked, ds.DEVELOPER_ID, now)
+        return "held"
+
+    if hold() != "held":
+        failures.append("the good Developer ID profile is refused")
+    refused("a store's profile on the Mac", lambda: hold(ProvisionsAllDevices=False), "is no Developer ID profile")
+    refused("a development profile", lambda: hold(ProvisionedDevices=["a Mac"]), "is no Developer ID profile")
+    refused("another app's profile", lambda: hold(Entitlements={**good["Entitlements"], "com.apple.application-identifier": "ABCDE12345.me.other"}), "is made for")
+    refused("a profile without the Keychain", lambda: hold(Entitlements={k: v for k, v in good["Entitlements"].items() if k != "keychain-access-groups"}), "does not grant keychain-access-groups")
+    refused("a profile for another certificate", lambda: hold(DeveloperCertificates=[b"other"]), "does not name the certificate")
 
     # the team: empty refuses
     for value, says in (("", "names no Apple team"), ("abc", "no Apple Team ID")):
