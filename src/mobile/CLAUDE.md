@@ -1307,7 +1307,8 @@ order is held to the web's `sections.ts` by `PlansAreTheWebsTest`: it changes on
   default, no flag); `CODE_SIGNING_ALLOWED=NO` only proves a compile.
 - The macOS app runs from a build without a team: `xcodebuild -scheme Veyq -destination 'platform=macOS'
   CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_ENTITLEMENTS=` (ad hoc). The same keychain
-  refusal holds there, so every start signs in anew; the `VEYQ_DEV_*` variables `DevLogin.swift` reads, set on the
+  refusal holds there, so every start signs in anew (a release has the team's Keychain group, `dmg_sign.py`'s
+  `team_entitlements`); the `VEYQ_DEV_*` variables `DevLogin.swift` reads, set on the
   binary's own process (`Contents/MacOS/veyq`), sign it in. `xcodegen` writes no `Veyq` scheme (`xcodebuild -list`
   names `VeyqTV` alone, measured 2026-12-07), so a `-scheme Veyq` command needs the scheme Xcode makes when it opens the
   project; `-target Veyq` with `-sdk` builds from the generated project as it is.

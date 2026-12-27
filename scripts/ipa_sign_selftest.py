@@ -47,7 +47,7 @@ def hold(**changed) -> str:
     for key in changed.pop("without", ()):
         del profile["Entitlements"][key]
     profile.update(changed)
-    ipa.hold_profile(profile, "app.veyq", TEAM, CERT, asked["app.veyq"], NOW)
+    ds.hold_profile(profile, "app.veyq", TEAM, CERT, asked["app.veyq"], ds.STORE, NOW)
     return "held"
 
 
@@ -56,9 +56,9 @@ if hold() != "held":
 refused("another team's profile", lambda: hold(TeamIdentifier=["ZZZZZ99999"]), "is of team")
 refused("the extension's profile", lambda: hold(entitlements={"application-identifier": f"{TEAM}.app.veyq.share"}), "is made for")
 refused("a wildcard profile", lambda: hold(entitlements={"application-identifier": f"{TEAM}.*"}), "is made for")
-refused("an ad hoc profile", lambda: hold(ProvisionedDevices=["a phone"]), "no App Store profile")
-refused("an enterprise profile", lambda: hold(ProvisionsAllDevices=True), "no App Store profile")
-refused("a development profile", lambda: hold(entitlements={"get-task-allow": True}), "no App Store profile")
+refused("an ad hoc profile", lambda: hold(ProvisionedDevices=["a phone"]), "is no App Store profile")
+refused("an enterprise profile", lambda: hold(ProvisionsAllDevices=True), "is no App Store profile")
+refused("a development profile", lambda: hold(entitlements={"get-task-allow": True}), "is no App Store profile")
 refused("an expired profile", lambda: hold(ExpirationDate=NOW), "expired")
 refused("a profile for another certificate", lambda: hold(DeveloperCertificates=[b"another"]), "does not name the certificate")
 refused("a profile without the app group", lambda: hold(without=["com.apple.security.application-groups"]), "does not grant com.apple.security.application-groups")
