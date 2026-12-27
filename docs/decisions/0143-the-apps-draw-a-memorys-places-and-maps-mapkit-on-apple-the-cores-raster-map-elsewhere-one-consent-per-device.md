@@ -378,6 +378,7 @@ map on iOS and macOS (2026-11-15) and answered the rest on 2026-11-16 (decisions
 
 Explained for users on the docs site: [Set the location](../../site/src/content/docs/memories/set-the-location.mdx) and
 [Add GPX tracks](../../site/src/content/docs/memories/add-gpx-tracks.mdx) (§ In the app),
-[Is my data safe?](../../site/src/content/docs/privacy/is-my-data-safe.md) (§ Maps, only when you turn them on) and [Use content offline](../../site/src/content/docs/getting-started/use-content-offline.mdx) (a viewed tile kept); for
+[Privacy in the veyq apps](../../site/src/content/docs/privacy/apps.md),
+  [Is my data safe?](../../site/src/content/docs/privacy/is-my-data-safe.md) (§ Maps, only when you turn them on) and [Use content offline](../../site/src/content/docs/getting-started/use-content-offline.mdx) (a viewed tile kept); for
 Server Owners [Capabilities](../../site/src/content/docs/run/capabilities.mdx) (§ External services); for researchers
 the [threat model](../../site/src/content/docs/security/threat-model.md) (the third-party row).

@@ -200,7 +200,7 @@ export default defineConfig({
             {
               label: 'Privacy',
               translations: { de: 'Privatsphäre' },
-              items: ['privacy/is-my-data-safe', 'privacy/quantum-computers-and-your-photos'],
+              items: ['privacy/is-my-data-safe', 'privacy/quantum-computers-and-your-photos', 'privacy/apps'],
             },
             {
               label: 'Help',
