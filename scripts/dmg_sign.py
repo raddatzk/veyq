@@ -186,8 +186,9 @@ def team(path: pathlib.Path = SIGNER) -> str:
 
 # ---- signing (macOS) -------------------------------------------------------------------------------------------------
 
-def _run(*args: str, quiet: bool = False) -> str:
-    done = subprocess.run(list(args), capture_output=True, text=True)
+def _run(*args: str, quiet: bool = False, piped: bytes | None = None) -> str:
+    done = subprocess.run(list(args), capture_output=True, input=piped)
+    done.stdout, done.stderr = done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace")
     if done.returncode != 0:
         raise Refused(f"`{' '.join(args[:3])} …` failed: {(done.stderr or done.stdout).strip()[-600:]}")
     return done.stdout if quiet else done.stdout + done.stderr
@@ -208,8 +209,10 @@ class Keychain:
         self.searched = re.findall(r'"([^"]+)"', _run("security", "list-keychains", "-d", "user", quiet=True))
         _run("security", "list-keychains", "-d", "user", "-s", str(self.path), *self.searched)
 
-    def take(self, p12: pathlib.Path, password: str) -> str:
-        _run("security", "import", str(p12), "-k", str(self.path), "-P", password, "-T", "/usr/bin/codesign", quiet=True)
+    def take(self, p12: pathlib.Path, password: str, piped: bytes | None = None) -> str:
+        """The one identity of the PKCS#12 at `p12`, or of `piped` where `p12` is `/dev/stdin`."""
+        _run("security", "import", str(p12), "-k", str(self.path), "-P", password, "-f", "pkcs12", "-T", "/usr/bin/codesign",
+             quiet=True, piped=piped)
         _run("security", "set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s", "-k", self.password,
              str(self.path), quiet=True)
         found = re.findall(r"^\s*\d+\) ([0-9A-F]{40}) \"([^\"]+)\"", _run("security", "find-identity", "-p", "codesigning",

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import copy
 import datetime
-import hashlib
 import json
 import pathlib
 import struct
@@ -49,7 +48,7 @@ def hold(**changed) -> str:
     for key in changed.pop("without", ()):
         del profile["Entitlements"][key]
     profile.update(changed)
-    ipa.hold_profile(profile, "app.veyq", TEAM, hashlib.sha1(CERT).hexdigest().upper(), asked["app.veyq"], NOW)
+    ipa.hold_profile(profile, "app.veyq", TEAM, CERT, asked["app.veyq"], NOW)
     return "held"
 
 

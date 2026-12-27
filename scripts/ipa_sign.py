@@ -32,7 +32,6 @@ from __future__ import annotations  # `X | None` — the repo's scripts run on P
 import argparse
 import base64
 import datetime
-import hashlib
 import json
 import os
 import pathlib
@@ -84,8 +83,8 @@ def _grants(granted: object, asked: object) -> bool:
     return type(granted) is type(asked) and granted == asked
 
 
-def hold_profile(profile: dict, bundle_id: str, team_: str, signer_sha1: str, asked: dict, now: datetime.datetime) -> None:
-    """Refused unless `profile` is this bundle's App Store profile, of the team, for the certificate that signs."""
+def hold_profile(profile: dict, bundle_id: str, team_: str, signer: bytes, asked: dict, now: datetime.datetime) -> None:
+    """Refused unless `profile` is this bundle's App Store profile, of the team, for `signer`, the certificate that signed."""
     name = f"the profile `{profile.get('Name')}` for {bundle_id}"
     if profile.get("TeamIdentifier") != [team_]:
         raise Refused(f"{name} is of team {profile.get('TeamIdentifier')}, not `{team_}`")
@@ -96,7 +95,7 @@ def hold_profile(profile: dict, bundle_id: str, team_: str, signer_sha1: str, as
         raise Refused(f"{name} is no App Store profile (it names devices, all devices or a debugger)")
     if profile.get("ExpirationDate") is None or profile["ExpirationDate"] <= now:
         raise Refused(f"{name} expired on {profile.get('ExpirationDate')}: make it anew (infra/README.md § Cutting a release)")
-    if signer_sha1.upper() not in {hashlib.sha1(c).hexdigest().upper() for c in profile.get("DeveloperCertificates") or []}:
+    if signer not in (profile.get("DeveloperCertificates") or []):
         raise Refused(f"{name} does not name the certificate that signs")
     missing = sorted(k for k, v in asked.items() if not (k == "get-task-allow" and not v) and not _grants(granted.get(k), v))
     if missing:
@@ -147,11 +146,9 @@ def sign(ipa: pathlib.Path, out: pathlib.Path, throwaway: bool) -> pathlib.Path:
         try:
             if throwaway:
                 p12, password = dmg_sign.throwaway_p12(work)
-            else:
-                p12 = work / "id.p12"
-                p12.write_bytes(base64.b64decode(blob, validate=True))
-            identity = keychain.take(p12, password)
-            p12.unlink()
+                identity = keychain.take(p12, password)
+            else:  # through a pipe: the certificate's key is never a file here
+                identity = keychain.take(pathlib.Path("/dev/stdin"), password, base64.b64decode(blob, validate=True))
             for bundle, (bundle_id, committed, _) in BUNDLES.items():  # the extension, then the app around it
                 target = signed.parent / bundle
                 said = plistlib.loads((target / "Info.plist").read_bytes()).get("CFBundleIdentifier")
@@ -159,16 +156,16 @@ def sign(ipa: pathlib.Path, out: pathlib.Path, throwaway: bool) -> pathlib.Path:
                     raise Refused(f"{bundle} is `{said}`, not {bundle_id}")
                 asked = entitlements(bundle_id, committed.read_bytes(), team_)
                 if not throwaway:
-                    raw = work / "profile"
-                    raw.write_bytes(given[bundle])
-                    profile = plistlib.loads(dmg_sign._run("security", "cms", "-D", "-i", str(raw), quiet=True).encode())
-                    hold_profile(profile, bundle_id, team_, identity, asked,
-                                 datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None))
-                    (target / PROFILE).write_bytes(given[bundle])
+                    (target / PROFILE).write_bytes(given[bundle])  # holds no key; every copy of the app carries it
                 wants = work / "entitlements.plist"
                 wants.write_bytes(plistlib.dumps(asked))
                 dmg_sign._run("codesign", "--force", "--keychain", str(keychain.path), "--sign", identity,
                               "--timestamp=none", "--generate-entitlement-der", "--entitlements", str(wants), str(target))
+                if not throwaway:  # held once the bundle names its signer: nothing leaves before
+                    dmg_sign._run("codesign", "-d", f"--extract-certificates={work}/signer", str(target))
+                    profile = plistlib.loads(dmg_sign._run("security", "cms", "-D", "-i", str(target / PROFILE), quiet=True).encode())
+                    hold_profile(profile, bundle_id, team_, (work / "signer0").read_bytes(), asked,
+                                 datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None))
             dmg_sign._run("codesign", "--verify", "--strict", "--deep", "--verbose=2", str(signed))
             machos = dmg_sign.compare(staged, signed, frozenset() if throwaway else PROFILES)
             if not throwaway:
