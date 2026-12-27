@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""The Mac app's release file (ADR 0164 decisions 1, 3 and 4): its version from the tree and the unsigned DMG Checks builds.
+"""The Apple apps' packages (ADR 0164 decisions 1, 3 and 4): their version from the tree, and the unsigned DMG and IPA
+Checks builds.
 
     python3 src/mobile/apple/run.py version-config <file>    # the project's version settings (xcodegen's preGenCommand)
     python3 src/mobile/apple/run.py dmg [--smoke]             # build/apple/dmg/veyq-<version>.dmg, unsigned
+    python3 src/mobile/apple/run.py ipa [--smoke]             # build/apple/ipa/veyq-<version>-ios.ipa, unsigned
 
 **version-config** writes the xcconfig `project.yml` names as every configuration's: `MARKETING_VERSION` the Apple
 family's `<major>.<minor>` and `CURRENT_PROJECT_VERSION` its build number, `major × 1 000 000 + minor`
@@ -19,7 +21,11 @@ sign-in, then stops it and takes it out of LaunchServices again. Its defaults ar
 home (cfprefsd ignores the variable, measured 2026-12-17): on a developer's Mac the smoke reads a developer build's
 device id and adds its window's frame there, and its Keychain calls, without the entitlements of a team, reach nothing. The unsigned DMG is what Checks keeps; the signed copy is thrown away.
 
-macOS only. iPhone, iPad and Apple TV have no release file (ADR 0164 decision 1): theirs is the store's step.
+**ipa** builds the iPhone and iPad app the same way (`-sdk iphoneos`, its share extension inside) and packs
+`Payload/veyq.app`: the bytes `testflight.yml` signs and uploads (`scripts/ipa_sign.py`), which no release carries.
+`--smoke` signs a copy with a throwaway certificate, which holds the payload rule; an unprovisioned app starts nowhere.
+
+macOS only. Apple TV has no package yet.
 """
 from __future__ import annotations
 
@@ -38,6 +44,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 import app_family  # noqa: E402 - the one count
 import dmg_sign  # noqa: E402 - the payload rule and the throwaway signature
+import ipa_sign  # noqa: E402 - the same for the iPhone and iPad app
 
 OUT = ROOT / "src" / "mobile" / "build" / "apple"
 # What the app logs once it shows its sign-in (AppModel.gateChanged's `veyq-trust:` line): the smoke's end, as the
@@ -60,16 +67,17 @@ def run(*args: str, cwd: pathlib.Path | None = None, env: dict | None = None) ->
         raise SystemExit(f"run.py: `{' '.join(args[:3])} …` failed")
 
 
-def build() -> pathlib.Path:
-    """The unsigned macOS Release of the app, its Info.plist held to the family's count."""
+def build(sdk: str = "macosx") -> pathlib.Path:
+    """The unsigned Release of the app for `sdk`, its Info.plist held to the family's count."""
     version = app_family.version("apple", ROOT)
     number = str(app_family.build_number(version))
     run("xcodegen", "--quiet", cwd=HERE)
     sym, obj = OUT / "release" / "sym", OUT / "release" / "obj"
-    run("xcodebuild", "-project", "Veyq.xcodeproj", "-target", "Veyq", "-sdk", "macosx", "-configuration", "Release",
+    run("xcodebuild", "-project", "Veyq.xcodeproj", "-target", "Veyq", "-sdk", sdk, "-configuration", "Release",
         "build", "CODE_SIGNING_ALLOWED=NO", "VEYQ_RELEASE_BUILD=YES", f"SYMROOT={sym}", f"OBJROOT={obj}", cwd=HERE)
-    app = sym / "Release" / dmg_sign.APP
-    info = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
+    mac = sdk == "macosx"
+    app = sym / ("Release" if mac else f"Release-{sdk}") / dmg_sign.APP
+    info = plistlib.loads((app / ("Contents/Info.plist" if mac else "Info.plist")).read_bytes())
     said = (info.get("CFBundleShortVersionString"), info.get("CFBundleVersion"))
     if said != (version, number):
         raise SystemExit(f"run.py: the built app says {said}, the tree counts ({version}, {number})")
@@ -115,6 +123,7 @@ def main() -> int:
     sub = parser.add_subparsers(dest="verb", required=True)
     sub.add_parser("version-config").add_argument("file", type=pathlib.Path)
     sub.add_parser("dmg").add_argument("--smoke", action="store_true")
+    sub.add_parser("ipa").add_argument("--smoke", action="store_true")
     args = parser.parse_args()
     try:
         if args.verb == "version-config":
@@ -124,7 +133,15 @@ def main() -> int:
                 args.file.write_text(text, encoding="utf-8")
             return 0
         if sys.platform != "darwin":
-            raise SystemExit("run.py: the DMG is built on macOS")
+            raise SystemExit("run.py: the DMG and the IPA are built on macOS")
+        if args.verb == "ipa":
+            ipa = OUT / "ipa" / f"veyq-{app_family.version('apple', ROOT)}-ios.ipa"
+            ipa_sign.pack(build("iphoneos"), ipa)
+            print(f"run.py: {ipa}", flush=True)
+            if args.smoke:
+                with tempfile.TemporaryDirectory() as tmp:
+                    ipa_sign.sign(ipa, pathlib.Path(tmp), throwaway=True)
+            return 0
         app = build()
         dmg = OUT / "dmg" / f"veyq-{app_family.version('apple', ROOT)}.dmg"
         dmg_sign.pack(app, dmg, dmg.stem)

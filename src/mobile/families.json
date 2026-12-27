@@ -1,5 +1,5 @@
 {
-  "_": "The app families (ADR 0165): what each one's version counts and what its release carries. A family's minor is the number of commits since VERSION changed that touch one of its paths (`shared`, `desktops` where the family says so, its own), counted by scripts/app_family.py, the one reader. `exclude` is never counted: prose, tests and the two specs no app calls. `packages`: per staging platform (checks.yml's `apps-stage`) the file, `{version}` the family's, and its media type; a family without one is not released yet (ADR 0164). `none` names what under src/mobile/ belongs to no family, and why. scripts/validate_app_families.py holds that every path exists and that nothing under src/mobile/ is missing here. A path added or removed moves the count; a release refuses one that fell.",
+  "_": "The app families (ADR 0165): what each one's version counts and what its release carries. A family's minor is the number of commits since VERSION changed that touch one of its paths (`shared`, `desktops` where the family says so, its own), counted by scripts/app_family.py, the one reader. `exclude` is never counted: prose, tests and the two specs no app calls. `packages`: per staging platform (checks.yml's `apps-stage`) the file, `{version}` the family's, and its media type, and `store` where it goes to a store alone and no release carries it (the iPhone and iPad app, scripts/testflight.py); a family without one is not released yet (ADR 0164). `none` names what under src/mobile/ belongs to no family, and why. scripts/validate_app_families.py holds that every path exists and that nothing under src/mobile/ is missing here. A path added or removed moves the count; a release refuses one that fell.",
   "exclude": ["**/*.md", "**/src/*Test/**", "**/*_selftest.py", "contracts/api/instance.openapi.yaml", "contracts/api/operator.openapi.yaml"],
   "shared": [
     "contracts/api",
@@ -28,7 +28,8 @@
       "name": "Apple",
       "paths": ["src/mobile/apple"],
       "packages": {
-        "dmg": {"file": "veyq-{version}.dmg", "media": "application/x-apple-diskimage"}
+        "dmg": {"file": "veyq-{version}.dmg", "media": "application/x-apple-diskimage"},
+        "ios": {"file": "veyq-{version}-ios.ipa", "media": "application/vnd.veyq.ios-app", "store": true}
       }
     },
     "linux": {

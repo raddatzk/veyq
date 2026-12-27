@@ -131,6 +131,8 @@ targets:
         # The web's accent is the app's tint: selection, controls, links (the styleguide's accent role).
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: veyq-accent
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        # An iPad app that shares the screen turns every way, or App Store Connect refuses it.
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         # The usage descriptions are the catalog's (words.json's `apple_infoplist` keys), through the config file above:
         # NSPhotoLibraryAddUsageDescription, a receipt's picture saved to Photos from the share sheet ("Save Image"),
@@ -249,6 +251,7 @@ targets:
       # privacy notice's QR code, read on another device
       - path: Veyq/Core/ReportBox.swift
       - path: Veyq/Core/QrMatrixView.swift
+      - path: Veyq/PrivacyInfo.xcprivacy
       - path: Veyq/Assets.xcassets
       - path: build/generated/tv/Plans.swift
         optional: true

@@ -113,15 +113,17 @@ def newer(family: str, candidate: str, tags: list[str]) -> None:
                           f"since, or a path moved or left {FILE} and took its commits out of the count")
 
 
-def packages(family: str, root: pathlib.Path = ROOT, commit: str = "HEAD") -> dict[str, tuple[str, str]]:
-    """Per staging platform, the file's name at this version and its media type."""
+def packages(family: str, root: pathlib.Path = ROOT, commit: str = "HEAD", store: bool | None = None) -> dict[str, tuple[str, str]]:
+    """Per staging platform, the file's name at this version and its media type: every package, only those a store alone
+    gets (`store=True`), or only those a release carries (`store=False`)."""
     entry = families(root, commit)["families"].get(family)
     if entry is None:
         raise FamilyError(f"`{family}` is no app family of {FILE}")
-    if not entry["packages"]:
+    wanted = {k: p for k, p in entry["packages"].items() if store is None or bool(p.get("store")) == store}
+    if not wanted:
         return {}
     v = version(family, root, commit)
-    return {platform: (p["file"].replace("{version}", v), p["media"]) for platform, p in entry["packages"].items()}
+    return {platform: (p["file"].replace("{version}", v), p["media"]) for platform, p in wanted.items()}
 
 
 # One constant per line and language; the values hold nothing a string literal would have to escape (checked below).
