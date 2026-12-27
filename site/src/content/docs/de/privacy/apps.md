@@ -7,7 +7,7 @@ sources:
   - docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md
 ---
 
-Stand: [Datum]
+Stand: 27. Dezember 2026
 
 Diese Erklärung gilt für die veyq-Apps auf iPhone, iPad, Mac, Apple TV, Android, Linux und Windows.
 
@@ -18,9 +18,8 @@ nichts. In der App stecken keine Werbung, kein Tracking und keine Nutzungsstatis
 
 **Für die App** ist verantwortlich:
 
-[Name]  
-[Anschrift]  
-E-Mail: [Adresse]
+Kevin Raddatz  
+E-Mail: veyq@raddatz.me
 
 **Für deinen Server** ist verantwortlich, wer ihn betreibt. Das ist meist jemand anderes: deine Familie, dein Verein
 oder du selbst. Dein Konto und alles, was du in veyq aufbewahrst, liegt dort und nicht bei mir. Was dieser Server
@@ -88,19 +87,20 @@ Lädst du die App aus einem Store, verarbeitet dessen Anbieter deine Daten in ei
 [Apple](https://www.apple.com/legal/privacy/) oder [Google](https://policies.google.com/privacy). Hast du in deinem
 Gerät erlaubt, dass Absturzberichte an App-Anbieter gehen, bekomme ich diese Berichte. Sie enthalten technische
 Angaben wie Gerätemodell, Systemversion und die Stelle im Programm, aber nicht deinen Namen. Ich nutze sie nur, um
-Fehler zu beheben.
+Fehler zu beheben. Auf Apple-Geräten widerrufst du die Zustimmung unter **Einstellungen → Datenschutz & Sicherheit →
+Analyse & Verbesserungen**.
 
 Testest du die App über TestFlight, bekomme ich zusätzlich deinen Namen und deine E-Mail-Adresse, wenn ich dich damit
 eingeladen habe, außerdem, wie oft du die App startest, und die Rückmeldungen, die du abschickst.
 
 Rechtsgrundlage ist das berechtigte Interesse an einer App, die funktioniert (Art. 6 Abs. 1 lit. f DSGVO), beim Testen
-deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). [Speicherdauer festlegen, zum Beispiel: Berichte lösche ich, sobald
-der Fehler behoben ist, spätestens nach 90 Tagen.]
+deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Was ich davon selbst
+speichere, lösche ich, sobald der Fehler behoben ist, spätestens nach 90 Tagen.
 
 ## Wenn du mir schreibst
 
 Dann verarbeite ich deine Nachricht und deine Adresse, um dir zu antworten (Art. 6 Abs. 1 lit. f DSGVO).
-[Speicherdauer festlegen, zum Beispiel: Ich lösche sie, wenn die Sache erledigt ist, spätestens nach einem Jahr.]
+Ich lösche beides, wenn die Sache erledigt ist, spätestens nach einem Jahr.
 
 ## Dein Konto löschen
 
@@ -117,8 +117,7 @@ Zugriff. Geht es um die App, schreib mir.
 **Widerspruch:** Wo sich diese Erklärung auf ein berechtigtes Interesse beruft (Art. 6 Abs. 1 lit. f DSGVO), kannst du
 aus Gründen, die sich aus deiner besonderen Situation ergeben, jederzeit widersprechen (Art. 21 DSGVO).
 
-Du kannst dich auch bei einer Datenschutzaufsicht beschweren, zum Beispiel an deinem Wohnort. Für mich zuständig ist
-[Aufsichtsbehörde].
+Du kannst dich auch bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei der an deinem Wohnort.
 
 ## Änderungen
 

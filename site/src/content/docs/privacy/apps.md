@@ -7,7 +7,7 @@ sources:
   - docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md
 ---
 
-Last updated: [date]
+Last updated: 27 December 2026
 
 This policy covers the veyq apps on iPhone, iPad, Mac, Apple TV, Android, Linux and Windows.
 
@@ -18,9 +18,8 @@ ads, no tracking and no usage statistics in the app.
 
 **For the app:**
 
-[Name]  
-[Address]  
-Email: [address]
+Kevin Raddatz  
+Email: veyq@raddatz.me
 
 **For your server,** whoever runs it is responsible. That is usually someone else: your family, your club or you
 yourself. Your account and everything you keep in veyq is there, not with me. What that server processes, why and for
@@ -86,19 +85,20 @@ The app also works if you decline any of these, only the feature in question doe
 If you get the app from a store, its provider processes your data under its own responsibility:
 [Apple](https://www.apple.com/legal/privacy/) or [Google](https://policies.google.com/privacy). If you allowed your
 device to share crash reports with app providers, I receive those reports. They contain technical details such as the
-device model, the system version and the place in the program, but not your name. I use them only to fix errors.
+device model, the system version and the place in the program, but not your name. I use them only to
+fix errors. On Apple devices you withdraw that consent under **Settings → Privacy & Security → Analytics &
+Improvements**.
 
 If you test the app through TestFlight, I also receive your name and email address if I invited you with them, how
 often you start the app, and the feedback you send.
 
 The legal basis is the legitimate interest in an app that works (Art. 6(1)(f) GDPR), and for testing your consent
-(Art. 6(1)(a) GDPR). [Set how long, for example: I delete reports once the error is fixed, after 90 days at the
-latest.]
+(Art. 6(1)(a) GDPR). What I keep of it
+myself I delete once the error is fixed, after 90 days at the latest.
 
 ## If you write to me
 
-I then process your message and your address to answer you (Art. 6(1)(f) GDPR). [Set how long, for example: I delete
-them once the matter is settled, after a year at the latest.]
+I then process your message and your address to answer you (Art. 6(1)(f) GDPR). I delete both once the matter is settled, after a year at the latest.
 
 ## Deleting your account
 
@@ -114,8 +114,7 @@ your server, because I have no access to it. For the app, write to me.
 **Objection:** where this policy relies on a legitimate interest (Art. 6(1)(f) GDPR), you can object at any time on
 grounds relating to your particular situation (Art. 21 GDPR).
 
-You can also complain to a data protection authority, for example where you live. The one responsible for me is
-[authority].
+You can also complain to a data protection authority, for example the one where you live.
 
 ## Changes
 
