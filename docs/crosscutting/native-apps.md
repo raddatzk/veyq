@@ -90,7 +90,7 @@ libadwaita in Rust, Windows WinUI 3 in C#, both over the core as a Kotlin/Native
 Linux app and the Windows app), and the bridge's channels for shown bytes, a blob's ranges and files by path ([ADR 0137](../decisions/0137-the-bridge-carries-shown-bytes-beside-the-json-ranges-through-a-reader-and-files-by-path.md)),
 proved by the members' pictures and a Pot's download on both. On Windows that core is x64 only: Kotlin/Native has no Windows ARM64 target.
 The desktop apps' packages, a preview, are described to a person on the docs site's
-[Install the app](../../site/src/content/docs/getting-started/install-the-app.mdx). The TV form is described on [Use veyq on a TV](../../site/src/content/docs/getting-started/use-veyq-on-a-tv.mdx).
+[Install the app](../../site/src/content/docs/getting-started/install-the-app.mdx). What the apps keep, ask and send is their privacy policy, [Privacy in the veyq apps](../../site/src/content/docs/privacy/apps.md): a new outside service, permission or store on the device changes it. The TV form is described on [Use veyq on a TV](../../site/src/content/docs/getting-started/use-veyq-on-a-tv.mdx).
 
 ## Built, by area
 

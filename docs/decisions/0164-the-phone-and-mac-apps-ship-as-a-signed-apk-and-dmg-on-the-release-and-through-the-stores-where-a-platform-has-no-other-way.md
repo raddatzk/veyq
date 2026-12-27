@@ -122,7 +122,7 @@ the signer pinned in the tree. What differs:
    - **Android's media permissions** (`READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`) need Google's approval. The reason is real:
      the system picker strips a photo's place and name. If Google refuses, the Play build alone uses the picker and the
      app says what is lost.
-   - **A privacy policy** at a public address, covering the app (the site's, with inbox #942).
+   - **A privacy policy** at a public address, covering the app: [Privacy in the veyq apps](../../site/src/content/docs/privacy/apps.md).
 
 ## Consequences
 
