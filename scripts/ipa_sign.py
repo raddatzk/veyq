@@ -11,7 +11,7 @@ and its share extension's), signs that copy inside out with the project's Apple 
 the other by `dmg_sign.compare` — signatures and the two profiles added, no other byte changed — and packs it anew. The
 rules of the keychain and of the payload are `dmg_sign.py`'s.
 
-The signer is the team `store_team` of `src/mobile/apple/release-signer.json`. **A profile** is refused unless it is an
+The signer is the team of `src/mobile/apple/release-signer.json`. **A profile** is refused unless it is an
 App Store one (no device list, not for every device, no debugger), of that team, for exactly the bundle it goes into,
 not expired, made with the certificate that signs, and grants every entitlement the bundle asks for. The entitlements are
 the committed ones (`Veyq-iOS.entitlements`, `VeyqShare.entitlements`) with the team filled in, and the four a store
@@ -32,7 +32,6 @@ from __future__ import annotations  # `X | None` — the repo's scripts run on P
 import argparse
 import base64
 import datetime
-import json
 import os
 import pathlib
 import plistlib
@@ -57,13 +56,6 @@ BUNDLES = {
     APP: ("app.veyq", repo_layout.MOBILE_APPLE / "Veyq" / "Veyq-iOS.entitlements", "VEYQ_STORE_PROFILE_APP_BASE64"),
 }
 PROFILES = frozenset(f"{bundle[len(APP) + 1:]}/{PROFILE}".lstrip("/") for bundle in BUNDLES)
-
-
-def team(path: pathlib.Path = dmg_sign.SIGNER) -> str:
-    value = json.loads(path.read_text(encoding="utf-8")).get("store_team", "")
-    if not dmg_sign.TEAM.match(value):
-        raise Refused(f"{path.name}'s store_team `{value}` is no Apple Team ID (ten capitals and digits)")
-    return value
 
 
 def entitlements(bundle_id: str, committed: bytes, team_: str) -> dict:
@@ -133,7 +125,7 @@ def sign(ipa: pathlib.Path, out: pathlib.Path, throwaway: bool) -> pathlib.Path:
         raise Refused("signing runs on macOS (codesign, security)")
     if not NAME.fullmatch(ipa.name):
         raise Refused(f"`{ipa.name}` is not a staged `veyq-<major>.<minor>-ios.ipa`")
-    team_ = "THROWAWAY0" if throwaway else team()
+    team_ = "THROWAWAY0" if throwaway else dmg_sign.team()
     given = {} if throwaway else {b: base64.b64decode(_secret(secret), validate=True) for b, (_, _, secret) in BUNDLES.items()}
     blob, password = ("", "") if throwaway else (_secret("VEYQ_STORE_P12_BASE64"), _secret("VEYQ_STORE_P12_PASSWORD"))
     with tempfile.TemporaryDirectory() as tmp:

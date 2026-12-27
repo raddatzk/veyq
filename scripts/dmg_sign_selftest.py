@@ -124,7 +124,27 @@ with tempfile.TemporaryDirectory() as tmp:
     struct.pack_into("<I", torn, 32 + 72 + 12, len(RELEASE) - 1)  # datasize one short: the signature no longer ends it
     refused("a signature that does not end the file", lambda: ds.unsigned_image(bytes(torn), "torn"), "does not end")
 
-    # the team: empty is the state until the owner's account exists, and refuses
+    # notarization: what stapling adds is allowed only after it, and only Apple's acceptance passes
+    staged, made = pair("stapled")
+    (made / ds.TICKET).write_bytes(b"ticket")
+    refused("a ticket before the notarization", lambda: ds.compare(staged, made), "signing added")
+    if ds.compare(staged, made, frozenset({ds.PROFILE, ds.TICKET})) != 2:
+        failures.append("the stapled app is refused")
+    for name in ("KEY_P8", "KEY_ID", "ISSUER_ID"):
+        os.environ.pop(f"VEYQ_NOTARY_{name}", None)
+    refused("no notary key", lambda: ds.Notary(t), "no notary key")
+    os.environ.update(VEYQ_NOTARY_KEY_P8="key", VEYQ_NOTARY_KEY_ID="ID", VEYQ_NOTARY_ISSUER_ID="issuer")
+    notary = ds.Notary(t)
+    if (t / "notary.p8").stat().st_mode & 0o077:
+        failures.append("the notary key's file is readable by others")
+    for answer, says in (('{"id": "1", "status": "Invalid"}', "Invalid\nApple's log"), ('{"id": "1", "status": "In Progress"}', "In Progress"),
+                         ("Error: HTTP status code: 401", "no answer\nError: HTTP status code: 401")):
+        notary._ask = lambda verb, *a, answer=answer: answer if verb == "submit" else "Apple's log"
+        refused(f"the answer {answer}", lambda: notary.accept(t / "veyq.zip"), says)
+    notary._ask = lambda *a: '{"id": "1", "status": "Accepted"}'
+    notary.accept(t / "veyq.zip")
+
+    # the team: empty refuses
     for value, says in (("", "names no Apple team"), ("abc", "no Apple Team ID")):
         pin = t / f"signer-{len(value)}.json"
         pin.write_text(json.dumps({"team": value}), encoding="utf-8")

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import copy
 import datetime
-import json
 import pathlib
 import struct
 import sys
@@ -99,11 +98,8 @@ with tempfile.TemporaryDirectory() as tmp:
     for what, forged in (("changed code", macho(b"d" * 24, b"signature")), ("bytes in the filling", macho(b"c" * 24, b"signature", b"evil" * 2))):
         (signed / "veyq").write_bytes(forged)
         refused(what, lambda: ds.compare(staged, signed, ipa.PROFILES), "differs beyond its signature")
-    pin = pathlib.Path(tmp) / "signer.json"
-    pin.write_text(json.dumps({"team": TEAM}))
-    refused("no store team", lambda: ipa.team(pin), "no Apple Team ID")
-if ipa.team() == "" or not ipa.NAME.fullmatch("veyq-1.31-ios.ipa") or ipa.NAME.fullmatch("veyq-1.31.ipa"):
-    failures.append("the committed store team or the package's name does not read")
+if not ipa.NAME.fullmatch("veyq-1.31-ios.ipa") or ipa.NAME.fullmatch("veyq-1.31.ipa"):
+    failures.append("the package's name does not read")
 
 if failures:
     print("IPA SIGN SELF-TEST FAILED:", *failures, sep="\n  - ")

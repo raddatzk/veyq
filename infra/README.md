@@ -368,32 +368,25 @@ gh workflow run publish.yml --ref main               # the tip's snapshot now, a
 - **The Mac app's Developer ID signer** (built, never run: [ADR 0164](../docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md)
   decisions 4 and 5). `app-release.yml`'s `dmg-sign` job signs the app inside the staged DMG on macOS with **the
   project's Developer ID Application certificate**, and refuses unless every file but the signatures is unchanged and
-  the signer is a Developer ID of the team written in `src/mobile/apple/release-signer.json` (`scripts/dmg_sign.py`).
-  That file names no team until the owner's Apple account exists, so until then an Apple release is refused at `check`,
-  by name, before it writes anything. **Setting it up — the owner's, once, before the first Apple release:**
-  1. Join the Apple Developer Program as a person (ADR 0164's Consequences). Only the account holder can make the
-     certificate.
-  2. Make a **Developer ID Application** certificate (Xcode → Settings → Accounts → the team → Manage Certificates → +,
-     or developer.apple.com → Certificates) and export it with its private key from Keychain Access as a `.p12` with a
-     password.
-  3. Write the team's Team ID (ten characters, developer.apple.com → Membership details) into
-     `src/mobile/apple/release-signer.json` as `team`, and commit it (`python3 scripts/dmg_sign.py team` prints it).
-     That pin is what lets an Apple release through: decision 1 promises a notarized DMG, so it waits for notarization
-     (below) unless the owner decides to release one without it.
-  4. Create the environment: GitHub → Settings → Environments → **New environment** `apple-signing`; under *Deployment
-     branches and tags*, **Selected branches**: `main` and `release/*`; a required reviewer if each signing should wait
-     for one.
-  5. Its two secrets (environment secrets, never repository ones): `APPLE_DEVELOPER_ID_P12_BASE64` — `base64 -i
-     <file>.p12` — and `APPLE_DEVELOPER_ID_P12_PASSWORD`. Then delete the `.p12`, or keep it offline.
+  the signer is a Developer ID of the team in `src/mobile/apple/release-signer.json` (`scripts/dmg_sign.py`). Apple's
+  notary service then accepts the app and the DMG around it, and each carries its ticket, so both open without the
+  network and without a question. **Setting it up — the owner's, once, before the first Apple release:**
+  1. The team's **Developer ID Application** certificate (Xcode → Settings → Accounts → the team → Manage Certificates),
+     exported with its private key from Keychain Access as a `.p12` with a password.
+  2. In App Store Connect → Users and Access → Integrations, a team API key with the role **Developer**; the one TestFlight
+     uses (below) does.
+  3. The environment: GitHub → Settings → Environments → **New environment** `apple-signing`; under *Deployment branches
+     and tags*, **Selected branches**: `main` and `release/*`; a required reviewer if each signing should wait for one.
+  4. Its five secrets (environment secrets, never repository ones): `APPLE_DEVELOPER_ID_P12_BASE64` (`base64 -i
+     <file>.p12`), `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY_P8` (the `.p8` file's text), `APPLE_NOTARY_KEY_ID`
+     and `APPLE_NOTARY_ISSUER_ID`. Then delete the files, or keep them offline.
   The first release signed this way is also the first pass of what the measurement could not prove (ADR 0164 decision
   4): Apple's chain on the runner — if `codesign` finds it incomplete, the `.p12` carries Apple's Developer ID
-  intermediate as well —, the secure timestamp, and the app starting from the DMG on another Mac. **Not built yet:**
-  notarization and stapling (an App Store Connect API key, a third secret of the same environment), and the
-  provisioning profile with the Keychain's access group that the device trust needs (ADR 0164's Consequences); without
-  notarization, macOS asks a person to allow the app once in *Privacy & Security*. **Rotation:** a new certificate of
-  the same team replaces the two secrets; another team is another signer, so `release-signer.json` changes with it, and
-  the Keychain items an installed app keeps belong to the old team's app (remembered from Apple's Keychain access
-  groups, not measured).
+  intermediate as well —, the secure timestamp, Apple's acceptance, and the app starting from the DMG on another Mac.
+  **Not built yet:** the provisioning profile with the Keychain's access group that the device trust needs (ADR 0164's
+  Consequences). **Rotation:** a new certificate of the same team replaces its two secrets, a new API key its three;
+  another team is another signer, so `release-signer.json` changes with it, and the Keychain items an installed app keeps
+  belong to the old team's app (remembered from Apple's Keychain access groups, not measured).
 - **The iPhone and iPad app in TestFlight** (built, never run: [ADR 0164](../docs/decisions/0164-the-phone-and-mac-apps-ship-as-a-signed-apk-and-dmg-on-the-release-and-through-the-stores-where-a-platform-has-no-other-way.md)
   decisions 4 to 6). `testflight.yml` takes the package of `main`'s newest snapshot, signs it (`scripts/ipa_sign.py`) and
   hands it to App Store Connect; it needs no release, and submits nothing to a review:

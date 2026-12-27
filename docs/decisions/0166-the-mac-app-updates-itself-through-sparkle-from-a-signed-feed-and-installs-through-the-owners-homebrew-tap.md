@@ -91,14 +91,14 @@ tap needs one `brew trust`. A self-submitted cask enters `homebrew/cask` only fr
 ## Consequences
 
 - **Notarization comes first.** Without it Gatekeeper refuses Sparkle's update and Homebrew's install alike. So nothing
-  here ships before ADR 0164's notarization and stapling are built.
+  here ships before ADR 0164's notarization has run once (built 2026-12-27).
 - **The privacy notice changes before the first release with Sparkle.** It names the check against `veyq.app` (served by
   GitHub Pages), what a request carries (the address, the app and its version), and the download from GitHub. That is a
   legal duty, and the cheap safe side, the prompt before any check, is decision 2 (inbox #942 holds the rest of the
   notice's app passages).
 - **Owed by the owner:** the EdDSA key (`generate_keys` with a keychain account of its own), its two offline copies, its
   secret in `apple-signing`, and the environment `homebrew-tap` with its token. The team is `MDQY93XVHF`, the sibling apps' (owner
-  2026-12-21); its pin in `src/mobile/apple/release-signer.json` is written with notarization (ADR 0164).
+  2026-12-21); it is pinned in `src/mobile/apple/release-signer.json`.
 - **The Sparkle pin needs an updater** ([ADR 0158](0158-every-pin-has-an-updater-a-self-hosted-renovate-proposes-each-bump-with-what-moves-with-it.md)).
   It is the Apple app's first Swift package, and `project.yml` is no manifest Renovate reads by itself.
 - **The Mac is the first platform with an update channel.** inbox #883 stays open for Linux and Windows. Android's APK

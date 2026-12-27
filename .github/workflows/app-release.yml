@@ -17,8 +17,8 @@ name: App release
 #   pull      packages: read — the planned packages, by digest.
 #   msix-sign contents: read, and the environment `msix-signing`, whose secrets are the MSIX's signer (ADR 0139 decisions
 #             7 and 12) — for Windows alone, so no other family's release touches that environment.
-#   dmg-sign  contents: read, and the environment `apple-signing`, whose secrets are the Developer ID certificate (ADR 0164
-#             decisions 4 and 5) — for Apple alone.
+#   dmg-sign  contents: read, and the environment `apple-signing`, whose secrets are the Developer ID certificate and the
+#             notary's API key (ADR 0164 decisions 4 and 5) — for Apple alone.
 #   apk-sign  contents: read, and the environment `android-signing`, whose secrets are the APK's release key (ADR 0164
 #             decisions 2, 4 and 5) — for Android alone.
 #   sign      packages: write, id-token: write — `<version>-<platform>` on the packages, the release signature, the
@@ -225,14 +225,15 @@ jobs:
   # app inside out with the hardened runtime, a secure timestamp and the committed entitlements, and refuses unless every
   # file but the signatures is the staged one's (each executable equal once its signature is removed), `codesign`
   # verifies it strictly, and the signer is a Developer ID Application certificate of the team pinned in
-  # src/mobile/apple/release-signer.json; then it packs a new DMG around that app and signs the image. Without the pin or
-  # the secrets it refuses, and `check` refused before it for the pin; nothing signs with another team. Notarization and
-  # stapling are not built yet (ADR 0164's Consequences). No registry or OIDC token here.
+  # src/mobile/apple/release-signer.json. Apple notarizes the app and then the new DMG packed around it, with an App Store
+  # Connect API key of the same environment; each gets its ticket stapled and has to pass Gatekeeper. Without the pin or
+  # the secrets it refuses, and `check` refused before it for the pin; nothing signs with another team. No registry or
+  # OIDC token here.
   dmg-sign:
     name: Sign the Mac app with the release's Developer ID
     if: needs.check.outputs.dmg == 'true'
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 75 # two notarizations, each given up after 30 minutes
     needs:
       - check
       - pull
@@ -249,11 +250,14 @@ jobs:
           name: packages
           path: ${{ runner.temp }}/packages
 
-      - name: Sign the Mac app, holding its payload and its signer
+      - name: Sign and notarize the Mac app, holding its payload and its signer
         env:
           VERSION: ${{ needs.check.outputs.version }}
           VEYQ_APPLE_P12_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_P12_BASE64 }}
           VEYQ_APPLE_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          VEYQ_NOTARY_KEY_P8: ${{ secrets.APPLE_NOTARY_KEY_P8 }}
+          VEYQ_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          VEYQ_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
         run: python3 scripts/dmg_sign.py sign --dmg "${RUNNER_TEMP}/packages/veyq-${VERSION}.dmg" --out "${RUNNER_TEMP}/signed"
 
       - name: Keep the signed DMG
