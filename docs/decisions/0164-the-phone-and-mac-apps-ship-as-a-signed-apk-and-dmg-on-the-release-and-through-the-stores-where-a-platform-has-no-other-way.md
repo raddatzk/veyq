@@ -151,7 +151,8 @@ the signer pinned in the tree. What differs:
   since the Keychain gives an app without an access group nothing. A release is therefore signed with the team's
   entitlements beside the committed ones — the app's and the team's identifier and the Keychain group `app.veyq.shared` —
   and carries the Developer ID provisioning profile that grants them (`Contents/embedded.provisionprofile`; built
-  2026-12-27). `dmg_sign.py` refuses a profile of another app, team, certificate or kind. The committed file stays without
+  2026-12-27). Passed that day on the owner's Mac: a copy signed so with the real Developer ID and profile started, and
+  kept its sign-in across a restart. `dmg_sign.py` refuses a profile of another app, team, certificate or kind. The committed file stays without
   them, because macOS does not start an app that claims them with no profile, which a self-built one has not.
 - **The Mac app is notarized twice** (built 2026-12-27, no real run yet): `dmg-sign` submits the signed app, staples its
   ticket, packs the DMG around it, then submits and staples the DMG, and asks Gatekeeper about each. The app carries a
