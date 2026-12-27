@@ -181,7 +181,7 @@ manifests, the image signatures, the predicates and the tag each name it.
      each package `<version>-SNAPSHOT-<platform>` and `sha-<commit>-<platform>` by the digest the Checks run kept and
      signs it by that digest; the weekly retention covers `veyq-apps`. release.yml names no app package. `app-release.yml`
      is dispatched only, with the one choice `family` of the families that have a package, in a concurrency group per
-     family, under `permissions: {}`, its seven jobs holding exactly what they write; it builds nothing, sets no `v…` tag
+     family, under `permissions: {}`, its jobs holding exactly what they write; it builds nothing, sets no `v…` tag
      and never GitHub's latest release, writes the manifest before any name and signs it with every file it lists,
      verifies them under the identity `scripts/app_release.py` states, and publishes last; `site/`'s *Verify it yourself*
      gives that same identity. Every job that runs ORAS installs the one pin (`ORAS_VERSION`, `ORAS_SHA256`) checked
@@ -195,7 +195,8 @@ manifests, the image signatures, the predicates and the tag each name it.
      `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY_P8`, `APPLE_NOTARY_KEY_ID` and `APPLE_NOTARY_ISSUER_ID`. `testflight.yml` is dispatched only, builds and publishes nothing, and names the
      environment `app-store` in its job `upload` alone, whose two steps running `scripts/ipa_sign.py` receive exactly their
      own secrets. None uses an action but checkout and the artifact actions, nothing else in any
-     workflow names their secrets, and no step puts a secret on its command line. What a release refuses is
+     workflow names their secrets, and no step puts a secret on its command line. The job `cask`
+     alone names the environment `homebrew-tap`, after publication, and pushes to that tap and nowhere else. What a release refuses is
      `scripts/app_release_selftest.py`'s, what the signing refuses `scripts/msix_sign_selftest.py`'s,
      `scripts/apk_sign_selftest.py`'s and `scripts/dmg_sign_selftest.py`'s.
   8. **The chart is the snapshot's third artifact** (ADR 0064). The refuse step checks `--image` for every published
@@ -3230,8 +3231,10 @@ APP_RELEASE_JOBS = {
     **{job: {"contents": "read"} for job in SIGNERS},
     "sign": {"contents": "read", "packages": "write", "id-token": "write"},
     "publish": {"contents": "write"},
+    "cask": {"contents": "read"},
     "refused": {"contents": "write"},
 }
+CASK_JOB, CASK_ENVIRONMENT, CASK_SECRET = "cask", "homebrew-tap", "HOMEBREW_TAP_TOKEN"
 if app_release.WORKFLOW != APP_RELEASE_WORKFLOW:
     fail(f"scripts/app_release.py's WORKFLOW is `{app_release.WORKFLOW}`, not `{APP_RELEASE_WORKFLOW}` — the identity it "
          f"states names a file that does not sign")
@@ -3261,13 +3264,13 @@ def app_needs(job: str) -> set[str]:
 
 for job, needed in (("pull", {"check"}), *((signer, {"check", "pull"}) for signer in SIGNERS),
                     ("sign", {"check", "pull", *SIGNERS}), ("publish", {"check", "sign"}),
-                    ("refused", {"check", "pull", *SIGNERS, "sign", "publish"})):
+                    (CASK_JOB, {"check", "publish"}), ("refused", {"check", "pull", *SIGNERS, "sign", "publish"})):
     if app_needs(job) != needed:
         fail(f"{APP_RELEASE_WORKFLOW}: job `{job}` needs {sorted(app_needs(job))}, not {sorted(needed)} — the order is "
              f"check, pull, the packages signed, sign, publish; `refused` reads every one")
 app_refused_if = " ".join(str((app_jobs.get("refused") or {}).get("if") or "").split())
 if "needs.publish.outputs.published != 'true'" not in app_refused_if or any(
-        f"needs.{job}.result == 'failure'" not in app_refused_if for job in APP_RELEASE_JOBS if job != "refused"):
+        f"needs.{job}.result == 'failure'" not in app_refused_if for job in APP_RELEASE_JOBS if job not in ("refused", CASK_JOB)):
     fail(f"{APP_RELEASE_WORKFLOW}: `refused` runs on `{app_refused_if}` — after any job before publication failed, and never "
          f"after it")
 app_text = APP_RELEASE_FILE.read_text() if APP_RELEASE_FILE.is_file() else ""
@@ -3281,7 +3284,8 @@ for job in app_jobs:
         run = str(s.get("run") or "")
         if str(s.get("uses") or "").startswith("docker/build-push-action") or BUILD_RUN.search(run):
             fail(f"{APP_RELEASE_WORKFLOW}: job `{job}`, step `{s.get('name')}` builds — an app release is the tested bytes")
-        if job not in ("publish", "refused") and (RELEASE_WRITE.search(run) or GIT_PUSH.search(run)):
+        if job not in ("publish", "refused") and (
+                RELEASE_WRITE.search(run) or (GIT_PUSH.search(run) and job != CASK_JOB)):
             fail(f"{APP_RELEASE_WORKFLOW}: job `{job}`, step `{s.get('name')}` writes to the repository or a GitHub Release — "
                  f"only `publish` (and `refused`, taking the tag back) does")
         if re.search(r"refs/tags/v|\bmake_latest=(?!false\b)", run):
@@ -3316,6 +3320,22 @@ if any(len(v) != 1 for v in app_order) or app_order != sorted(app_order) \
         or app_at["publish"][0] != len(job_steps(app_doc, "publish")) - 1:
     fail(f"{APP_RELEASE_WORKFLOW}: `publish` does not verify the files under the app release identity, set the tag, attach "
          f"the files and publish with `make_latest=false`, once each, in that order and publication last ({app_at})")
+
+# The cask (ADR 0166 decision 7): after publication and for a DMG alone, into the tap and nothing else; its token in the
+# one step that pushes, and in no other job of any workflow.
+cask_job = app_jobs.get(CASK_JOB) or {}
+cask_if = str(cask_job.get("if") or "")
+cask_pushes = [s for s in job_steps(app_doc, CASK_JOB) if CASK_SECRET in yaml.safe_dump(s)]
+if "needs.publish.outputs.published == 'true'" not in cask_if or "needs.check.outputs.dmg == 'true'" not in cask_if \
+        or cask_job.get("environment") != CASK_ENVIRONMENT or len(cask_pushes) != 1 \
+        or 'cd "${RUNNER_TEMP}/tap"' not in str(cask_pushes[0].get("run")) \
+        or "scripts/homebrew_cask.py" not in run_of(app_doc, CASK_JOB):
+    fail(f"{APP_RELEASE_WORKFLOW}: `{CASK_JOB}` does not write the released Mac app's cask with `scripts/homebrew_cask.py` "
+         f"after publication, in the environment `{CASK_ENVIRONMENT}`, its `{CASK_SECRET}` in the one step that pushes the tap")
+for path in sorted(WORKFLOW.parent.glob("*.y*ml")):
+    for name, job in ((yaml.safe_load(path.read_text()) or {}).get("jobs") or {}).items():
+        if (path, name) != (APP_RELEASE_FILE, CASK_JOB) and re.search(rf"{CASK_SECRET}|\b{CASK_ENVIRONMENT}\b", yaml.safe_dump(job)):
+            fail(f"{rel_of(path)}: job `{name}` names `{CASK_ENVIRONMENT}` or its token — they are `{CASK_JOB}`'s alone")
 
 # ORAS: one pin, verified before it runs.
 pins: dict[str, tuple] = {}
@@ -3374,7 +3394,8 @@ for path in sorted(WORKFLOW.parent.glob("*.y*ml")):
         is_signer = path == APP_RELEASE_FILE and name in SIGNERS
         owner = environments.get(env_name)
         if (is_signer and SIGNERS[name]["environment"] != env_name) or (owner and not (is_signer and owner == name)) or (
-                env_name and not is_signer and path in (APP_RELEASE_FILE, ROOT / RELEASE_WORKFLOW)):
+                env_name and not is_signer and path in (APP_RELEASE_FILE, ROOT / RELEASE_WORKFLOW)
+                and (path, name) != (APP_RELEASE_FILE, CASK_JOB)):
             fail(f"{rel_of(path)}: job `{name}` names the environment `{env_name}` — each signer's environment "
                  f"({', '.join(f'`{e}` of `{j}`' for e, j in environments.items())}) is `{APP_RELEASE_WORKFLOW}`'s "
                  f"signing job's alone, and no other job of a release names one")

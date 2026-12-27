@@ -214,6 +214,10 @@ jobs:
       - name: DMG signing self-test
         run: .venv/bin/python scripts/dmg_sign_selftest.py
 
+      # The Mac app's cask in the owner's Homebrew tap (scripts/homebrew_cask.py, run by app-release.yml's `cask`).
+      - name: Homebrew cask self-test
+        run: .venv/bin/python scripts/homebrew_cask_selftest.py
+
       # What testflight.yml hands to App Store Connect (scripts/testflight.py) and how it signs it (scripts/ipa_sign.py).
       - name: TestFlight self-test
         run: |

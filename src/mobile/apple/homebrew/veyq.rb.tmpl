@@ -1,0 +1,24 @@
+# The veyq app for the Mac. Written by {{HOMEPAGE}}'s release workflow
+# (src/mobile/apple/homebrew/veyq.rb.tmpl there); an edit here is overwritten by the next release.
+cask "veyq" do
+  version "{{VERSION}}"
+  sha256 "{{SHA256}}"
+
+  url "{{HOMEPAGE}}/releases/download/apple-v#{version}/veyq-#{version}.dmg"
+  name "veyq"
+  desc "End-to-end encrypted memories, expenses and files on your own server"
+  homepage "https://veyq.app/"
+
+  depends_on arch: :arm64
+  depends_on macos: :tahoe
+
+  app "veyq.app"
+
+  uninstall quit: "app.veyq"
+
+  zap trash: [
+    "~/Library/Application Support/app.veyq",
+    "~/Library/Preferences/app.veyq.plist",
+    "~/Library/Saved Application State/app.veyq.savedState",
+  ]
+end
