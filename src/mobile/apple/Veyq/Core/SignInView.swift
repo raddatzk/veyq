@@ -103,6 +103,8 @@ struct SignInView: View {
                 Text(adding ? say(.signinAddTitle) : say(.signinTitle)).font(.title2.bold()).foregroundStyle(Role.text)
             }
             .listRowBackground(Color.clear)
+            // the page's head, not a list's rows: no separator between the brand, the title and the account
+            .listRowSeparator(.hidden)
             if let tray { SignedOutUploadsSection(tray: tray) }
             Section {
                 TextField(say(.signinServer), text: $server)
@@ -369,6 +371,8 @@ struct UnlockView: View {
                 }
             }
             .listRowBackground(Color.clear)
+            // the page's head, not a list's rows: no separator between the brand, the title and the account
+            .listRowSeparator(.hidden)
             if let tray { SignedOutUploadsSection(tray: tray) }
             Section {
                 if !remembered {

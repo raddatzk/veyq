@@ -21,6 +21,8 @@ struct LockedView: View {
                 Text(email).foregroundStyle(Role.text)
             }
             .listRowBackground(Color.clear)
+            // no list's rows: a separator starts at each row's own text, so they stood uneven
+            .listRowSeparator(.hidden)
             Section {
                 Text(say(.lockedNote)).foregroundStyle(Role.text)
             } footer: {
@@ -33,6 +35,8 @@ struct LockedView: View {
                 ForEach(LockedPlan.shared.entries(), id: \.self) { e in entry(e) }
             }
             .listRowBackground(Color.clear)
+            // no list's rows: a separator starts at each row's own text, so they stood uneven
+            .listRowSeparator(.hidden)
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
@@ -101,6 +105,8 @@ struct RecoverView: View {
                 Text(say(.recoveryIntro)).foregroundStyle(Role.text)
             }
             .listRowBackground(Color.clear)
+            // no list's rows: a separator starts at each row's own text, so they stood uneven
+            .listRowSeparator(.hidden)
             Section {
                 TextField(say(.signinServer), text: $server)
                     .textContentType(.URL)
@@ -133,6 +139,8 @@ struct RecoverView: View {
                 Text(say(.recoveryNoEscrow))
             }
             .listRowBackground(Color.clear)
+            // no list's rows: a separator starts at each row's own text, so they stood uneven
+            .listRowSeparator(.hidden)
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)

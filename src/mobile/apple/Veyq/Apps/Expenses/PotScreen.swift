@@ -143,25 +143,28 @@ private struct EntriesList: View {
     var body: some View {
         List {
             NodeHeroRow()
-            if view.entries.isEmpty {
-                Text(view.canWrite ? say(.potNoEntries) : say(.potNoEntriesReadonly)).foregroundStyle(Role.muted)
-            }
-            ForEach(view.entries, id: \.id) { e in
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(e.title ?? say(.potTransfer)).fontWeight(.semibold)
-                        Text(subtitle(e)).font(.caption).foregroundStyle(Role.muted)
-                        if let badge = view.badge(e: e) { Text(say(notice: badge.notice)).font(.caption2).foregroundStyle(badge.danger ? Role.danger : Role.muted) }
-                        // made offline, not sent yet (core's `unsentMark`)
-                        if let unsent = view.unsentMark(row: e) { Text(say(notice: unsent)).font(.caption2).foregroundStyle(Role.muted) }
-                    }
-                    Spacer()
-                    if let amount = e.amount { Text(money(amount.int64Value, view.currency, view.minorUnits)).fontWeight(.semibold) }
+            // a section of their own: in the cover's, the card's first row is no first row and its top corners stand square
+            Section {
+                if view.entries.isEmpty {
+                    Text(view.canWrite ? say(.potNoEntries) : say(.potNoEntriesReadonly)).foregroundStyle(Role.muted)
                 }
-                .listRowBackground(Role.surface)
-                .contentShape(Rectangle())
-                // Every viewer opens an entry: a writer to edit it, a reader to read it (one dialog, inbox #401).
-                .onTapGesture { onOpen(e.id) }
+                ForEach(view.entries, id: \.id) { e in
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(e.title ?? say(.potTransfer)).fontWeight(.semibold)
+                            Text(subtitle(e)).font(.caption).foregroundStyle(Role.muted)
+                            if let badge = view.badge(e: e) { Text(say(notice: badge.notice)).font(.caption2).foregroundStyle(badge.danger ? Role.danger : Role.muted) }
+                            // made offline, not sent yet (core's `unsentMark`)
+                            if let unsent = view.unsentMark(row: e) { Text(say(notice: unsent)).font(.caption2).foregroundStyle(Role.muted) }
+                        }
+                        Spacer()
+                        if let amount = e.amount { Text(money(amount.int64Value, view.currency, view.minorUnits)).fontWeight(.semibold) }
+                    }
+                    .listRowBackground(Role.surface)
+                    .contentShape(Rectangle())
+                    // Every viewer opens an entry: a writer to edit it, a reader to read it (one dialog, inbox #401).
+                    .onTapGesture { onOpen(e.id) }
+                }
             }
             // the deleted entries are the Pot's trash, a sheet of the header's Trash (ADR 0163 decision 4), never this list
         }

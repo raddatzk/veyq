@@ -338,7 +338,9 @@ final class MemoriesHolding: Holding {
 
     /// The Memories of the application's list as the tree holds them (the Map tab's set is the All tab's, ADR 0143 D6).
     private func memoriesListRefs() -> [NodeRef] {
-        let ids = Set(model.applicationList(.memories).all.map(\.nodeId))
+        // the arranged list takes a favorite and a recently opened one out of `all`: every group is on the map
+        let list = model.applicationList(.memories)
+        let ids = Set((list.favorites + list.recent + list.all).map(\.nodeId))
         return model.nodes.filter { ids.contains($0.nodeId) }
     }
 
