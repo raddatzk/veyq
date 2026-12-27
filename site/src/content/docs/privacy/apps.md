@@ -19,7 +19,7 @@ ads, no tracking and no usage statistics in the app.
 **For the app:**
 
 Kevin Raddatz  
-Email: veyq@raddatz.me
+Email: info@veyq.app
 
 **For your server,** whoever runs it is responsible. That is usually someone else: your family, your club or you
 yourself. Your account and everything you keep in veyq is there, not with me. What that server processes, why and for

@@ -19,7 +19,7 @@ nichts. In der App stecken keine Werbung, kein Tracking und keine Nutzungsstatis
 **Für die App** ist verantwortlich:
 
 Kevin Raddatz  
-E-Mail: veyq@raddatz.me
+E-Mail: info@veyq.app
 
 **Für deinen Server** ist verantwortlich, wer ihn betreibt. Das ist meist jemand anderes: deine Familie, dein Verein
 oder du selbst. Dein Konto und alles, was du in veyq aufbewahrst, liegt dort und nicht bei mir. Was dieser Server
