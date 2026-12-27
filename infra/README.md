@@ -377,15 +377,17 @@ gh workflow run publish.yml --ref main               # the tip's snapshot now, a
      uses (below) does.
   3. The environment: GitHub → Settings → Environments → **New environment** `apple-signing`; under *Deployment branches
      and tags*, **Selected branches**: `main` and `release/*`; a required reviewer if each signing should wait for one.
-  4. Its five secrets (environment secrets, never repository ones): `APPLE_DEVELOPER_ID_P12_BASE64` (`base64 -i
-     <file>.p12`), `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_NOTARY_KEY_P8` (the `.p8` file's text), `APPLE_NOTARY_KEY_ID`
+  4. At developer.apple.com → Profiles → + → **Developer ID**, a profile for `app.veyq` with that certificate. Without it
+     the app forgets the device at every start, so the release is refused.
+  5. Its six secrets (environment secrets, never repository ones): `APPLE_DEVELOPER_ID_P12_BASE64` (`base64 -i
+     <file>.p12`), `APPLE_DEVELOPER_ID_P12_PASSWORD`, `APPLE_DEVELOPER_ID_PROFILE_BASE64` (`base64 -i
+     <file>.provisionprofile`), `APPLE_NOTARY_KEY_P8` (the `.p8` file's text), `APPLE_NOTARY_KEY_ID`
      and `APPLE_NOTARY_ISSUER_ID`. Then delete the files, or keep them offline.
   The first release signed this way is also the first pass of what the measurement could not prove (ADR 0164 decision
   4): Apple's chain on the runner — if `codesign` finds it incomplete, the `.p12` carries Apple's Developer ID
   intermediate as well —, the secure timestamp, Apple's acceptance, and the app starting from the DMG on another Mac.
-  **Not built yet:** the provisioning profile with the Keychain's access group that the device trust needs (ADR 0164's
-  Consequences). **Rotation:** a new certificate of the same team replaces its two secrets, a new API key its three;
-  another team is another signer, so `release-signer.json` changes with it, and the Keychain items an installed app keeps
+  **Rotation:** a new certificate of the same team replaces its two secrets and needs a new profile, a new API key its
+  three; another team is another signer, so `release-signer.json` changes with it, and the Keychain items an installed app keeps
   belong to the old team's app (remembered from Apple's Keychain access groups, not measured).
 - **The Mac app in the Homebrew tap** (built, never run: [ADR 0166](../docs/decisions/0166-the-mac-app-updates-itself-through-sparkle-from-a-signed-feed-and-installs-through-the-owners-homebrew-tap.md)
   decision 7). After an Apple release, `app-release.yml`'s `cask` job writes `Casks/veyq.rb` into `raddatzk/homebrew-tap`
