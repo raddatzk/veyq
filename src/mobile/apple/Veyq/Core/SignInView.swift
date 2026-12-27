@@ -162,6 +162,8 @@ struct SignInView: View {
                 ForEach(SignInPlan.shared.entries(adding: adding, camera: !noCamera), id: \.self) { e in entry(e) }
             }
             .listRowBackground(Color.clear)
+            // buttons, not a list's rows: a separator starts at each label's own text, so they stood uneven
+            .listRowSeparator(.hidden)
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
@@ -384,6 +386,8 @@ struct UnlockView: View {
                 ForEach(UnlockPlan.shared.entries(inExtension: inExtension), id: \.self) { e in entry(e) }
             }
             .listRowBackground(Color.clear)
+            // buttons, not a list's rows: a separator starts at each label's own text, so they stood uneven
+            .listRowSeparator(.hidden)
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)

@@ -56,10 +56,8 @@ struct MusicList<Switch: View>: View {
         List {
             if let banner { banner }
             NodeHeroRow()
-            if let facts { facts.listRowSeparator(.hidden) }
-            viewSwitch
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
+            if let facts { facts.listHead() }
+            viewSwitch.listHead()
             if let tracks = state?.tracks {
                 if tracks.isEmpty {
                     Text(say(.musicEmptyHint)).foregroundStyle(Role.muted)
