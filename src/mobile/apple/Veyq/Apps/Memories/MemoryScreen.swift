@@ -775,7 +775,7 @@ private struct Lightbox: View {
                     if let row = current {
                         Text(row.name ?? "").font(.headline)
                         if let at = row.capturedAt {
-                            Text(Date(timeIntervalSince1970: Double(truncating: at) / 1000), format: .dateTime.day().month().year().hour().minute())
+                            Text(shownMoment(at.int64Value))
                                 .font(.footnote).opacity(0.8)
                         }
                     }

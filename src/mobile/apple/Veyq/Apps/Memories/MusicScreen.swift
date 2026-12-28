@@ -56,19 +56,20 @@ struct MusicList<Switch: View>: View {
         List {
             if let banner { banner }
             NodeHeroRow()
-            if let facts { facts.listRowSeparator(.hidden) }
-            viewSwitch
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-            if let tracks = state?.tracks {
-                if tracks.isEmpty {
-                    Text(say(.musicEmptyHint)).foregroundStyle(Role.muted)
+            if let facts { facts.listHead() }
+            viewSwitch.listHead()
+            // a section of their own: in the head's, the card's first row is no first row and its top corners stand square
+            Section {
+                if let tracks = state?.tracks {
+                    if tracks.isEmpty {
+                        Text(say(.musicEmptyHint)).foregroundStyle(Role.muted)
+                    }
+                    ForEach(tracks, id: \.mediaId) { track in
+                        row(track)
+                    }
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
                 }
-                ForEach(tracks, id: \.mediaId) { track in
-                    row(track)
-                }
-            } else {
-                ProgressView().frame(maxWidth: .infinity)
             }
         }
         .alert(say(.musicRenameTitle), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { track in

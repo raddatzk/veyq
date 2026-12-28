@@ -401,9 +401,26 @@ struct NodeHeroRow: View {
     var body: some View {
         if let hero, hero.model.covers[hero.node.nodeId] != nil {
             NodeCoverHero(model: hero.model, node: hero.node, canSet: hero.canSet)
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                .listRowInsets(EdgeInsets(top: 8, leading: Self.side, bottom: 8, trailing: Self.side))
                 .listRowBackground(Color.clear)
         }
+    }
+
+    #if os(iOS)
+    /// iOS insets a list's rows itself: the cover ends where the cards under it do.
+    private static let side: CGFloat = 0
+    #else
+    private static let side: CGFloat = 16
+    #endif
+}
+
+extension View {
+    /// A list view's head above its rows (a Memory's facts, its view switch): on the page's ground and as wide as the cards
+    /// under it, as the Photos view draws the same lines outside a list.
+    func listHead() -> some View {
+        listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
 }
 

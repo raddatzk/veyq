@@ -32,15 +32,12 @@ struct MemoryMapView<Switch: View>: View {
         List {
             if let banner { banner }
             NodeHeroRow()
-            if let facts { facts.listRowSeparator(.hidden) }
-            viewSwitch
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
+            if let facts { facts.listHead() }
+            viewSwitch.listHead()
             MapGate(model: model) { map }
                 .frame(height: 320)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.card))
-                .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
-                .listRowSeparator(.hidden)
+                .listHead()
             Section(say(.trackTitle)) {
                 if let entries = state?.entries {
                     if entries.isEmpty {

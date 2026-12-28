@@ -248,7 +248,9 @@ private struct NewLinkForm: View {
                     Picker(say(.shareRole), selection: Binding(get: { f.role }, set: { r in change { $0.withRole(role: r) } })) {
                         ForEach(f.roles, id: \.self) { r in Text(say(words.roleWord(role: r))).tag(r) }
                     }
-                    .pickerStyle(.segmented)
+                    // a row each: three roles in words ("Ansehen + Fotos hinzufügen") do not fit side by side on a phone
+                    .pickerStyle(.inline)
+                    .labelsHidden()
                 }
                 Text(say(words.hint(role: f.role))).font(.caption).foregroundStyle(Role.muted)
                 if f.namesIt {

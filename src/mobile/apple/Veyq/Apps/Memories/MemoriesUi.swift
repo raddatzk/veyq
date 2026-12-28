@@ -21,8 +21,9 @@ enum MemoriesUi {
             let label = gallery.label(id: a).map { say($0) } ?? a.name
             switch a.entry {
             case .upload:
-                // from the photo library or from files, as the page's pickers take them
-                return OwnAction(id: a, label: label, systemImage: "plus", choices: [
+                // from the photo library or from files, as the page's pickers take them; its own symbol, since the bar's "+"
+                // is the page's creating action (a chapter, a track, music)
+                return OwnAction(id: a, label: label, systemImage: "photo.badge.plus", choices: [
                     OwnChoice(label: say(.photoLibrary), systemImage: "photo.on.rectangle") { model.memories.galleryAdd = GalleryAdd(nodeId: node.nodeId, files: false) },
                     OwnChoice(label: say(.tabDepotFiles), systemImage: "folder") { model.memories.galleryAdd = GalleryAdd(nodeId: node.nodeId, files: true) },
                 ]) {}
