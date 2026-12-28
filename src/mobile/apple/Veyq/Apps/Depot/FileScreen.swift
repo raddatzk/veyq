@@ -41,19 +41,22 @@ struct FileScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .padding()
-        .navigationTitle(ref.name)
+        .objectTitle(ref)
         // the model is the shell's while the page is shown; asking for it here opens it
         .task(id: ref) { _ = model.depot.fileModel(node) }
     }
 }
 
 /// A text as plain text, a line a row: one `Text` of a megabyte drew nothing at all (iOS 27, measured 2026-11-12), so the
-/// lines are laid out lazily as they scroll into view. The web's two conveniences (`FileViewer.vue`): *Copy* puts exactly
+/// lines are laid out lazily as they scroll into view — a long line in pieces (`TextRows`), since one line may be the whole
+/// megabyte (a minified JSON). The web's two conveniences (`FileViewer.vue`): *Copy* puts exactly
 /// what is shown on the pasteboard (a cut text its shown part, which the button and its note say), and *Wrap Lines* wraps
 /// long lines instead of scrolling sideways (on at first, as on the web).
 private struct FileText: View {
     let shown: FileModel.ShownText
-    @State private var lines: [String] = []
+    @State private var drawn = TextRows(rows: [], wrapped: true, columns: 0)
+    /// One character's width in the text's font, measured as drawn.
+    @State private var advance: CGFloat = 0
     @State private var wrap = true
     @State private var copied: String?
 
@@ -68,23 +71,85 @@ private struct FileText: View {
                 Toggle(say(.fileTextWrap), isOn: $wrap).fixedSize()
             }
             if let copied { Text(copied).font(.footnote).foregroundStyle(Role.muted) }
-            ScrollView(wrap ? [.vertical] : [.vertical, .horizontal]) {
+            ScrollView(drawn.wrapped ? [.vertical] : [.vertical, .horizontal]) {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(lines.indices, id: \.self) { i in
-                        let line = Text(verbatim: lines[i].isEmpty ? " " : lines[i])
-                            .font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
-                        if wrap { line.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading) } else { line.fixedSize() }
+                    ForEach(drawn.rows.indices, id: \.self) { i in
+                        let pieces = drawn.rows[i]
+                        if drawn.wrapped {
+                            text(pieces[0]).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                        } else if pieces.count == 1 {
+                            text(pieces[0]).fixedSize()
+                        } else {
+                            LazyHStack(spacing: 0) { ForEach(pieces.indices, id: \.self) { text(pieces[$0]).fixedSize() } }
+                        }
                     }
                 }
+                // a lazy stack is as wide as its first row: the longest line's width lets every line scroll sideways
+                .frame(minWidth: drawn.wrapped ? nil : CGFloat(drawn.columns) * advance, alignment: .leading)
             }
+            .background { text("0").fixedSize().hidden().onGeometryChange(for: CGFloat.self) { $0.size.width } action: { advance = $0 } }
         }
-        .task(id: ObjectIdentifier(shown)) { lines = shown.text.components(separatedBy: "\n") }
+        .task(id: Asked(shown: ObjectIdentifier(shown), wrap: wrap)) {
+            let (all, wrapped) = (shown.text, wrap)
+            let rows = await Task.detached { TextRows(all, wrapped: wrapped) }.value
+            if !Task.isCancelled { drawn = rows }
+        }
         .task(id: copied) {
             guard copied != nil else { return }
             // "copied" beside the text, for the core's while (`Notice.COPIED_MS`); a new copy starts it anew
             guard (try? await waitCore(Notice.companion.COPIED_MS)) != nil else { return }
             copied = nil
         }
+    }
+
+    private struct Asked: Hashable {
+        let shown: ObjectIdentifier
+        let wrap: Bool
+    }
+
+    private func text(_ piece: String) -> some View {
+        Text(verbatim: piece.isEmpty ? " " : piece).font(.system(.footnote, design: .monospaced)).textSelection(.enabled)
+    }
+}
+
+/// A text's rows as they are drawn: a view past the system's largest layer (16384 pixels on a side) draws nothing, so no
+/// piece reaches it at the largest text size. Wrapped, each piece is a row of its own, cut between words and numbers where
+/// it has such a place; unwrapped, a line stays one row of its pieces side by side. Copy never reads these: it takes the
+/// text itself.
+private struct TextRows: Sendable {
+    let rows: [[String]]
+    let wrapped: Bool
+    /// The longest line's width in characters: never too few, a wide character counted as two and a tab as eight.
+    let columns: Int
+
+    private static let wrappedPiece = 1000
+    private static let sidewaysPiece = 200
+
+    init(rows: [[String]], wrapped: Bool, columns: Int) {
+        self.rows = rows
+        self.wrapped = wrapped
+        self.columns = columns
+    }
+
+    init(_ text: String, wrapped: Bool) {
+        let lines = text.components(separatedBy: "\n")
+        self.init(rows: wrapped ? lines.flatMap { Self.pieces($0, of: Self.wrappedPiece, atBreak: true).map { [$0] } }
+                      : lines.map { Self.pieces($0, of: Self.sidewaysPiece, atBreak: false) },
+                  wrapped: wrapped,
+                  columns: wrapped ? 0 : lines.map { $0.reduce(0) { $0 + ($1 == "\t" ? 8 : $1.isASCII ? 1 : 2) } }.max() ?? 0)
+    }
+
+    /// [line] in pieces of at most [most] characters, no character cut; one piece where it is short or empty.
+    private static func pieces(_ line: String, of most: Int, atBreak: Bool) -> [String] {
+        var rest = line[...]
+        var out: [String] = []
+        while let end = rest.index(rest.startIndex, offsetBy: most, limitedBy: rest.endIndex), end < rest.endIndex {
+            let between = atBreak ? rest[..<end].lastIndex { !$0.isLetter && !$0.isNumber }.map { rest.index(after: $0) } : nil
+            out.append(String(rest[..<(between ?? end)]))
+            rest = rest[(between ?? end)...]
+        }
+        out.append(String(rest))
+        return out
     }
 }
 

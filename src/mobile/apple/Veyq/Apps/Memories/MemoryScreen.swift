@@ -132,7 +132,7 @@ struct MemoryScreen: View {
             }
         }
         .onGeometryChange(for: CGSize.self, of: { $0.size }) { page = $0 }
-        .navigationTitle(ref.name))
+        .objectTitle(ref))
         .modifier(GalleryFilterField(shown: filters && filterInBar, gallery: model.memories.galleryModel(node), filter: state?.filter, text: $filterText))
         .task(id: showsMusic) {
             guard showsMusic, let gallery = model.memories.galleryModel(node) else { return }

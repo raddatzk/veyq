@@ -111,7 +111,7 @@ internal fun TvShell(s: Screen.Signed, model: AppModel) {
         f()
     }
     CompositionLocalProvider(
-        LocalRowDetails provides rowDetails, LocalAvatars provides avatars, LocalCovers provides covers, LocalLevelView provides levelView,
+        LocalRowDetails provides rowDetails, LocalRowPlaces provides s.places, LocalAvatars provides avatars, LocalCovers provides covers, LocalLevelView provides levelView,
         LocalShellNotices provides ShellNotices(snackbar, scope), LocalListStates provides listStates,
     ) {
         NavigationDrawer(
@@ -126,8 +126,8 @@ internal fun TvShell(s: Screen.Signed, model: AppModel) {
                     // only the sections with something in them (core's `Lists.drawerSections`), every one drawn
                     for (section in s.drawerSections) when (section) {
                         DrawerSection.NEW -> for (c in model.drawerCreates()) DrawerItem(Icons.Outlined.Folder, say(c.word), false) { go { model.requestNew(c) } }
-                        DrawerSection.FAVORITES -> for (ref in s.drawer.favorites) DrawerItem(kindIcon(ref.kind), ref.name, shell.openObject == ref) { go { model.open(ref) } }
-                        DrawerSection.RECENT -> for (ref in s.drawer.recent) DrawerItem(kindIcon(ref.kind), ref.name, shell.openObject == ref) { go { model.open(ref) } }
+                        DrawerSection.FAVORITES -> for (ref in s.drawer.favorites) DrawerItem(kindIcon(ref.kind), ref.name, shell.openObject == ref, line = s.places[ref.nodeId]?.let { piece(it) }) { go { model.open(ref) } }
+                        DrawerSection.RECENT -> for (ref in s.drawer.recent) DrawerItem(kindIcon(ref.kind), ref.name, shell.openObject == ref, line = s.places[ref.nodeId]?.let { piece(it) }) { go { model.open(ref) } }
                         DrawerSection.APPLICATIONS -> for (app in s.applications) {
                             DrawerItem(appIcon(app), appName(app), !settings && shell.application == app && shell.openObject == null, "tv-drawer-app") { go { model.choose(app); model.readAnew() } }
                         }
@@ -192,10 +192,11 @@ private fun TvMusicBar(model: AppModel) {
 /** One entry of the drawer: its icon always, its label while the drawer is open (Compose for TV's own behaviour). */
 @Composable
 private fun androidx.tv.material3.NavigationDrawerScope.DrawerItem(
-    icon: ImageVector, label: String, selected: Boolean, tag: String = "tv-drawer-item", onClick: () -> Unit,
+    icon: ImageVector, label: String, selected: Boolean, tag: String = "tv-drawer-item", line: String? = null, onClick: () -> Unit,
 ) {
     NavigationDrawerItem(
         selected = selected, onClick = onClick, leadingContent = { Icon(icon, null) },
+        supportingContent = line?.let { { Text(it, maxLines = 1) } },
         modifier = Modifier.testTag(tag),
     ) { Text(label, maxLines = 1) }
 }
@@ -212,7 +213,11 @@ private fun TvObject(ref: ObjectRef, s: Screen.Signed, model: AppModel, snackbar
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            Text(ref.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).testTag("tv-title"), maxLines = 1)
+            Column(Modifier.weight(1f)) {
+                Text(ref.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("tv-title"), maxLines = 1)
+                // where it lies (ADR 0122 decision 5)
+                s.places[ref.nodeId]?.let { Text(piece(it), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+            }
             val contribution = page?.header?.invoke(ref.at, model)
             if (contribution != null) NodeHeaderActions(ref.at, contribution, model, snackbar, scope)
         }
@@ -286,7 +291,7 @@ private fun TvHome(s: Screen.Signed, model: AppModel) {
                     val bookmark = node.asBookmark()
                     when {
                         folder != null -> TvTile(node.displayName, null, LocalCovers.current[node.nodeId]?.second, Icons.Outlined.Folder) { model.enter(folder) }
-                        obj != null -> ObjectCard(obj, model::open)
+                        obj != null -> ObjectCard(obj, onOpen = model::open)
                         bookmark != null -> TvTile(bookmark.name, null, null, kindIcon(bookmark.kind)) { model.openBookmark(bookmark) }
                     }
                 }
@@ -318,7 +323,7 @@ private fun TvArranged(title: String, list: ArrangedList, model: AppModel) {
 private fun LazyGridScope.group(title: Int?, refs: List<ObjectRef>, key: String, model: AppModel) {
     if (refs.isEmpty()) return
     if (title != null) item(key = "head-$key", span = { GridItemSpan(maxLineSpan) }) { TvSection(stringResource(title)) }
-    items(refs, key = { "$key-${it.scopeId}-${it.nodeId}" }) { ref -> ObjectCard(ref, model::open) }
+    items(refs, key = { "$key-${it.scopeId}-${it.nodeId}" }) { ref -> ObjectCard(ref, placed = true, onOpen = model::open) }
 }
 
 /** A TV's grid of tiles: as many columns of about [TILE_WIDTH] as fit, the rows scrolled by focus. */
@@ -339,8 +344,8 @@ internal fun TvSection(title: String) {
 
 /** An object's tile: its cover, its name, what its application says of it (a Pot: its currency). */
 @Composable
-private fun ObjectCard(ref: ObjectRef, onOpen: (ObjectRef) -> Unit) {
-    val details = LocalRowDetails.current[ref.nodeId].orEmpty()
+private fun ObjectCard(ref: ObjectRef, placed: Boolean = false, onOpen: (ObjectRef) -> Unit) {
+    val details = rowLine(ref, placed)
     TvTile(ref.name, details.takeIf { it.isNotEmpty() }?.joined(), LocalCovers.current[ref.nodeId]?.second, kindIcon(ref.kind)) { onOpen(ref) }
 }
 

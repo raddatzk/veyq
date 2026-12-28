@@ -76,6 +76,9 @@ class ShellModel(
         val drawer: ArrangedList,
         /** What this device opened, of [objects] (Recent): an application's own list arranges by it too. */
         val uses: List<Use> = emptyList(),
+        /** Where each object lies, by node id: what the rows of [applicationList] and [drawer] say first and an open
+         *  object's header says ([RowPlaces]). */
+        val places: Map<String, me.raddatz.veyq.mobile.words.Piece> = RowPlaces.of(spaces, nodes),
     ) {
         /**
          * The chosen application's own list, by the one rule (ADR 0122 decision 5): its Favorites, its Recent, the rest —
@@ -139,6 +142,23 @@ class ShellModel(
     private var recent = RecentUses({}, emptyList())
     private val reading = Mutex()
 
+    /** How often the lists were read from the tenant ([load], [refresh]): what [rowDetails] follows, as a state that reads equal says nothing. */
+    private val rounds = MutableStateFlow(0)
+
+    /**
+     * What each row says beside its name, by node id ([RowDetails]: a Pot's currency, a file's size), read once collected
+     * and anew after every read of the lists — a write's too, one that left the lists equal among it (a Pot's currency, an
+     * upload that finished). A part that does not read keeps its rows.
+     */
+    @HiddenFromObjC
+    val rowDetails: kotlinx.coroutines.flow.Flow<Map<String, List<me.raddatz.veyq.mobile.words.Piece>>> = kotlinx.coroutines.flow.flow {
+        var read = RowDetails.Read.EMPTY
+        rounds.collect {
+            if (it > 0) read = RowDetails.facts(tenant, read)
+            emit(read.details)
+        }
+    }.distinctUntilChanged()
+
     private val _state = MutableStateFlow<State?>(null)
 
     /** Every change of the state, its level's selection kept on what the level still holds ([reselected]). */
@@ -173,6 +193,7 @@ class ShellModel(
         recent = runCatching { tenant.account.recentUses(tenantId) }.getOrDefault(recent)
         startPlace = if (openLastUsed) runCatching { tenant.account.offline?.place(tenantId) }.getOrNull() else null
         rebuild(start = true, openLastUsed = openLastUsed)
+        rounds.update { it + 1 }
         startPlace = null
         keepPlaces()
         // a re-key the tenant ran (its background resume, a link closed) changed keys the lists were read under
@@ -551,6 +572,7 @@ class ShellModel(
             runCatching { read() }.getOrNull()?.let { raw = it }
         }
         rebuild(start = false, openLastUsed = false)
+        rounds.update { it + 1 }
         // a person's refresh (the desktops' Refresh, the phones' pull): the members too, and a picture replaced since
         if (people) runCatching { tenant.readPeople() }.getOrNull()?.let { tenant.pictures.peopleRead(it.values) }
     }
@@ -627,7 +649,7 @@ class ShellModel(
 
     private fun opened(ref: ObjectRef, move: (Shell) -> Shell) {
         recent.record(ref, now())
-        put { s -> s?.let { it.moved(move(it.shell), Lists(it.lists.spaces, it.lists.nodes, it.lists.objects, it.lists.favorites, it.lists.applications, it.lists.filters, drawer(it.lists.objects, it.lists.favorites), recent.resolve(it.lists.objects))) } }
+        put { s -> s?.let { it.moved(move(it.shell), Lists(it.lists.spaces, it.lists.nodes, it.lists.objects, it.lists.favorites, it.lists.applications, it.lists.filters, drawer(it.lists.objects, it.lists.favorites), recent.resolve(it.lists.objects), it.lists.places)) } }
     }
 
     /** Every node of [scopeId] this device opens: what the move browser walks. */

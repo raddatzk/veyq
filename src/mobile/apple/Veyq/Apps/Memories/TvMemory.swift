@@ -76,7 +76,7 @@ private struct TvMemoryPage: View {
                 HStack(alignment: .firstTextBaseline, spacing: 30) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(ref.name).font(.title2)
-                        Text(say(.memoryItems, state.count)).foregroundStyle(.secondary)
+                        Text(joinedLine([model.place(ref), say(.memoryItems, state.count)].compactMap { $0 })).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
                     if let shown = state.shown, !shown.isEmpty {

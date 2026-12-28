@@ -52,6 +52,7 @@ internal sealed class ShellView
     /// <summary>The search over every space (ADR 0146): the box's list, the chips' row, the model in the core.</summary>
     private readonly SearchBox _searchBox;
     private readonly TextBlock _title;
+    private readonly TextBlock _place;
     private readonly CommandBar _commands;
     private readonly PersonPicture _me;
     private readonly InfoBar _said;
@@ -179,7 +180,19 @@ internal sealed class ShellView
         var head = new Grid { Padding = Head, ColumnSpacing = 8 };
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(_title);
+        // where an open object lies, under its name (ADR 0122 decision 5)
+        _place = new TextBlock
+        {
+            Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Visibility = Visibility.Collapsed,
+        };
+        AutomationProperties.SetAutomationId(_place, "title-place");
+        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        titles.Children.Add(_title);
+        titles.Children.Add(_place);
+        head.Children.Add(titles);
         Grid.SetColumn(_commands, 1);
         head.Children.Add(_commands);
         _offline = new InfoBar { IsOpen = false, IsClosable = false, Severity = InfoBarSeverity.Warning, Margin = new Thickness(12, 0, 12, 4) };
@@ -598,10 +611,26 @@ internal sealed class ShellView
         _switcher.Flyout = menu;
     }
 
-    private NavigationViewItem Item(string text, string glyph, string automationId, Target? target)
+    private NavigationViewItem Item(string text, string glyph, string automationId, Target? target, string? line = null)
     {
-        var item = new NavigationViewItem { Content = text, Icon = HomeView.Glyph(glyph), Tag = target, IsEnabled = target is not null };
+        object content = text;
+        if (line is not null)
+        {
+            // an object's place under its name (HomeView.PlaceOf), as its list's row says it
+            var lines = new StackPanel { Margin = new Thickness(0, 6, 0, 6) };
+            lines.Children.Add(new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis });
+            lines.Children.Add(new TextBlock
+            {
+                Text = line,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            });
+            content = lines;
+        }
+        var item = new NavigationViewItem { Content = content, Icon = HomeView.Glyph(glyph), Tag = target, IsEnabled = target is not null };
         AutomationProperties.SetAutomationId(item, automationId);
+        if (line is not null) AutomationProperties.SetName(item, $"{text}, {line}");
         return item;
     }
 
@@ -621,7 +650,7 @@ internal sealed class ShellView
         void Listed(string title, IReadOnlyList<ObjectRef> refs, string prefix)
         {
             items.Add(new NavigationViewItemHeader { Content = title });
-            foreach (var r in refs) Add(Item(r.name, HomeView.KindGlyph(r.kind), $"{prefix}:{r.name}", new Target.Object(r)), Opened(r));
+            foreach (var r in refs) Add(Item(r.name, HomeView.KindGlyph(r.kind), $"{prefix}:{r.name}", new Target.Object(r), HomeView.PlaceOf(state, r)), Opened(r));
         }
         // the drawer's sections, every one in the core's order (ShellModel.drawerSections; only those that hold something,
         // owner 2026-11-19): New below the switcher, then Favorites, Recent and the applications
@@ -687,6 +716,13 @@ internal sealed class ShellView
         _drawerNew.Visibility = Visibility.Visible;
     }
 
+    /// <summary>The line under the title: where the open object lies, however it was opened; none for anything else.</summary>
+    private void DrawPlace(string? place)
+    {
+        _place.Text = place ?? "";
+        _place.Visibility = place is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void DrawContent(ShellModelState state, ShellShown shown)
     {
         if (_account is { } account)
@@ -694,6 +730,7 @@ internal sealed class ShellView
             // the account's Settings in place of what the shell shows; back leaves it
             _shown = shown;
             _title.Text = Words.DrawerSettings();
+            DrawPlace(null);
             _nav.IsBackEnabled = true;
             CloseLists();
             if (!ReferenceEquals(_body.Content, account.Page)) _body.Content = account.Page;
@@ -706,6 +743,7 @@ internal sealed class ShellView
             : shell.application is { } app ? HomeView.AppName(shown, app)
             : shell.path.Count > 0 ? shell.path[^1].label ?? shell.path[^1].name
             : Said.Piece(shown.spaceName);
+        DrawPlace(shell.person is null && shell.bookmark is null && shell.openObject is { } o ? HomeView.PlaceOf(state, o) : null);
         _nav.IsBackEnabled = shown.canGoBack;
 
         _shown = shown;
@@ -784,7 +822,7 @@ internal sealed class ShellView
             else
             {
                 // a folder's level starts with its head, as the Pot's and the Memory's pages (none on a space's root)
-                body = shell.application is not null ? HomeView.List(shown.list, shown.view == ViewModeShown.Tiles) : HomeView.Home(state, shown, LevelDrops(), _header?.Hero);
+                body = shell.application is not null ? HomeView.List(state, shown) : HomeView.Home(state, shown, LevelDrops(), _header?.Hero);
                 if (body is ScrollViewer list) Keep(list, ListScrolls.Place(shell.application, shell.space, shell.path.Count > 0 ? shell.path[^1].nodeId : null, shell.filter));
             }
         }

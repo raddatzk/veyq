@@ -1971,7 +1971,10 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
                 Answer.PotSettingsOpened(id)
             } ?: noPot
             is Call.PotSettingsClose -> settings.remove(call.settings)?.model?.clear().done(Answer.Why.NO_SUCH_SETTINGS)
-            is Call.PotSettingsCurrency -> stored(call.settings) { it.setBaseCurrency(call.code) }
+            // the Pot's row says its currency: the shell reads its lists anew, as after any write
+            is Call.PotSettingsCurrency -> stored(call.settings) { it.setBaseCurrency(call.code) }.also {
+                if (it is Answer.Stored && it.stored) scope.launch { runCatching { tenant.value?.models?.shell?.refresh() } }
+            }
             is Call.PotSettingsAddCategory -> stored(call.settings) { it.addCategory(call.name) }
             is Call.PotSettingsRenameCategory -> stored(call.settings) { it.renameCategory(call.category, call.name) }
             is Call.PotSettingsAddPerson -> stored(call.settings) { it.addPerson(call.name) }
@@ -3321,7 +3324,12 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
                     val faces = m.session?.faces?.held ?: flowOf(NO_FACES)
                     combine(state, m.pictures, m.picturesRound, hiddenTurned, viewTurned) { s, pictures, round, _, _ -> Triple(s, pictures, round) }
                         .combine(queued) { t, q -> t to q }
-                        .combine(faces) { (t, q), f -> val (s, pictures, round) = t; Update.Shell(s, s?.let { shown(parts, open, it, pictures.keys, round, q, f) }) }
+                        .combine(faces) { tq, f -> tq to f }
+                        .combine(m.shell?.rowDetails ?: flowOf(emptyMap())) { (tq, f), rows ->
+                            val (t, q) = tq
+                            val (s, pictures, round) = t
+                            Update.Shell(s, s?.let { shown(parts, open, it, pictures.keys, round, q, f, rows) })
+                        }
                 } ?: flowOf(Update.Shell(null))
             }
         }
@@ -3528,6 +3536,7 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
     private fun shown(
         parts: Composition<A, T>, open: Open<A>, s: ShellModel.State, pictures: Set<String>, round: Int, queued: QueuedBeside = QueuedBeside(),
         faces: me.raddatz.veyq.mobile.session.SpaceFaces.Held = NO_FACES,
+        rows: Map<String, List<me.raddatz.veyq.mobile.words.Piece>> = emptyMap(),
     ): ShellShown {
         val shell = s.shell
         val lists = s.lists
@@ -3555,6 +3564,7 @@ internal class Bridge<A : Connection, T : Any>(compose: () -> Composition<A, T>)
             applicationWords = ApplicationId.entries.map { ShellShown.ShownApplication(it, AppKinds.applicationWord(it)) },
             groups = lists.groups(shell),
             list = shell.application?.let(lists::applicationList),
+            rowDetails = rows,
             tabs = shell.barTabs.map { ShellShown.ShownTab(it, AppKinds.tabWord(it, shell.openObject?.kind)) },
             selectedTab = shell.selectedTab,
             canGoBack = shell.canGoBack,

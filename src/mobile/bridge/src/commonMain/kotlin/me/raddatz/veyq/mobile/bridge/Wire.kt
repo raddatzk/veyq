@@ -4784,6 +4784,11 @@ internal class ShellShown(
     val groups: List<Home.Group>,
     /** The chosen application's own list (`Lists.applicationList`); null on Home. */
     val list: ArrangedList?,
+    /**
+     * What each object's row and tile says after its place, by node id (`ShellModel.rowDetails`: a Pot's currency, a file's
+     * size and change, a drop box's guests); a Memory's date is Memories' own ([Call.MemoriesDates]).
+     */
+    val rowDetails: Map<String, List<Piece>> = emptyMap(),
     /** The bar's places (`Shell.barTabs`, each with `AppKinds.tabWord`) and the one selected (`Shell.selectedTab`). */
     val tabs: List<ShownTab>,
     val selectedTab: BarTab?,

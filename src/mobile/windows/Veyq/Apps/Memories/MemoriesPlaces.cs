@@ -72,7 +72,7 @@ internal sealed class MemoriesPlaces : ApplicationList
         else
         {
             Close();
-            content = HomeView.List(shown.list, shown.view == ViewModeShown.Tiles);
+            content = HomeView.List(state, shown);
             if (content is ScrollViewer list) _host.Keep(list, ListScrolls.Place(state.shell.application, state.shell.space, null, state.shell.filter));
         }
         foreach (var old in _places.Children.Where(c => Grid.GetRow((FrameworkElement)c) == 1 && !ReferenceEquals(c, content)).ToList()) _places.Children.Remove(old);

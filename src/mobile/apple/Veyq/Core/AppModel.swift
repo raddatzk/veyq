@@ -83,6 +83,8 @@ final class AppModel {
     private(set) var objects: [ObjectRef] = []
     private(set) var favorites: [ObjectRef] = []
     private(set) var drawer: ArrangedList = ArrangedList(favorites: [], recent: [], all: [])
+    /// Where each object lies, by node id (core's `Lists.places`).
+    private(set) var places: [String: String] = [:]
     /// The drawer's sections with something in them (core's `Lists.drawerSections`): an empty one is not drawn.
     private(set) var drawerSections: [DrawerSection] = []
     private(set) var switching = false
@@ -1036,6 +1038,7 @@ final class AppModel {
         applications = l.applications
         filters = l.filters.map { $0 as? ApplicationId }
         drawer = l.drawer
+        places = l.places.mapValues { say(piece: $0) }
         servers = ShellWords.shared.switcher(accounts: session.accounts, hidden: hidden, current: account, tenant: tenant).compactMap { e in
             session.accounts.first { $0.key == e.connection }.map { ServerEntry(account: $0, entry: e) }
         }

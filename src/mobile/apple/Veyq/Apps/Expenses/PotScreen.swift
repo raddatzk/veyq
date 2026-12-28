@@ -48,9 +48,8 @@ struct PotScreen: View {
                 ProgressView()
             }
         }
-        .navigationTitle(ref.name)
-        // An open Pot says its currency under its name (the web's header subtitle).
-        .navigationSubtitle(model.expenses.pot?.ref == ref ? model.expenses.pot?.view?.currency.map { say(.potInCurrency, $0) } ?? "" : "")
+        // An open Pot says its currency under its name (the web's header subtitle), after its folder.
+        .objectTitle(ref, line: model.expenses.pot?.ref == ref ? model.expenses.pot?.view?.currency.map { say(.potInCurrency, $0) } : nil)
         .task(id: ref.nodeId) { model.expenses.loadPot(ref) }
         // Live while the Pot is on screen and the app active: what another device writes shows up (core's `LivePoll`).
         .task(id: LiveKey(nodeId: ref.nodeId, loaded: model.expenses.pot?.view != nil, active: phase == .active)) {

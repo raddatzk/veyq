@@ -113,14 +113,36 @@ internal static class HomeView
 
     /// <summary>A row that opens <paramref name="r"/> in its application: its kind's glyph, replaced by its cover where it
     /// has one (RowCovers), as every row on the phones.</summary>
-    public static ListViewItem ObjectRow(ObjectRef r) =>
+    public static ListViewItem ObjectRow(ObjectRef r, string? line = null) =>
         Row(KindGlyph(r.kind), r.name, $"object:{r.name}", false, () => Act.Send(new Call.ShellOpen { Ref = r }),
             glyph => RowCovers.Prefix(glyph, r.nodeId),
-            r.kind is "MEMORY" or "CHAPTER" ? RowLines.Line(r.nodeId) : null, At(r));
+            SecondLine(r, line), At(r));
+
+    /// <summary>Where <paramref name="r"/> lies, in the person's words (the core's Lists.places): what a list outside its
+    /// folder says first.</summary>
+    public static string? PlaceOf(ShellModelState state, ObjectRef r) => state.lists.places.TryGetValue(r.nodeId, out var p) ? Said.Piece(p) : null;
+
+    /// <summary>What <paramref name="r"/>'s row and tile say on their second line: its place where the list shows it out of
+    /// its folder (<paramref name="placed"/>), then its application's facts (the core's ShellShown.rowDetails: a Pot's
+    /// currency, a file's size); null where there is neither.</summary>
+    private static string? LineOf(ShellModelState state, ShellShown shown, ObjectRef r, bool placed)
+    {
+        var parts = new List<Piece>();
+        if (placed && state.lists.places.TryGetValue(r.nodeId, out var p)) parts.Add(p);
+        if (shown.rowDetails.TryGetValue(r.nodeId, out var facts)) parts.AddRange(facts);
+        return parts.Count == 0 ? null : Said.Line(parts);
+    }
+
+    /// <summary>An object's second line: <paramref name="line"/> (LineOf), then a Memory's date, each where there is one.</summary>
+    private static string? SecondLine(ObjectRef r, string? line)
+    {
+        var date = r.kind is "MEMORY" or "CHAPTER" ? RowLines.Line(r.nodeId) : null;
+        return line is null ? date : date is null ? line : Said.Line([new Piece.Plain { text = line }, new Piece.Plain { text = date }]);
+    }
 
     /// <summary><paramref name="r"/> as a tile: what its row shows and does (LevelTiles).</summary>
-    private static LevelTiles.Item ObjectTile(ObjectRef r) =>
-        new(KindGlyph(r.kind), r.nodeId, r.name, r.kind is "MEMORY" or "CHAPTER" ? RowLines.Line(r.nodeId) : null, $"object:{r.name}",
+    private static LevelTiles.Item ObjectTile(ObjectRef r, string? line) =>
+        new(KindGlyph(r.kind), r.nodeId, r.name, SecondLine(r, line), $"object:{r.name}",
             () => Act.Send(new Call.ShellOpen { Ref = r }), Node: At(r));
 
     private static LevelTiles.Item FolderTile(NodeRef n, Drops? drops) =>
@@ -227,7 +249,7 @@ internal static class HomeView
                 {
                     LevelTiles.Item? item = null;
                     if (g.folders) item = FolderTile(n, drops);
-                    else if (state.lists.objects.FirstOrDefault(o => o.scopeId == n.scopeId && o.nodeId == n.nodeId) is { } o) item = ObjectTile(o);
+                    else if (state.lists.objects.FirstOrDefault(o => o.scopeId == n.scopeId && o.nodeId == n.nodeId) is { } o) item = ObjectTile(o, LineOf(state, shown, o, placed: false));
                     else if (n.kind == BookmarkPage.Kind) item = BookmarkTile(n);
                     if (item is null) continue;
                     // while the level picks, the tile turns its node instead of opening it
@@ -252,7 +274,7 @@ internal static class HomeView
                     drops?.OntoFolder(row, n);
                     rows.Add(row);
                 }
-                else if (state.lists.objects.FirstOrDefault(o => o.scopeId == n.scopeId && o.nodeId == n.nodeId) is { } o) rows.Add(ObjectRow(o));
+                else if (state.lists.objects.FirstOrDefault(o => o.scopeId == n.scopeId && o.nodeId == n.nodeId) is { } o) rows.Add(ObjectRow(o, LineOf(state, shown, o, placed: false)));
                 else if (n.kind == BookmarkPage.Kind) rows.Add(BookmarkRow(n));
             }
             Section(content, heading, rows);
@@ -313,9 +335,11 @@ internal static class HomeView
     }
 
     /// <summary>An application's own list: Favorites, Recent, then the rest, each where it holds something — as rows, or as
-    /// tiles where the account chose them (<paramref name="tiles"/>).</summary>
-    public static UIElement List(ArrangedList? list, bool tiles = false)
+    /// tiles where the account chose them (ShellShown.view), each object with its place.</summary>
+    public static UIElement List(ShellModelState state, ShellShown shown)
     {
+        var list = shown.list;
+        var tiles = shown.view == ViewModeShown.Tiles;
         var (scroll, content) = Column();
         if (list is null || (list.favorites.Count == 0 && list.recent.Count == 0 && list.all.Count == 0))
         {
@@ -327,8 +351,8 @@ internal static class HomeView
         foreach (var (title, refs) in new (string?, IReadOnlyList<ObjectRef>)[] { (Words.DrawerFavorites(), list.favorites), (Words.DrawerRecent(), list.recent), (null, list.all) })
         {
             if (refs.Count == 0) continue;
-            if (tiles) TileSection(content, title, refs.Select(ObjectTile).ToList(), index++, apart: drawn);
-            else Section(content, title, refs.Select(ObjectRow), apart: drawn);
+            if (tiles) TileSection(content, title, refs.Select(r => ObjectTile(r, LineOf(state, shown, r, placed: true))).ToList(), index++, apart: drawn);
+            else Section(content, title, refs.Select(r => ObjectRow(r, LineOf(state, shown, r, placed: true))), apart: drawn);
             drawn = true;
         }
         return scroll;

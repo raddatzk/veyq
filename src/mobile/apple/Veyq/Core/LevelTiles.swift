@@ -159,11 +159,12 @@ private struct TileDrop: ViewModifier {
 extension NodeTileItem {
     /// An object's tile, as `ObjectRow` draws its row: its cover, its kind's symbol, the application's facts about it.
     init(
-        ref: ObjectRef, details: [String: [String]], covers: [String: CGImage], picking: Bool, takesShare: (ObjectRef) -> Bool,
+        ref: ObjectRef, details: [String: [String]], places: [String: String] = [:], covers: [String: CGImage], picking: Bool, takesShare: (ObjectRef) -> Bool,
         onOpen: @escaping (ObjectRef) -> Void
     ) {
+        let line = rowLine(ref, details: details, places: places)
         self.init(
-            id: ref.nodeId, name: ref.name, details: details[ref.nodeId].map(joinedLine), cover: covers[ref.nodeId],
+            id: ref.nodeId, name: ref.name, details: line.isEmpty ? nil : joinedLine(line), cover: covers[ref.nodeId],
             symbol: Names.kindSymbol(ref.kind), enabled: !picking || takesShare(ref), menu: ref.at
         ) { onOpen(ref) }
     }

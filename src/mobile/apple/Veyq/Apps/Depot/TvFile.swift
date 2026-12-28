@@ -45,6 +45,7 @@ private struct TvFilePage: View {
         VStack(alignment: .leading, spacing: 30) {
             HStack(alignment: .firstTextBaseline, spacing: 30) {
                 Text(ref.name).font(.title2)
+                if let place = model.place(ref) { Text(place).foregroundStyle(.secondary).lineLimit(1) }
                 Spacer()
                 // core's header plan of the node: on a TV the report alone, where the server takes one
                 TvNodeHeader(model: model, node: ref.at)

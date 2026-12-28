@@ -57,7 +57,7 @@ struct DropBoxScreen: View {
                 ProgressView()
             }
         }
-        .navigationTitle(ref.name)
+        .objectTitle(ref)
         .task(id: ref.nodeId) {
             guard box.page == nil, let page = model.depot.dropBoxPage(NodeAt(scopeId: ref.scopeId, nodeId: ref.nodeId, kind: ref.kind, name: ref.name)) else { return }
             box.start(page)
