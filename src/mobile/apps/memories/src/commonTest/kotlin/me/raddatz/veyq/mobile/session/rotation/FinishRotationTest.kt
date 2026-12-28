@@ -1,6 +1,7 @@
 package me.raddatz.veyq.mobile.session.rotation
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -189,8 +190,10 @@ class FinishRotationTest {
         server.statesGate = gate
         val first = async(Dispatchers.Default) { account.finishRotation() }
         realTime { while (server.count("states") < before + 1) delay(5) }
-        val second = async(Dispatchers.Default) { account.finishRotation() }
-        delay(50)
+        // asked before the gate opens: undispatched, it runs here up to its wait. A `delay` in this body is virtual time, over at
+        // once, and a second asker still waiting for its thread then rightly got a pass of its own (Checks, 2026-12-28)
+        val second = async(Dispatchers.Default, CoroutineStart.UNDISPATCHED) { account.finishRotation() }
+        realTime { delay(50) }
         gate.complete(Unit)
         realTime { first.await(); second.await() }
         assertEquals(before + 1, server.count("states"), "a second pass raced the first")
