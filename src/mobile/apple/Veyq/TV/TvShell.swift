@@ -106,6 +106,7 @@ private struct TvObject: View {
         } else {
             VStack(alignment: .leading, spacing: 20) {
                 Text(ref.name).font(.title2)
+                if let place = model.place(ref) { Text(place).foregroundStyle(.secondary).lineLimit(1) }
                 TvMessage(text: say(.tvOpensElsewhere))
             }
         }
@@ -219,7 +220,7 @@ private struct TvArranged: View {
                 if !list.all.isEmpty {
                     VStack(alignment: .leading, spacing: 24) {
                         if !list.favorites.isEmpty || !list.recent.isEmpty { Text(say(.filterAll)).font(.headline).foregroundStyle(.secondary) }
-                        TvGrid { ForEach(list.all, id: \.nodeId) { ref in TvObjectTile(model: model, ref: ref) } }
+                        TvGrid { ForEach(list.all, id: \.nodeId) { ref in TvObjectTile(model: model, ref: ref, placed: true) } }
                     }
                 }
             }
@@ -239,7 +240,7 @@ private struct TvShelf: View {
             Text(title).font(.headline).foregroundStyle(.secondary)
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 48) {
-                    ForEach(refs, id: \.nodeId) { ref in TvObjectTile(model: model, ref: ref).frame(width: TvTile.width) }
+                    ForEach(refs, id: \.nodeId) { ref in TvObjectTile(model: model, ref: ref, placed: true).frame(width: TvTile.width) }
                 }
                 .padding(.vertical, 30)
             }
@@ -281,14 +282,26 @@ private struct TvNodeTile: View {
     }
 }
 
+extension TvModel {
+    /// Where [ref] lies (core's `Lists.places`): first on its tile's line in a list outside its folder, and under its page's name.
+    func place(_ ref: ObjectRef) -> String? { lists?.places[ref.nodeId].map { say(piece: $0) } }
+}
+
 /// An object's tile: its cover, its name, what its application says of it.
 private struct TvObjectTile: View {
     @Bindable var model: TvModel
     let ref: ObjectRef
+    /// Whether it is shown out of its folder: its place (core's `Lists.places`) comes first on its line.
+    var placed = false
+
+    private var line: String? {
+        let parts = [placed ? model.place(ref) : nil, model.details[ref.nodeId]].compactMap { $0 }
+        return parts.isEmpty ? nil : joinedLine(parts)
+    }
 
     var body: some View {
         Button { model.input(); model.open(ref) } label: {
-            TvTile(name: ref.name, line: model.details[ref.nodeId], image: model.covers[ref.nodeId]?.image, symbol: TvNames.kindSymbol(ref.kind))
+            TvTile(name: ref.name, line: line, image: model.covers[ref.nodeId]?.image, symbol: TvNames.kindSymbol(ref.kind))
         }
         .buttonStyle(.card)
     }

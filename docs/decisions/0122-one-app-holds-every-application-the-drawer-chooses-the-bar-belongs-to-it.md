@@ -58,7 +58,13 @@ two apps, and a store listing, review and signing setup per app for one maintain
 
 5. **Every list follows one rule: Favorites, then Recent, then All,** each ordered by last use, an object listed once.
    An application's list holds its objects **across every space of the tenant as one flat list**, never the tree; the
-   tree is Home's. The app opens where the person left it in that tenant on this device — the place the account's offline store keeps sealed (ADR 0150 § O6, inbox #1415), never another account's —; with none (nothing kept yet, or an account without a store on the device), on Home with the drawer open. A person's
+   tree is Home's. **An object shown out of its folder says where it lies** (owner 2026-12-27: a Pot named *Expenses* in
+   the folder *Mallorca* read as any other in the list): its row and its tile, in an application's list and in the
+   drawer's Favorites and Recent, name the folder right above it first on their second line — *Mallorca · EUR* —, at a
+   space's top the space, and nothing where what lies above did not open. Always, not only where two share a name; the
+   folder alone, not the path, which a phone's row has no room for. Home says none: its title is the folder
+   (core's `RowPlaces`). An open object says it too, under its name in the header and before what its kind says there
+   (*Mallorca · In EUR*), however it was opened: the page is the same from the list and from the folder. The app opens where the person left it in that tenant on this device — the place the account's offline store keeps sealed (ADR 0150 § O6, inbox #1415), never another account's —; with none (nothing kept yet, or an account without a store on the device), on Home with the drawer open. A person's
    Memories on their profile are no application's list and are ordered by date, newest first, as the web orders them
    ([ADR 0144](0144-the-apps-curate-a-memorys-participants-a-persons-profile-a-mediums-capture-time-and-the-banner-the-webs-rules-in-the-core.md) decision 13, built).
 

@@ -124,6 +124,8 @@ sealed interface Screen {
         val favorites: List<ObjectRef>,
         /** What this device opened (core's `Lists.uses`): an application's list shows its Recent from it. */
         val uses: List<me.raddatz.veyq.mobile.navigation.Use> = emptyList(),
+        /** Where each object lies (core's `Lists.places`): what a row outside its folder says first. */
+        val places: Map<String, me.raddatz.veyq.mobile.words.Piece> = emptyMap(),
         val switching: Boolean = false,
         /** "Manage servers" is open over the shell. */
         val managing: List<ManagedServer>? = null,
@@ -149,7 +151,7 @@ sealed interface Screen {
 
         /** The lists as core's shell holds them, for its rules. */
         private val lists: me.raddatz.veyq.mobile.navigation.ShellModel.Lists
-            get() = me.raddatz.veyq.mobile.navigation.ShellModel.Lists(spaces, nodes, objects, favorites, applications, filters, drawer, uses)
+            get() = me.raddatz.veyq.mobile.navigation.ShellModel.Lists(spaces, nodes, objects, favorites, applications, filters, drawer, uses, places)
     }
 }
 
@@ -2615,6 +2617,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             objects = l.objects,
             favorites = l.favorites,
             uses = l.uses,
+            places = l.places,
             switching = gate.switching,
             managing = if (start) null else prior?.managing,
             banner = state.banner,

@@ -24,6 +24,7 @@ struct ShellView: View {
         // A delete's notice and its Undo over the whole shell: a page under a tab bar draws no overlay above it.
         .overlay(alignment: .bottom) { TrashNotice(model: model) }
         .environment(\.rowDetails, model.rowDetails)
+        .environment(\.rowPlaces, model.places)
         .environment(\.covers, model.covers.mapValues(\.image))
         .environment(\.avatars, model.avatars)
         .environment(\.picking, model.incoming != nil)
@@ -194,17 +195,21 @@ struct DrawerList: View {
 
     @ViewBuilder private func refs(_ list: [ObjectRef]) -> some View {
         ForEach(list, id: \.nodeId) { ref in
-            row(ref.name, symbol: Names.kindSymbol(ref.kind),
+            row(ref.name, line: model.places[ref.nodeId], symbol: Names.kindSymbol(ref.kind),
                 selected: model.shell.openObject?.nodeId == ref.nodeId) { if atTop { model.openAtTop(ref) } else { model.open(ref) } }
         }
     }
 
     /// A sidebar row as the web draws it: hover and selection are only the `--app-hover` fill, never bold, never a bar.
-    private func row(_ title: String, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, line: String? = nil, symbol: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Tile(symbol: symbol)
-                Text(title).foregroundStyle(selected ? Role.text : Role.controlText)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(selected ? Role.text : Role.controlText)
+                    if let line { Text(line).font(.caption).foregroundStyle(Role.muted) }
+                }
+                .lineLimit(1)
                 Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
@@ -841,8 +846,33 @@ struct FolderTile: View {
 /// What each object's row says beside its name, by node id (`AppModel.rowDetails`).
 extension EnvironmentValues {
     @Entry var rowDetails: [String: [String]] = [:]
+    /// Where each object lies, by node id (`AppModel.places`): what a list outside its folder says first.
+    @Entry var rowPlaces: [String: String] = [:]
     /// Each listed node's cover, by node id (`AppModel.covers`).
     @Entry var covers: [String: CGImage] = [:]
+}
+
+/// [ref]'s second line in its parts: its place where [places] holds it, then its application's facts.
+func rowLine(_ ref: ObjectRef, details: [String: [String]], places: [String: String]) -> [String] {
+    (places[ref.nodeId].map { [$0] } ?? []) + (details[ref.nodeId] ?? [])
+}
+
+/// An open object's title: its name, and under it where it lies, however it was opened (ADR 0122 decision 5), then what its
+/// kind says ([line]: a Pot's currency).
+private struct ObjectTitle: ViewModifier {
+    let ref: ObjectRef
+    let line: String?
+    @Environment(\.rowPlaces) private var places
+
+    func body(content: Content) -> some View {
+        content
+            .navigationTitle(ref.name)
+            .navigationSubtitle(joinedLine([places[ref.nodeId], line].compactMap { $0 }))
+    }
+}
+
+extension View {
+    func objectTitle(_ ref: ObjectRef, line: String? = nil) -> some View { modifier(ObjectTitle(ref: ref, line: line)) }
 }
 
 /// A kept link's row on a level (ADR 0150 decision 6): its name and the link's symbol; a tap opens its page. It takes
@@ -874,7 +904,10 @@ struct BookmarkRow: View {
 struct ObjectRow: View {
     let ref: ObjectRef
     let onOpen: (ObjectRef) -> Void
+    /// Whether the list shows it out of its folder: its place comes first on its second line.
+    var placed = false
     @Environment(\.rowDetails) private var details
+    @Environment(\.rowPlaces) private var places
     @Environment(\.picking) private var picking
     @Environment(\.takesShare) private var takesShare
     @Environment(\.covers) private var covers
@@ -895,7 +928,8 @@ struct ObjectRow: View {
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ref.name).fontWeight(.bold).foregroundStyle(Role.text)
-                    if let d = details[ref.nodeId], !d.isEmpty { Text(joinedLine(d)).font(.caption).foregroundStyle(Role.muted) }
+                    let line = rowLine(ref, details: details, places: placed ? places : [:])
+                    if !line.isEmpty { Text(joinedLine(line)).font(.caption).foregroundStyle(Role.muted).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Role.muted)
@@ -929,6 +963,8 @@ struct Creating: Identifiable {
 
 /// The shell's banners below a page's navigation bar, which an inset on the shell would slide under: offline, "Offline —
 /// content as of …" (ADR 0140 decision 10); picking a place for what another app shared (ADR 0138).
+/// Each banner's background keeps to its own edges (`ignoresSafeAreaEdges: []`): one that runs on into the safe area above
+/// covers the page's large title.
 struct Picking: ViewModifier {
     let model: AppModel
 
@@ -973,7 +1009,7 @@ struct FinishProfileNotice: View {
         .padding(.horizontal)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.bar)
+        .background(.bar, ignoresSafeAreaEdges: [])
     }
 }
 
@@ -1003,7 +1039,7 @@ struct KitNotice: View {
         .padding(.horizontal)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.bar)
+        .background(.bar, ignoresSafeAreaEdges: [])
         .accessibilityIdentifier("kit-notice")
     }
 }
@@ -1063,6 +1099,7 @@ struct ArrangedListView: View {
     /// Which list this is, for where it was scrolled to (`KeepsScroll`).
     let key: String
     @Environment(\.rowDetails) private var details
+    @Environment(\.rowPlaces) private var places
     @Environment(\.covers) private var covers
     @Environment(\.picking) private var picking
     @Environment(\.takesShare) private var takesShare
@@ -1099,7 +1136,7 @@ struct ArrangedListView: View {
 
     @ViewBuilder private func tiles(_ refs: [ObjectRef], heading: String?) -> some View {
         if let heading { SectionLabel(title: heading).padding(.horizontal) }
-        NodeTiles(items: refs.map { NodeTileItem(ref: $0, details: details, covers: covers, picking: picking, takesShare: takesShare, onOpen: onOpen) }, width: tilesWidth, model: model)
+        NodeTiles(items: refs.map { NodeTileItem(ref: $0, details: details, places: places, covers: covers, picking: picking, takesShare: takesShare, onOpen: onOpen) }, width: tilesWidth, model: model)
             .padding(.horizontal)
     }
 
@@ -1107,7 +1144,7 @@ struct ArrangedListView: View {
     /// lists draw it too (#1053).
     private func rows(_ refs: [ObjectRef]) -> some View {
         ForEach(refs, id: \.nodeId) { ref in
-            ObjectRow(ref: ref, onOpen: onOpen).listRowBackground(Role.surface).modifier(NodeRowMenu(model: model, node: ref.at))
+            ObjectRow(ref: ref, onOpen: onOpen, placed: true).listRowBackground(Role.surface).modifier(NodeRowMenu(model: model, node: ref.at))
         }
     }
 }
@@ -1246,7 +1283,7 @@ struct ObjectPlaceholder: View {
         } description: {
             Text(say(.notBuilt))
         }
-        .navigationTitle(ref.name)
+        .objectTitle(ref)
     }
 }
 

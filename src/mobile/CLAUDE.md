@@ -284,7 +284,8 @@ A Gradle build of its own, run through its own wrapper.
   host's order; no centre: the core's opening view for that size), its tiles `Map.Tile(map, tile)` → `Answer.Bytes`, a
   cluster `Map.Tap`, closed by `Map.Close`, its page (a gallery, a lightbox) or the tenant; the consent `Map.TurnOn|TurnOff`
   and `Watched.MapServices` (Settings). The facts line rides `GalleryShown` (`date`, `place`, `editsFacts`, `tracks`); a
-  row's date `Memories.Dates`; the editors `Date.Open|Mode|From|To|Save|Close` (`Watched.Date`) and
+  row's date `Memories.Dates` (its other facts, a Pot's currency or a file's size, ride `ShellShown.rowDetails`, core's
+  `ShellModel.rowDetails`: read anew after every read of the lists, `ShellRowDetailsTest`); the editors `Date.Open|Mode|From|To|Save|Close` (`Watched.Date`) and
   `Place.Open|Name|Level|ToggleName|Follow|Save|Remove|Close` (`Watched.Place`; a centre the host moved on the place's map
   is the member's pan); a photo's name `Lightbox.Place`; the Map view `Tracks.Open|Show|Select|Add(paths)|Confirm|Cancel|
   Edit|Remove|Download|Report|Seen|Close` (`Watched.Tracks`). No address crosses: a tile is asked by its id, the hosts are

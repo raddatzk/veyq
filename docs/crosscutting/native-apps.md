@@ -347,6 +347,10 @@ a node's cover with its crop, core's header for every kind, a report to the mode
 The drawer shows only a section with something in it, and every switcher row names its server (and the account where
 two signed-in accounts list the same tenant) — the owner's rules of 2026-11-19, core's `Lists.drawerSections` and
 `ShellWords.switcher` on every app ([src/mobile/CLAUDE.md](../../src/mobile/CLAUDE.md), the drawer and the switcher).
+A row, a tile or a drawer entry that shows an object out of its folder says the folder, at a space's top the space, first
+on its second line, and an open object under its name in the header (ADR 0122 decision 5; core's `RowPlaces`,
+`RowPlacesTest`), on every app and both TVs; seen on Android 2026-12-27, Linux, iPhone and Mac 2026-12-28, Windows'
+and the TVs' look owed (inbox #1454).
 Recent is each account's (ADR 0122 decision 6, inbox #1423): sealed per tenant in the account's offline store (kind
 `recent`), in memory for the session where the account has none (not trusted, a TV); the per-install list of before is
 removed at every start (`RecentTest`, `LegacyRecentTest`, each bitten). Measured 2026-11-27 on Android

@@ -41,9 +41,10 @@ object RowDetails {
         covers = covers ?: previous.covers,
     )
 
-    suspend fun read(tenant: TenantSession, previous: Read): Read = merge(
-        AppKinds.rowParts.associate { part -> part.key to runCatching { part.read(tenant) }.getOrNull() },
-        runCatching { NodeCover.framed(tenant) }.getOrNull(),
-        previous,
-    )
+    suspend fun read(tenant: TenantSession, previous: Read): Read = merge(parts(tenant), runCatching { NodeCover.framed(tenant) }.getOrNull(), previous)
+
+    /** [read] without the covers, for a host that asks each row's cover by itself ([ShellModel.rowDetails]). */
+    internal suspend fun facts(tenant: TenantSession, previous: Read): Read = merge(parts(tenant), null, previous)
+
+    private suspend fun parts(tenant: TenantSession) = AppKinds.rowParts.associate { part -> part.key to runCatching { part.read(tenant) }.getOrNull() }
 }

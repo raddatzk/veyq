@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use adw::prelude::*;
 use gtk::{gdk, glib};
 
-use crate::bridge::{self, wire::Answer, wire::ApplicationId, wire::ArrangedList, wire::Call, wire::Crop, wire::NodeRef, wire::ObjectRef, wire::QueuedItem,
+use crate::bridge::{self, wire::Answer, wire::ApplicationId, wire::Call, wire::Crop, wire::NodeRef, wire::ObjectRef, wire::QueuedItem,
     wire::ShellModelState, wire::ShellShown, wire::FolderRef, wire::ViewModeShown};
 use crate::core_ui::tiles::{self, Tile};
 use crate::core_ui::drop::Drops;
@@ -45,17 +45,43 @@ pub fn app_name(shown: &ShellShown, app: ApplicationId) -> String {
 }
 
 /// A row that opens [r] in its application when activated; its kind's icon, replaced by its cover where it has one
-/// ([cover_prefix]), as every row on the phones.
-pub fn object_row(r: &ObjectRef) -> adw::ActionRow {
+/// ([cover_prefix]), as every row on the phones. [line]: its second line ([line_of]), a Memory's date after it.
+fn object_row(r: &ObjectRef, line: Option<String>) -> adw::ActionRow {
     let row = adw::ActionRow::builder().title(glib_escape(&r.name)).activatable(true).build();
     row.add_prefix(&cover_prefix(gtk::Image::from_icon_name(kind_icon(&r.kind)), &r.node_id));
+    if let Some(l) = &line {
+        row.set_subtitle(&glib_escape(l));
+        // a folder may be named at length: cut, never a taller row
+        row.set_subtitle_lines(1);
+    }
     if r.kind == "MEMORY" {
-        dated(&row, &r.node_id);
+        date_on(row.upcast_ref(), &r.node_id, line);
     }
     let open = r.clone();
     row.connect_activated(move |_| bridge::send(Call::ShellOpen { r#ref: open.clone() }));
     row
 }
+
+/// Where [r] lies, in the person's words (the core's `Lists.places`): what a list outside its folder says first.
+pub fn place_of(state: &ShellModelState, r: &ObjectRef) -> Option<String> {
+    state.lists.places.get(&r.node_id).map(said::piece)
+}
+
+/// What [r]'s row and tile say on their second line: its place where the list shows it out of its folder ([placed]), then
+/// its application's facts (the core's `ShellShown.row_details`: a Pot's currency, a file's size); none where there is neither.
+fn line_of(state: &ShellModelState, shown: &ShellShown, r: &ObjectRef, placed: bool) -> Option<String> {
+    let place = if placed { place_of(state, r) } else { None };
+    let facts = shown.row_details.get(&r.node_id).map(|f| said::line(f));
+    Some(second_line(place.as_deref(), facts.as_deref())).filter(|l| !l.is_empty())
+}
+
+/// A second line: [place], then an application's [line], each where there is one.
+fn second_line(place: Option<&str>, line: Option<&str>) -> String {
+    said::joined(&place.into_iter().chain(line).filter(|p| !p.is_empty()).collect::<Vec<_>>())
+}
+
+/// A row or tile drawn with a second line that is told again: its node, its place, the widget.
+type DatedRow = (String, Option<String>, glib::WeakRef<gtk::Widget>);
 
 thread_local! {
     /// The rows' second lines an application handed (Memories' dates, `apps::memories::dates`), by node id; the objects
@@ -64,33 +90,29 @@ thread_local! {
     static LINES_ASKED: RefCell<(String, bool)> = const { RefCell::new((String::new(), false)) };
     /// The rows and tiles drawn that show a second line (a row's subtitle, a tile's second line), each told it again when
     /// the lines arrive.
-    static DATED_ROWS: RefCell<Vec<(String, glib::WeakRef<gtk::Widget>)>> = const { RefCell::new(Vec::new()) };
+    static DATED_ROWS: RefCell<Vec<DatedRow>> = const { RefCell::new(Vec::new()) };
 }
 
-/// A Memory's row's second line, its date (ADR 0143 decision 5; the facts line's way of saying it), set now where it is
-/// held and again whenever the lines arrive.
-fn dated(row: &adw::ActionRow, node_id: &str) {
-    date_on(row.upcast_ref(), node_id);
+/// A Memory's tile's second line, its place and its date, as [date_on] tells a row's.
+pub fn dated_label(line: &gtk::Label, node_id: &str, place: Option<String>) {
+    date_on(line.upcast_ref(), node_id, place);
 }
 
-/// A Memory's tile's second line, its date, as [dated] tells a row's.
-pub fn dated_label(line: &gtk::Label, node_id: &str) {
-    date_on(line.upcast_ref(), node_id);
-}
-
-fn date_on(widget: &gtk::Widget, node_id: &str) {
+/// A Memory's date on its second line, after its [place] (ADR 0143 decision 5; the facts line's way of saying it), set now
+/// where it is held and again whenever the lines arrive.
+fn date_on(widget: &gtk::Widget, node_id: &str, place: Option<String>) {
     if let Some(text) = ROW_LINES.with(|d| d.borrow().get(node_id).cloned()) {
-        set_date(widget, &text);
+        set_line(widget, &second_line(place.as_deref(), Some(&text)));
     }
     DATED_ROWS.with(|r| {
         let mut r = r.borrow_mut();
-        r.retain(|(_, w)| w.upgrade().is_some());
-        r.push((node_id.to_owned(), widget.downgrade()));
+        r.retain(|(_, _, w)| w.upgrade().is_some());
+        r.push((node_id.to_owned(), place, widget.downgrade()));
     });
 }
 
-/// [text] as [widget]'s date: a row's subtitle (markup), a tile's line (plain).
-fn set_date(widget: &gtk::Widget, text: &str) {
+/// [text] as [widget]'s second line: a row's subtitle (markup), a tile's line (plain).
+fn set_line(widget: &gtk::Widget, text: &str) {
     if let Some(row) = widget.downcast_ref::<adw::ActionRow>() {
         row.set_subtitle(&glib_escape(text));
     } else if let Some(line) = widget.downcast_ref::<gtk::Label>() {
@@ -118,10 +140,10 @@ pub fn lines_arrived(lines: Option<HashMap<String, String>>) {
     let Some(lines) = lines else { return };
     ROW_LINES.with(|d| *d.borrow_mut() = lines);
     DATED_ROWS.with(|r| {
-        for (node, row) in r.borrow().iter() {
+        for (node, place, row) in r.borrow().iter() {
             if let Some(row) = row.upgrade() {
-                let text = ROW_LINES.with(|d| d.borrow().get(node).cloned()).unwrap_or_default();
-                set_date(&row, &text);
+                let text = ROW_LINES.with(|d| d.borrow().get(node).cloned());
+                set_line(&row, &second_line(place.as_deref(), text.as_deref()));
             }
         }
     });
@@ -317,7 +339,7 @@ pub fn home(state: &ShellModelState, shown: &ShellShown, drops: Option<&Drops>, 
             list.set_title(&said::key(heading));
         }
         if as_tiles {
-            list.add(&level_tiles(state, &g.nodes, g.folders, drops, toasts, selecting));
+            list.add(&level_tiles(state, shown, &g.nodes, g.folders, drops, toasts, selecting));
             content.append(&list);
             continue;
         }
@@ -334,7 +356,7 @@ pub fn home(state: &ShellModelState, shown: &ShellShown, drops: Option<&Drops>, 
                 row_menu(&row, &node_at(n), toasts);
                 list.add(&row);
             } else if let Some(o) = state.lists.objects.iter().find(|o| o.scope_id == n.scope_id && o.node_id == n.node_id) {
-                let row = object_row(o);
+                let row = object_row(o, line_of(state, shown, o, false));
                 row_menu(&row, &object_at(o), toasts);
                 list.add(&row);
             } else if n.kind == crate::core_ui::bookmark_page::KIND {
@@ -384,7 +406,7 @@ fn queued_row(q: &QueuedItem) -> adw::ActionRow {
 
 /// A group of Home's level as tiles: a folder's enters it (and takes a drop as its row does), an object's opens it.
 fn level_tiles(
-    state: &ShellModelState, nodes: &[NodeRef], folders: bool, drops: Option<&Drops>, toasts: &adw::ToastOverlay,
+    state: &ShellModelState, shown: &ShellShown, nodes: &[NodeRef], folders: bool, drops: Option<&Drops>, toasts: &adw::ToastOverlay,
     selecting: Option<&crate::bridge::wire::ShownSelection>,
 ) -> gtk::FlowBox {
     let mut tiles = Vec::new();
@@ -398,7 +420,7 @@ fn level_tiles(
                 open: Box::new(move || bridge::send(Call::ShellEnter { folder: folder.clone() })), selected: None });
             dropping.push(drops.and_then(|d| d.onto_row(n)));
         } else if let Some(o) = state.lists.objects.iter().find(|o| o.scope_id == n.scope_id && o.node_id == n.node_id) {
-            tiles.push(object_tile(o));
+            tiles.push(object_tile(o, line_of(state, shown, o, false)));
             dropping.push(None);
         } else if n.kind == crate::core_ui::bookmark_page::KIND {
             let node = node_at(n);
@@ -443,10 +465,10 @@ fn object_at(r: &ObjectRef) -> crate::bridge::wire::NodeAt {
     crate::bridge::wire::NodeAt { scope_id: r.scope_id.clone(), node_id: r.node_id.clone(), kind: r.kind.clone(), name: r.name.clone() }
 }
 
-/// An object as a tile: opens in its application; a Memory's second line its date, as its row's.
-fn object_tile(r: &ObjectRef) -> Tile {
+/// An object as a tile: opens in its application; its second line [line] and a Memory's date, as its row's.
+fn object_tile(r: &ObjectRef, line: Option<String>) -> Tile {
     let open = r.clone();
-    Tile { name: r.name.clone(), subtitle: None, dated: r.kind == "MEMORY", icon: kind_icon(&r.kind), node_id: r.node_id.clone(),
+    Tile { name: r.name.clone(), subtitle: line, dated: r.kind == "MEMORY", icon: kind_icon(&r.kind), node_id: r.node_id.clone(),
         open: Box::new(move || bridge::send(Call::ShellOpen { r#ref: open.clone() })), selected: None }
 }
 
@@ -500,11 +522,11 @@ fn filter_group(state: &ShellModelState, shown: &ShellShown) -> adw::ToggleGroup
     group
 }
 
-/// An application's own list: Favorites, Recent, then the rest, each where it holds something.
-pub fn list(list: Option<&ArrangedList>, view: ViewModeShown, toasts: &adw::ToastOverlay) -> gtk::Widget {
-    let as_tiles = view == ViewModeShown::Tiles;
+/// An application's own list: Favorites, Recent, then the rest, each where it holds something; each object with its place.
+pub fn list(state: &ShellModelState, shown: &ShellShown, toasts: &adw::ToastOverlay) -> gtk::Widget {
+    let as_tiles = shown.view == ViewModeShown::Tiles;
     let (scroll, content) = column(as_tiles);
-    let Some(l) = list.filter(|l| !(l.favorites.is_empty() && l.recent.is_empty() && l.all.is_empty())) else {
+    let Some(l) = shown.list.as_ref().filter(|l| !(l.favorites.is_empty() && l.recent.is_empty() && l.all.is_empty())) else {
         content.append(&empty());
         return scroll.upcast();
     };
@@ -517,14 +539,14 @@ pub fn list(list: Option<&ArrangedList>, view: ViewModeShown, toasts: &adw::Toas
             group.set_title(&t);
         }
         if as_tiles {
-            let grid = tiles::grid(refs.iter().map(object_tile).collect());
+            let grid = tiles::grid(refs.iter().map(|r| object_tile(r, line_of(state, shown, r, true))).collect());
             menus_on(&grid, &refs.iter().map(object_at).collect::<Vec<_>>(), toasts);
             group.add(&grid);
             content.append(&group);
             continue;
         }
         for r in refs {
-            let row = object_row(r);
+            let row = object_row(r, line_of(state, shown, r, true));
             row_menu(&row, &object_at(r), toasts);
             group.add(&row);
         }
@@ -538,6 +560,15 @@ mod tests {
     use super::*;
 
     /// A row's cover is the part of the stored picture the core's cut names, nothing outside it.
+    #[test]
+    fn a_second_line_says_the_place_first_and_leaves_out_what_is_missing() {
+        assert_eq!(second_line(Some("Mallorca"), Some("Aug 2026")), said::joined(&["Mallorca", "Aug 2026"]));
+        assert_eq!(second_line(Some("Mallorca"), None), "Mallorca");
+        assert_eq!(second_line(None, Some("Aug 2026")), "Aug 2026");
+        assert_eq!(second_line(Some("Mallorca"), Some("")), "Mallorca");
+        assert_eq!(second_line(None, None), "");
+    }
+
     #[test]
     fn a_rows_cover_is_the_part_the_cut_names() {
         // 3 × 2, each pixel's blue byte its index (B, G, R, A premultiplied, opaque)

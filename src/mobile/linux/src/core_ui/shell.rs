@@ -124,6 +124,8 @@ pub struct Shell {
     content_view: adw::ToolbarView,
     content_header: adw::HeaderBar,
     content_title: adw::WindowTitle,
+    /// The line under it.
+    title_line: Rc<RefCell<TitleLine>>,
     back: gtk::Button,
     /// The header bar's end, where the node on screen draws its actions (`header`).
     header_bar: gtk::Box,
@@ -388,6 +390,7 @@ impl Shell {
             content_view,
             content_header,
             content_title,
+            title_line: Rc::default(),
             back,
             header_bar,
             refresh,
@@ -882,8 +885,9 @@ impl Shell {
         self.sidebar.remove_all();
         let mut targets = Vec::new();
         let mut selected = gtk::INVALID_LIST_POSITION;
-        let mut add = |section: &adw::SidebarSection, title: &str, icon: &str, target: Option<Target>, chosen: bool| {
+        let mut add = |section: &adw::SidebarSection, title: &str, line: Option<String>, icon: &str, target: Option<Target>, chosen: bool| {
             let item = adw::SidebarItem::new(title);
+            item.set_subtitle(line.as_deref());
             item.set_icon_name(Some(icon));
             item.set_enabled(target.is_some());
             if chosen {
@@ -895,7 +899,7 @@ impl Shell {
         let opened = |r: &ObjectRef| shell.open_object.as_ref().is_some_and(|o| o.scope_id == r.scope_id && o.node_id == r.node_id);
 
         let top = adw::SidebarSection::new();
-        add(&top, &words::drawer_home(), "user-home-symbolic", Some(Target::Home), shown.is_home);
+        add(&top, &words::drawer_home(), None, "user-home-symbolic", Some(Target::Home), shown.is_home);
         self.sidebar.append(top);
         // only the sections with something in them (core's `Lists.drawerSections`; owner 2026-11-19)
         for kind in &shown.drawer_sections {
@@ -911,20 +915,20 @@ impl Shell {
                 DrawerSection::Favorites => {
                     section.set_title(Some(&words::drawer_favorites()));
                     for r in &state.lists.drawer.favorites {
-                        add(&section, &r.name, kind_icon(&r.kind), Some(Target::Object(r.clone())), opened(r));
+                        add(&section, &r.name, home::place_of(state, r), kind_icon(&r.kind), Some(Target::Object(r.clone())), opened(r));
                     }
                 }
                 DrawerSection::Recent => {
                     section.set_title(Some(&words::drawer_recent()));
                     for r in &state.lists.drawer.recent {
-                        add(&section, &r.name, kind_icon(&r.kind), Some(Target::Object(r.clone())), opened(r));
+                        add(&section, &r.name, home::place_of(state, r), kind_icon(&r.kind), Some(Target::Object(r.clone())), opened(r));
                     }
                 }
                 DrawerSection::Applications => {
                     section.set_title(Some(&words::drawer_applications()));
                     for app in &state.lists.applications {
                         let chosen = shell.application == Some(*app) && shell.open_object.is_none();
-                        add(&section, &app_name(shown, *app), app_icon(*app), Some(Target::Application(*app)), chosen);
+                        add(&section, &app_name(shown, *app), None, app_icon(*app), Some(Target::Application(*app)), chosen);
                     }
                 }
             }
@@ -1018,6 +1022,10 @@ impl Shell {
         };
         self.content.set_title(&title);
         self.content_title.set_title(&title);
+        // an open object says where it lies, however it was opened (ADR 0122 decision 5)
+        let place = shell.open_object.as_ref().filter(|_| shell.person.is_none() && shell.bookmark.is_none()).and_then(|o| home::place_of(state, o));
+        self.title_line.borrow_mut().place = place;
+        self.title_line.borrow().show(&self.content_title);
         // the shell's own back where it has one; else, collapsed, the split view's back to the sidebar
         self.back.set_visible(shown.can_go_back);
         self.content_header.set_show_back_button(!shown.can_go_back);
@@ -1109,7 +1117,7 @@ impl Shell {
                     Some(own) => own,
                     None => {
                         let list = if shell.application.is_some() {
-                            home::list(shown.list.as_ref(), shown.view, &self.toasts)
+                            home::list(state, shown, &self.toasts)
                         } else {
                             // a folder's level starts with its head, as an object's page (none on a space's root)
                             home::home(state, shown, Some(&self.drops()), self.header.borrow().as_ref().map(Header::hero), &self.toasts)
@@ -1177,6 +1185,7 @@ impl Shell {
     fn frame(&self) -> Frame {
         let held = Rc::downgrade(&self.header);
         let title = self.content_title.downgrade();
+        let line = self.title_line.clone();
         Frame {
             window: self.window.clone().upcast(),
             toasts: self.toasts.clone(),
@@ -1193,7 +1202,8 @@ impl Shell {
             }),
             subtitle: Rc::new(move |text| {
                 if let Some(title) = title.upgrade() {
-                    title.set_subtitle(text);
+                    line.borrow_mut().page = text.to_owned();
+                    line.borrow().show(&title);
                 }
             }),
         }
@@ -1210,7 +1220,26 @@ impl Shell {
         while let Some(child) = self.page_start.first_child() {
             self.page_start.remove(&child);
         }
-        self.content_title.set_subtitle("");
+        self.title_line.borrow_mut().page.clear();
+        self.title_line.borrow().show(&self.content_title);
+    }
+}
+
+/// The line under the content's title: where the open object lies (`home::place_of`), then what its page says there (a
+/// Memory's count) — each set by its own moment, so neither takes the other's words away.
+#[derive(Default)]
+struct TitleLine {
+    place: Option<String>,
+    page: String,
+}
+
+impl TitleLine {
+    fn text(&self) -> String {
+        said::joined(&self.place.iter().map(String::as_str).chain([self.page.as_str()]).filter(|p| !p.is_empty()).collect::<Vec<_>>())
+    }
+
+    fn show(&self, title: &adw::WindowTitle) {
+        title.set_subtitle(&self.text());
     }
 }
 
@@ -1334,6 +1363,17 @@ fn put_back(target: f64, upper: f64, page: f64, settled: bool) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The line under the title: the place stays when a page opens or says nothing, and the page's own words follow it.
+    #[test]
+    fn the_titles_line_says_the_place_then_the_pages_words() {
+        let mut line = TitleLine { place: Some("Mallorca".into()), page: String::new() };
+        assert_eq!(line.text(), "Mallorca");
+        line.page = "3 items".into();
+        assert_eq!(line.text(), said::joined(&["Mallorca", "3 items"]));
+        line.place = None;
+        assert_eq!(line.text(), "3 items");
+    }
 
     /// A place link while Settings shows (inbox #1424): the bridge answers a moved shell PLACE, and the window lets Settings
     /// go for it — before, Linux read only LINK and SETTINGS, and the moved folder stayed hidden under Settings (measured

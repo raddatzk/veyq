@@ -195,7 +195,7 @@ fun ShellScreen(s: Screen.Signed, model: AppModel) {
     val covers by model.covers.collectAsStateWithLifecycle()
     // how every level is drawn: the account's one view choice on this device (ADR 0149 decision 8)
     val levelView by model.levelView.collectAsStateWithLifecycle()
-    androidx.compose.runtime.CompositionLocalProvider(LocalRowDetails provides rowDetails, LocalAvatars provides avatars, LocalFaces provides faces, LocalPicking provides (incoming != null), LocalTakesShare provides model::takesShare, LocalCovers provides covers, LocalShellNotices provides ShellNotices(snackbar, scope), LocalLevelView provides levelView) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalRowDetails provides rowDetails, LocalRowPlaces provides s.places, LocalAvatars provides avatars, LocalFaces provides faces, LocalPicking provides (incoming != null), LocalTakesShare provides model::takesShare, LocalCovers provides covers, LocalShellNotices provides ShellNotices(snackbar, scope), LocalLevelView provides levelView) {
     val drawerContent: @Composable () -> Unit = {
         Drawer(
             s,
@@ -252,7 +252,12 @@ fun ShellScreen(s: Screen.Signed, model: AppModel) {
                                 shell.bookmark != null -> Text(shell.bookmark!!.name, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 shell.openObject != null -> Column {
                                     Text(shell.openObject!!.name, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                                    contribution?.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = role(LocalPalette.current.muted)) }
+                                    // where it lies, however it was opened (ADR 0122 decision 5), then what its kind says (a Pot's currency)
+                                    val line = listOfNotNull(s.places[shell.openObject!!.nodeId]?.let { piece(it) }, contribution?.subtitle)
+                                    if (line.isNotEmpty()) Text(
+                                        line.joined(), style = MaterialTheme.typography.bodySmall, color = role(LocalPalette.current.muted),
+                                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.testTag("object-line"),
+                                    )
                                 }
                                 shell.application != null -> Text(appName(shell.application!!), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                                 shell.folder != null -> Text(shell.folder!!.displayName, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
@@ -958,10 +963,16 @@ private fun Tile(icon: ImageVector) {
 
 /** A sidebar row as the web draws it: hover and selection are only the `--app-hover` fill, never bold, never a bar. */
 @Composable
-private fun Row(app: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun Row(app: ImageVector, label: String, selected: Boolean, line: String? = null, onClick: () -> Unit) {
     val palette = LocalPalette.current
     NavigationDrawerItem(
-        label = { Text(label) },
+        label = {
+            if (line == null) Text(label)
+            else Column {
+                Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(line, style = MaterialTheme.typography.bodySmall, color = role(palette.muted), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        },
         icon = { Tile(app) },
         selected = selected,
         onClick = onClick,
@@ -978,7 +989,7 @@ private fun Row(app: ImageVector, label: String, selected: Boolean, onClick: () 
 @Composable
 private fun ObjectItems(refs: List<ObjectRef>, open: ObjectRef?, onOpen: (ObjectRef) -> Unit) {
     for (ref in refs) {
-        Row(app = kindIcon(ref.kind), label = ref.name, selected = open?.nodeId == ref.nodeId && open.scopeId == ref.scopeId) { onOpen(ref) }
+        Row(app = kindIcon(ref.kind), label = ref.name, line = LocalRowPlaces.current[ref.nodeId]?.let { piece(it) }, selected = open?.nodeId == ref.nodeId && open.scopeId == ref.scopeId) { onOpen(ref) }
     }
 }
 
@@ -1028,14 +1039,14 @@ internal val LocalListStates = androidx.compose.runtime.staticCompositionLocalOf
 internal val LocalCovers = androidx.compose.runtime.staticCompositionLocalOf<Map<String, Pair<String, androidx.compose.ui.graphics.ImageBitmap>>> { emptyMap() }
 
 @Composable
-private fun ObjectRow(ref: ObjectRef, onOpen: (ObjectRef) -> Unit, onMenu: (() -> Unit)? = null) {
-    val details = LocalRowDetails.current[ref.nodeId].orEmpty()
+private fun ObjectRow(ref: ObjectRef, onOpen: (ObjectRef) -> Unit, onMenu: (() -> Unit)? = null, placed: Boolean = false) {
+    val details = rowLine(ref, placed)
     // Picking a place for what was shared: only a kind that takes it can be chosen (ADR 0138 decision 1).
     val takes = !LocalPicking.current || LocalTakesShare.current(ref)
     ListItem(
         headlineContent = { Text(ref.name, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
         // The application's facts about the object (a Pot: its currency), left out when it has none.
-        supportingContent = details.takeIf { it.isNotEmpty() }?.let { { Text(it.joined(), color = role(LocalPalette.current.muted)) } },
+        supportingContent = details.takeIf { it.isNotEmpty() }?.let { { Text(it.joined(), color = role(LocalPalette.current.muted), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) } },
         // the node's cover where it has one (core's row visual), else its kind's tile
         leadingContent = {
             val cover = LocalCovers.current[ref.nodeId]?.second
@@ -1060,9 +1071,9 @@ private fun LazyListScope.group(title: Int?, refs: List<ObjectRef>, model: AppMo
     if (refs.isEmpty()) return
     if (title != null) item { Section(stringResource(title)) }
     if (columns > 0) tileRows(refs, columns, key = { "${title}-${it.scopeId}-${it.nodeId}" }, inset = 8.dp) { ref, modifier ->
-        WithRowMenu(ref.at, model, modifier) { menu -> ObjectTile(ref, Modifier, onOpen, menu) }
+        WithRowMenu(ref.at, model, modifier) { menu -> ObjectTile(ref, Modifier, onOpen, menu, placed = true) }
     }
-    else items(refs, key = { "${title}-${it.scopeId}-${it.nodeId}" }) { ref -> WithRowMenu(ref.at, model, Modifier) { menu -> ObjectRow(ref, onOpen, menu) } }
+    else items(refs, key = { "${title}-${it.scopeId}-${it.nodeId}" }) { ref -> WithRowMenu(ref.at, model, Modifier) { menu -> ObjectRow(ref, onOpen, menu, placed = true) } }
 }
 
 /** An object as a level's tile ([LevelTile]): its cover, its name, the application's facts; a pick dims what does not take it. */
@@ -1080,8 +1091,8 @@ private fun BookmarkRow(node: me.raddatz.veyq.mobile.navigation.NodeAt, onMenu: 
 }
 
 @Composable
-private fun ObjectTile(ref: ObjectRef, modifier: Modifier, onOpen: (ObjectRef) -> Unit, onMenu: (() -> Unit)? = null) {
-    val details = LocalRowDetails.current[ref.nodeId].orEmpty()
+private fun ObjectTile(ref: ObjectRef, modifier: Modifier, onOpen: (ObjectRef) -> Unit, onMenu: (() -> Unit)? = null, placed: Boolean = false) {
+    val details = rowLine(ref, placed)
     val takes = !LocalPicking.current || LocalTakesShare.current(ref)
     LevelTile(
         ref.name, details.takeIf { it.isNotEmpty() }?.joined(), LocalCovers.current[ref.nodeId]?.second, kindIcon(ref.kind),
@@ -1136,6 +1147,14 @@ private fun tabIcon(tab: BarTab, kind: String?): ImageVector = when (tab.key) {
 
 @Composable
 internal fun tabLabel(tab: BarTab, kind: String?): String = say(me.raddatz.veyq.mobile.AppKinds.tabWord(tab, kind))
+
+/** Where each object lies, by node id (core's `Lists.places`): what a list outside its folder says first. */
+internal val LocalRowPlaces = androidx.compose.runtime.compositionLocalOf<Map<String, me.raddatz.veyq.mobile.words.Piece>> { emptyMap() }
+
+/** [ref]'s second line in its parts: its place where the list shows it out of its folder ([placed]), then its application's facts. */
+@Composable
+internal fun rowLine(ref: ObjectRef, placed: Boolean): List<String> =
+    listOfNotNull(if (placed) LocalRowPlaces.current[ref.nodeId]?.let { piece(it) } else null) + LocalRowDetails.current[ref.nodeId].orEmpty()
 
 /** What each object's row says beside its name, by node id (`AppModel.rowDetails`). */
 internal val LocalRowDetails = androidx.compose.runtime.compositionLocalOf<Map<String, List<String>>> { emptyMap() }

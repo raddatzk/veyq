@@ -12,7 +12,7 @@ use gtk::glib;
 
 use crate::bridge::{self, wire::Answer, wire::Call};
 
-/// One tile: its name and second line ([dated]: a Memory's date, told as its row is), its kind's [icon], the node whose
+/// One tile: its name and second line ([dated]: a Memory's date after it, told as its row is), its kind's [icon], the node whose
 /// cover it shows, and what activating it does.
 pub struct Tile {
     pub name: String,
@@ -165,7 +165,7 @@ fn tile(t: &Tile) -> (gtk::FlowBoxChild, gtk::Widget) {
         child.update_property(&[gtk::accessible::Property::Description(&subtitle)]);
     }
     if t.dated {
-        crate::core_ui::home::dated_label(&line, &t.node_id);
+        crate::core_ui::home::dated_label(&line, &t.node_id, t.subtitle.clone());
     }
     (child, cover.upcast())
 }
