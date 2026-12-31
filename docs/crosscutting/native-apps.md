@@ -727,8 +727,8 @@ Restore. The Use pages:
     opened showed its window again (stale, the first link), while UI Automation drove the dialog beneath; gone after a
     restart. Whether a person sees it on a real display is checked in the next Windows pass.
   - **The cover's pan** (a manipulation) was never driven: `Veyq.Drive` has no drag, so its passes framed by zoom.
-  - **An x64 PC.** The app has run only on the ARM64 VM under x64 emulation (`ssh "kevin raddatz@192.168.64.3"`, key
-    `~/.ssh/veyq_vms_ed25519`; its owner's session driven through two scheduled tasks), never on an x64 PC. The VM was set
+  - **An x64 PC.** The app has run only on the ARM64 VM under x64 emulation (reached over ssh as its owner's account, whose
+    name holds a space, where `VEYQ_WINDOWS_SSH` names it; its owner's session driven through two scheduled tasks), never on an x64 PC. The VM was set
     up anew on the owner's new Mac 2026-12-02, measured there over ssh: Windows 11 Home build 26300, ARM64, German (CP850),
     W. Europe Standard Time, UAC off, a Hello PIN, WebView2 158; the .NET SDK 10.0.404 (ARM64) and the x64 runtime 10.0.15
     installed by winget, `veyq.localhost` and `tw-win.localhost` mapped in `hosts`, `veyq-app` and `veyq-drive` registered,
@@ -754,8 +754,8 @@ Restore. The Use pages:
     distribution than Fedora (the `dlopen`ed functions are few and stable, remembered). Measured there 2026-11-12 (ADR
     0123's Consequences, the Linux app): drag and drop from Files, the sound, and GNOME's portal file chooser — taken by a
     non-sandboxed app only under `GDK_DEBUG=portals`, which returns real paths; whether the document portal's path opens
-    in the core stays the Flatpak's question. The test VM is Fedora 45 Workstation, aarch64, in UTM (`ssh
-    kevinraddatz@192.168.64.2`, key `~/.ssh/veyq_vms_ed25519`; UTM's shared network may hand it another address after a
+    in the core stays the Flatpak's question. The test VM is Fedora 45 Workstation, aarch64, in UTM (reached
+    over ssh on UTM's shared network as its owner's account; that network may hand it another address after a
     restart — set up anew on the owner's new Mac 2026-12-01, the same versions and secret service measured there over ssh
     (`rpm -q`, `busctl --user status`), its only Flatpak remote `fedora` until Flathub is added): GTK 4.24.1, libadwaita 1.10.0, and no gnome-keyring — `org.freedesktop.secrets` is
     answered by **oo7** (`oo7-daemon` 0.7.0 beta, GNOME's Secret Service in Rust), measured 2026-11-10 (`busctl --user

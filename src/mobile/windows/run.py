@@ -104,11 +104,12 @@ Verbs:
   register                   registers the two scheduled tasks, interactive only, as the user ssh logs in as: they run
                              on demand in the logged-on session, which an ssh command (session 0) cannot reach. Run once
                              per Windows host, by its owner (a persistent change on that machine).
-The Windows host: `VEYQ_WINDOWS_SSH` (default `kevin raddatz@192.168.64.3`, the test VM of docs/crosscutting/native-apps.md:
-its account name holds a space, which ssh and scp take as part of the one target argument;
-`local` when this host is the Windows host — CI's `msix` job on a GitHub Windows runner: PowerShell, copies and the
+The Windows host: `VEYQ_WINDOWS_SSH`, with no default: a verb that needs the host stops without it. It is set where the
+developer keeps their own settings, never in this tree — best an ssh `Host` of `~/.ssh/config` that names the address,
+the user and the key (the VM's user may hold a space, which ssh and scp take as part of the one target argument), or
+`user@host`; `local` when this host is the Windows host — CI's `msix` job on a GitHub Windows runner: PowerShell, copies and the
 launch run here, with no ssh and no scheduled task, so this host's own session must be an interactive one),
-its key `VEYQ_WINDOWS_KEY` (default `~/.ssh/veyq_vms_ed25519`), and a directory there `VEYQ_WINDOWS_DIR` (default
+its key `VEYQ_WINDOWS_KEY` (optional: unset, ssh takes the key from its config or agent), and a directory there `VEYQ_WINDOWS_DIR` (default
 `F:\\veyq`, the VM's Dev Drive) which this script owns. A pass beside another names its own directory and its own
 scheduled tasks with `VEYQ_WINDOWS_TASKS=<suffix>` (`veyq-app-<suffix>`, `veyq-drive-<suffix>`, which `register` sets up
 against that directory; the pass unregisters them after). The host is x64 or ARM64: the binary is x64 and runs under
@@ -189,8 +190,11 @@ KOTLIN_NATIVE_EXPORTS = {"veyq_symbols"}
 DOTNET_ENV = {"DOTNET_CLI_TELEMETRY_OPTOUT": "1", "TESTINGPLATFORM_TELEMETRY_OPTOUT": "1", "DOTNET_NOLOGO": "1",
               "DOTNET_CLI_UI_LANGUAGE": "en-US"}
 
-SSH_TARGET = os.environ.get("VEYQ_WINDOWS_SSH", "kevin raddatz@192.168.64.3")
-SSH_KEY = Path(os.environ.get("VEYQ_WINDOWS_KEY", Path.home() / ".ssh" / "veyq_vms_ed25519")).expanduser()
+# The Windows host and its key come from the developer's environment, never from this tree: a default here would name
+# one person's machine and send every other checkout's ssh to an address that is not theirs.
+SSH_TARGET = os.environ.get("VEYQ_WINDOWS_SSH", "")
+SSH_KEY_OPTION = (["-i", str(Path(os.environ["VEYQ_WINDOWS_KEY"]).expanduser())]
+                  if os.environ.get("VEYQ_WINDOWS_KEY") else [])
 REMOTE_DIR = PureWindowsPath(os.environ.get("VEYQ_WINDOWS_DIR", r"F:\veyq"))
 REMOTE_MOBILE = REMOTE_DIR / "src" / "mobile"
 APP_NAME = "Veyq.App"  # the app's assembly, exe and .pri name (Veyq.csproj): never veyq, the core's DLL
@@ -218,22 +222,31 @@ def run(*args: str, cwd: Path | None = None, env: dict[str, str] | None = None) 
     subprocess.run(args, cwd=cwd, check=True, env=os.environ | (env or {}))
 
 
+def ssh_target() -> str:
+    """The Windows host, or a stop that says how to name one: asked only by a verb that reaches the host."""
+    if not SSH_TARGET:
+        sys.exit("no Windows host: set VEYQ_WINDOWS_SSH to an ssh Host of ~/.ssh/config or to user@host "
+                 "(and VEYQ_WINDOWS_KEY if ssh does not find the key itself), or to `local` on a Windows host")
+    return SSH_TARGET
+
+
 def ssh_base(forward: list[str] | None = None) -> list[str]:
     return ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", "-o", "ExitOnForwardFailure=yes",
-            "-i", str(SSH_KEY), *(forward or []), SSH_TARGET]
+            *SSH_KEY_OPTION, *(forward or []), ssh_target()]
 
 
 def scp_base() -> list[str]:
     """scp's options; the remote is then `scp_host()`'s, never SSH_TARGET. scp refuses a source `user@host:path` whose
-    user holds a space ("kevin raddatz: invalid user name", the VM's account, measured 2026-12-02 with OpenSSH 10.5p1;
-    a target of the same form went through), so the user goes as an option, quoted for ssh's config parser."""
-    user, at, _ = SSH_TARGET.rpartition("@")
-    return ["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", "-i", str(SSH_KEY),
+    user holds a space ("<user>: invalid user name" for the test VM's account, measured 2026-12-02 with OpenSSH 10.5p1;
+    a target of the same form went through), so the user goes as an option, quoted for ssh's config parser. A `Host` of
+    ~/.ssh/config needs none of this: its `User` holds the space."""
+    user, at, _ = ssh_target().rpartition("@")
+    return ["scp", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=30", *SSH_KEY_OPTION,
             *(["-o", f'User="{user}"'] if at else [])]
 
 
 def scp_host() -> str:
-    return SSH_TARGET.rpartition("@")[2]
+    return ssh_target().rpartition("@")[2]
 
 
 # The script's side of [powershell]'s secret: its one line of standard input, decoded.
