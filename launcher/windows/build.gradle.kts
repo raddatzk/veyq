@@ -1,6 +1,6 @@
 // `windows:*` — the veyq app on Windows (src/mobile/windows; ADR 0123's Consequences, the Windows app): every task is
 // a verb of its `run.py`, which cross-compiles the core with src/mobile's own Gradle wrapper and runs the rest on a
-// Windows host over ssh (VEYQ_WINDOWS_SSH; the test VM by default). No task is named `test` (infra/README.md § The
+// Windows host over ssh (VEYQ_WINDOWS_SSH, from the developer's own environment: no default). No task is named `test` (infra/README.md § The
 // launcher): the core's Windows tests are `coreTest`.
 val runPy = rootDir.resolve("src/mobile/windows/run.py")
 

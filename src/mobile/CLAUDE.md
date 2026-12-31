@@ -779,7 +779,8 @@ A Gradle build of its own, run through its own wrapper.
   (`http://veyq.localhost:8081`), whose port is forwarded too; without it no blob goes up from the container.
 - `python3 windows/run.py <verb>` — everything Windows; from the repository root `./gradlew windows:coreTest`,
   `windows:bridge`, `windows:build` and `windows:run`. The Kotlin is cross-compiled here; what needs Windows runs on the
-  Windows host over ssh (`VEYQ_WINDOWS_SSH`, by default the test VM of native-apps § Open), into `F:\veyq\` there,
+  Windows host over ssh (`VEYQ_WINDOWS_SSH`, which has no default: an ssh `Host` of the developer's own `~/.ssh/config`, e.g.
+  the test VM of native-apps § Open, or `user@host`; `VEYQ_WINDOWS_KEY` only if ssh does not find the key itself), into `F:\veyq\` there,
   where the tree goes as a tar of this working tree. Each verb is in `run.py`'s docstring:
   - `test [--tests <pattern>]` runs the core's Windows test binary there: the common suite, the conformance over
     libsodium, `NormalizationTest`, `WallClockTest` (the host's zone must be W. Europe Standard Time). Any change to the
