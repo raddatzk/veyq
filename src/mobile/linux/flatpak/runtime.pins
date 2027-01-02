@@ -4,18 +4,18 @@
 # pin last: .github/workflows/flatpak-runtime.yml writes it when this file changes on main.
 # validate_build_input_pins.py (check 7) holds the Platform's and the Sdk's branch to the manifest's `runtime-version`
 # and every commit to 64 hex, for both architectures.
-# Read with `flatpak remote-info --show-commit` (`run.py runtime-heads`) on 2026-12-18. Its updater (ADR 0158 decision 1):
+# Read with `flatpak remote-info --show-commit` (`run.py runtime-heads`) on 2027-01-02. Its updater (ADR 0158 decision 1):
 # scripts/flatpak_pin_follow.py moves each commit to Flathub's current one every Saturday and proposes it
 # (.github/workflows/flatpak-runtime-follow.yml), its copy written first; a new branch is a person's bump.
 # org.flatpak.Builder is not built from: it carries flatpak-builder-lint, the manifest's and the repo's lint, and runs
 # on org.freedesktop.Sdk, which no build uses either.
 org.freedesktop.Sdk/aarch64/26.08 c97f9dacf1dfe6576799ce041ea23d3346a5230338885b0e57f885054582d9c7
-org.gnome.Platform/aarch64/51 84e184cec0a7d6fcb48298ab5e8621d11e15a94d14596438c2ffcaeeb97da911
-org.gnome.Sdk/aarch64/51 4aa4205ad30b0b3c0b345671038e1d7cb5987256a452ba2f58f3cc9b38acfb47
+org.gnome.Platform/aarch64/51 cc28b0134bd5fae958a209d1cc43aab53d56f74546ef24b23314f5f2eacf116b
+org.gnome.Sdk/aarch64/51 73d5e861b5519e4a2925b9e2e232e4660c034a2b60996b675eef5f289b056b1b
 org.freedesktop.Sdk.Extension.rust-stable/aarch64/26.08 0002a00855ac4e208281717e7d394d2d88394770e7dff3671ce1f1da604c421c
-org.flatpak.Builder/aarch64/stable e74e20971540cb45d7af1a1e97db86849ae41bf6e280276f911a17fd620c2e96
+org.flatpak.Builder/aarch64/stable faa083d5a1ccfaa4c3fa89074b6a1b170d02a50db2ab157750a1826d529543f7
 org.freedesktop.Sdk/x86_64/26.08 70c90e913d4355dc4295e354e5ea9e163317782fbbf9795ece52f96079637dce
-org.gnome.Platform/x86_64/51 18d6cb3c63a9e3578f1ae8607f67c8889bce00df7d7b57b60b282a9947a3bc1a
-org.gnome.Sdk/x86_64/51 a85a0c893626c65b93e03268a8e869fc179315687d179f8d6807660f1cadc23f
+org.gnome.Platform/x86_64/51 a0d0760e8e54514a556cb08dba2926c2d60f156dc831828f8a0a895daf3f1907
+org.gnome.Sdk/x86_64/51 8dda8d7afba92e48b5fea8bd0d2ced1402b5383b477ae0ad1ee1d5e69f504099
 org.freedesktop.Sdk.Extension.rust-stable/x86_64/26.08 93b293587a9f7bb490c6ed51e8b2647a99e2065587ee368d99d53bb1f5560d72
-org.flatpak.Builder/x86_64/stable ab7228c7a3d54befa26a0b822a22c6b9762908b37ce08f3e438a8aec01a55d59
+org.flatpak.Builder/x86_64/stable 83c1dbc6d3fe1823298dcd14ff0a07aa738d4b2c79b2a70be974e85b222431e6
