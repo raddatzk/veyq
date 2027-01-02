@@ -28,7 +28,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@emnapi/runtime": "^1.11.3",
-    "starlight-links-validator": "^0.27.0",
+    "starlight-links-validator": "^0.28.0",
     "typescript": "^6.0.3"
   },
   "packageManager": "pnpm@12.31.0"
